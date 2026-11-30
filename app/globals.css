@@ -2586,3 +2586,12 @@ footer.ft .legal{margin-top:-2vw;padding:0 0 calc(28px + env(safe-area-inset-bot
 .c2c-rules{display:grid;gap:6px;padding-inline-start:18px;font-size:13px}
 .c2c-form{display:grid;gap:18px}
 .lg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.c2c-step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--paper);color:var(--ink-1);font-size:14px;margin-inline-end:8px}
+.c2c-note{font-size:13px;margin-top:14px}
+.c2c-drop{display:grid;gap:8px;justify-items:center;text-align:center;padding:34px 18px;border:2px dashed var(--hair-2);border-radius:18px;background:none;color:inherit;cursor:pointer}
+.c2c-drop:hover,.c2c-drop:focus-visible{border-color:var(--paper)}
+.c2c-prev{display:grid;gap:12px;justify-items:center}
+.c2c-prev img{max-width:100%;max-height:320px;border-radius:14px;border:1px solid var(--hair-2)}
+.c2c-alt{background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;justify-self:start;padding:0}
+.adm-receipt{display:grid;gap:6px;justify-items:start}
+.adm-receipt img{max-width:260px;max-height:340px;border-radius:10px;border:1px solid var(--hair-2)}

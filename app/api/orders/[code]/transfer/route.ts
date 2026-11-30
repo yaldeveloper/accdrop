@@ -18,7 +18,7 @@ export const GET = route(async (_req: Request, ctx: Ctx) => withUser(async (u) =
   return json({ code: o.code, status: o.status, total: Number(o.total), card, transfer: o.transfer ?? null, createdAt: new Date(o.created_at).getTime() });
 }));
 
-/** { last4, ref, time }: the customer reports the transfer. An admin confirms it before anything is delivered. */
+/** { receipt (image data URL), ref }: the customer sends the receipt. An admin confirms it before anything is delivered. */
 export const POST = route(async (req: Request, ctx: Ctx) => withUser(async (u) => {
   const limited = await hit(`transfer:${u.mobile}`, 10, 3600);
   if (!limited.ok) return fail("too_many", 429, { wait: (limited as { wait: number }).wait });

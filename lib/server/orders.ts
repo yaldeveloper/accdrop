@@ -100,22 +100,44 @@ export async function payOrder(code: string, mobile: string, method: PayMethod =
   return { url: `/orders/${code}/pay` };
 }
 
-export type TransferInput = { last4: string; ref: string; time: string };
-/** Card-to-card: the customer reports the transfer (last 4 digits of their card, tracking number, time). An admin checks
- *  the bank account and confirms it; nothing is delivered before that. */
+export type TransferInput = { receipt: string; ref: string };
+const RECEIPT_MAX = 900_000;
+/** A receipt picture sent as a data URL (the page shrinks it first). Only real jpeg, png and webp files are kept. */
+function parseReceipt(v: unknown): { mime: string; data: Buffer } | null {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(typeof v === "string" ? v : "");
+  if (!m) return null;
+  const data = Buffer.from(m[2], "base64");
+  if (data.length < 200 || data.length > RECEIPT_MAX) return null;
+  const ok = m[1] === "image/jpeg" ? data[0] === 0xff && data[1] === 0xd8 : m[1] === "image/png" ? data.subarray(1, 4).toString() === "PNG" : data.subarray(0, 4).toString() === "RIFF" && data.subarray(8, 12).toString() === "WEBP";
+  return ok ? { mime: m[1], data } : null;
+}
+/** Card-to-card: the customer sends the receipt (a picture and/or the tracking number from the bank). An admin checks the
+ *  bank account and confirms it; nothing is delivered before that. */
 export async function submitTransfer(code: string, mobile: string, t: Partial<TransferInput>) {
   // Persian and Arabic digits are accepted as typed.
   const en = (v: unknown) => String(v ?? "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-  const last4 = en(t.last4).replace(/\D/g, "");
   const ref = en(t.ref).replace(/[^\dA-Za-z-]/g, "").slice(0, 40);
-  const time = en(t.time).trim().slice(0, 40);
-  if (!/^\d{4}$/.test(last4)) return { error: "bad_last4" as const };
-  if (ref.length < 4) return { error: "bad_ref" as const };
+  const receipt = t.receipt ? parseReceipt(t.receipt) : null;
+  if (t.receipt && !receipt) return { error: "bad_receipt" as const };
+  if (!receipt && ref.length < 4) return { error: "no_receipt" as const };
   const sql = await db();
-  const r = await sql`update orders set status = 'review',
-      transfer = ${sql.json({ last4, ref, time, at: new Date().toISOString() })}
-    where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status in ('pending', 'canceled') returning code`;
-  return r.length ? { ok: true as const } : { error: "not_pending" as const };
+  return sql.begin(async (tx) => {
+    const r = await tx`update orders set status = 'review',
+        transfer = ${tx.json({ ...(ref ? { ref } : {}), receipt: !!receipt, at: new Date().toISOString() })}
+      where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status in ('pending', 'canceled') returning code`;
+    if (!r.length) return { error: "not_pending" as const };
+    if (receipt) await tx`insert into order_receipts (order_code, mime, data) values (${code}, ${receipt.mime}, ${receipt.data})
+      on conflict (order_code) do update set mime = excluded.mime, data = excluded.data, created_at = now()`;
+    else await tx`delete from order_receipts where order_code = ${code}`;
+    return { ok: true as const };
+  });
+}
+
+/** The receipt picture of an order, for the admin. */
+export async function loadReceipt(code: string) {
+  const sql = await db();
+  const [r] = await sql`select mime, data from order_receipts where order_code = ${code}`;
+  return r ? { mime: String(r.mime), data: r.data as Buffer } : null;
 }
 
 /** Admin: the money arrived (mark paid and deliver) or it did not (back to waiting for payment, with a note). */
@@ -123,7 +145,7 @@ export async function reviewTransfer(code: string, ok: boolean, reason = "") {
   const sql = await db();
   const [o] = await sql`select status, transfer from orders where code = ${code} and pay_method = 'card'`;
   if (!o || o.status !== "review") return false;
-  if (ok) { await markPaid(code, `C2C-${o.transfer?.ref ?? ""}`, o.transfer?.last4 ? `****${o.transfer.last4}` : undefined); return true; }
+  if (ok) { await markPaid(code, `C2C-${o.transfer?.ref ?? code}`, o.transfer?.last4 ? `****${o.transfer.last4}` : undefined); return true; }
   await sql`update orders set status = 'pending', transfer = ${sql.json({ ...(o.transfer ?? {}), rejected: reason.slice(0, 300) || "واریز پیدا نشد", rejectedAt: new Date().toISOString() })}
     where code = ${code} and status = 'review'`;
   return true;
