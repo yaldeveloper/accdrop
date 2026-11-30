@@ -115,6 +115,8 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["پژوهشگرها و دانشجوها", "برنامه‌نویس‌ها", "استفاده بلندمدت"] },
   "microsoft-365-owner": { slug: "microsoft-365-family-owner", faName: "مایکروسافت ۳۶۵ اونر فمیلی", intro: "حساب مدیر Microsoft 365 Family با ۵ عضو: خودت اعضا را اضافه می‌کنی و هرکدام Word، Excel، PowerPoint و OneDrive دارند.",
     forWho: ["خانواده‌ها", "تیم‌های کوچک", "کسانی که چند نفر را زیر یک اشتراک می‌خواهند"] },
+  "gemini-ultra-x20": { slug: "gemini-ultra-x20", faName: "جمنای اولترا X20", intro: "ظرفیت X20 از Gemini Ultra و Antigravity روی ایمیل خودت، برای بیشترین نیاز به مدل‌های قدرتمند.",
+    forWho: ["کار بسیار سنگین", "برنامه‌نویس‌ها", "تیم‌های کوچک"] },
 };
 
 export const contentOf = (p: Product) => CONTENT[p.id];
