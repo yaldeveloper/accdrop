@@ -13,11 +13,11 @@ import { catLine } from "@/lib/facts";
 export const CATS = Object.keys(CATEGORIES).filter((c) => c !== "all") as Category[];
 /** Accent colour per category, used by the menu and category tiles. */
 export const CAT_TONE: Record<Category, string> = {
-  ai: "#10A37F", work: "#F2B860", music: "#1ED760", stream: "#E50914",
+  ai: "#10A37F", work: "#F2B860", music: "#1ED760",
 };
 export const CAT_LINE: Record<Category, string> = {
   ai: "ChatGPT، Gemini و Perplexity", work: "CapCut، Canva، Microsoft 365، Duolingo",
-  music: "اسپاتیفای", stream: "نتفلیکس و یوتیوب پرمیوم",
+  music: "اسپاتیفای، نتفلیکس، یوتیوب پرمیوم",
 };
 export const inCat = (c: Category) => listed().filter((p) => p.category === c);
 

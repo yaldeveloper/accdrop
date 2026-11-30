@@ -39,7 +39,7 @@ export const NEEDS: { label: string; ids: string[] }[] = [
   { label: "ساخت ویدیو", ids: ["capcut", "gemini"] },
   { label: "تحقیق و گزارش", ids: ["perplexity", "chatgpt", "gamma"] },
   { label: "آفیس و ویندوز", ids: ["microsoft-365", "windows-pro", "zoom-pro"] },
-  { label: "موزیک", ids: ["spotify"] },
+  { label: "موزیک و فیلم", ids: ["spotify", "netflix", "youtube-premium"] },
   { label: "یادگیری زبان", ids: ["duolingo"] },
   { label: "کار و رزومه", ids: ["linkedin", "coursera"] },
 ];
