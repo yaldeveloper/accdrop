@@ -21,15 +21,11 @@ const ALIASES: Record<string, string[]> = {
   canva: ["کنوا", "کانوا"],
   capcut: ["کپ کات", "کپکات", "تدوین موبایل"],
   notion: ["نوشن", "ناشن"],
-  appleid: ["اپل آیدی", "اپل ایدی", "apple id", "آیکلود", "icloud", "اپ استور", "appstore"],
   tgpremium: ["تلگرام پرمیوم", "پریمیوم تلگرام", "تلگرام پریمیوم", "telegram", "premium"],
   spotify: ["اسپاتیفای", "اسپاتی فای", "spotify", "موزیک"],
-  "apple-music": ["اپل موزیک", "apple music", "موزیک اپل"],
   soundcloud: ["ساندکلاد", "ساند کلاد", "soundcloud"],
-  applegift: ["گیفت کارت", "گیفت اپل", "آیتونز", "ایتونز", "itunes", "اپل گیفت", "giftcard"],
   linkedin: ["لینکدین", "لینکداین", "کاریابی"],
   duolingo: ["دولینگو", "دوولینگو", "زبان انگلیسی", "یادگیری زبان"],
-  googleplay: ["گوگل پلی", "گوگل‌پلی", "google play", "گیفت کارت گوگل", "اندروید"],
 };
 
 /** Plain needs mapped to services, for the «what is it for» chips. */
@@ -39,8 +35,7 @@ export const NEEDS: { label: string; ids: string[] }[] = [
   { label: "طراحی و سایت", ids: ["figma", "capcut"] },
   { label: "ساخت ویدیو", ids: ["capcut", "google-ai-pro"] },
   { label: "تحقیق و گزارش", ids: ["chatgpt", "google-ai-pro", "gamma"] },
-  { label: "اپ‌استور و گوگل‌پلی", ids: ["applegift", "googleplay"] },
-  { label: "موزیک", ids: ["spotify", "apple-music", "soundcloud"] },
+  { label: "موزیک", ids: ["spotify", "soundcloud"] },
   { label: "تلگرام", ids: ["tgpremium"] },
   { label: "یادگیری زبان", ids: ["duolingo"] },
   { label: "کار و رزومه", ids: ["linkedin"] },

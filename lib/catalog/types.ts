@@ -2,7 +2,7 @@
 
 /** How a purchase reaches the customer. */
 export type DeliveryType = "own" | "ready" | "shared" | "username" | "code";
-export type Category = "ai" | "work" | "apple" | "music" | "telegram";
+export type Category = "ai" | "work" | "music" | "telegram";
 /** What the customer picks: a subscription length, a gift-card amount, a region or a quantity. */
 export type ProductKind = "sub" | "gift" | "account" | "qty";
 /** Key of one purchasable option: months ("1", "12"), dollars ("10"), a region ("us"), a quantity ("500"). */
@@ -56,12 +56,14 @@ export type Product = {
   cr?: Record<string, { brand: string; denom?: string; value?: number; cost: number }>;
   /** QuickDigi product per option: its P_ id and our cost in USDT. Paid lines are bought and delivered automatically. */
   qd?: Record<string, { id: string; cost: number }>;
+  /** KP AI product per option: its numeric id and our cost in USD. Paid lines are bought and delivered automatically. */
+  kp?: Record<string, { id: number; cost: number }>;
   /** Canboso product per option: its product id and our cost in USD. Paid lines are bought and delivered automatically. */
   cb?: Record<string, { id: string; cost: number }>;
   /** Replaces «اشتراک رسمی» / «رسمی و قانونی» on the product page when the item is not from the maker itself. */
   source?: string;
   /** What «own» activation asks for when it is not the account email, e.g. Claude's Organization ID. */
-  ask?: { label: string; placeholder: string; hint: string; pattern: string; short: string };
+  ask?: { label: string; placeholder: string; hint: string; pattern: string; short: string; /** The activation needs the account password too. */ password?: boolean };
   /** Selling price in USDT per option (every delivery type of that option, or per type). When set, the Toman price follows the live Tether rate. */
   usdt?: Record<string, number | Partial<Record<DeliveryType, number>>>;
   /** Options the supplier can't deliver right now, as «plan|type» (set by the automatic supplier sync, never in code). */
@@ -72,7 +74,6 @@ export const CATEGORIES: Record<"all" | Category, string> = {
   all: "همه",
   ai: "هوش مصنوعی",
   work: "کار، طراحی و یادگیری",
-  apple: "اپل و گیفت‌کارت",
   music: "موزیک",
   telegram: "تلگرام",
 };
