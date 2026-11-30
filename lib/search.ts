@@ -21,7 +21,6 @@ const ALIASES: Record<string, string[]> = {
   canva: ["کنوا", "کانوا"],
   capcut: ["کپ کات", "کپکات", "تدوین موبایل"],
   notion: ["نوشن", "ناشن"],
-  tgpremium: ["تلگرام پرمیوم", "پریمیوم تلگرام", "تلگرام پریمیوم", "telegram", "premium"],
   spotify: ["اسپاتیفای", "اسپاتی فای", "spotify", "موزیک"],
   soundcloud: ["ساندکلاد", "ساند کلاد", "soundcloud"],
   "windows-pro": ["ویندوز", "windows", "کلید ویندوز"],
@@ -41,7 +40,6 @@ export const NEEDS: { label: string; ids: string[] }[] = [
   { label: "تحقیق و گزارش", ids: ["perplexity", "chatgpt", "gamma"] },
   { label: "آفیس و ویندوز", ids: ["microsoft-365", "windows-pro", "zoom-pro"] },
   { label: "موزیک", ids: ["spotify"] },
-  { label: "تلگرام", ids: ["tgpremium"] },
   { label: "یادگیری زبان", ids: ["duolingo"] },
   { label: "کار و رزومه", ids: ["linkedin", "coursera"] },
 ];
