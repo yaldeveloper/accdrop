@@ -27,7 +27,7 @@ async function shrink(file: File): Promise<string> {
   return c.toDataURL("image/jpeg", 0.8);
 }
 
-/** Card-to-card payment in two steps: pay the exact amount to the card, then send the receipt. */
+/** Card-to-card payment as a stepper: pay the exact amount to the card, then send the receipt. */
 export default function TransferPage() {
   const { code: raw } = useParams<{ code: string }>();
   const code = decodeURIComponent(raw).toUpperCase();
@@ -40,6 +40,7 @@ export default function TransferPage() {
   const [ref, setRef] = useState("");
   const [showRef, setShowRef] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
   const file = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -83,57 +84,66 @@ export default function TransferPage() {
       : "ثبت انجام نشد. دوباره امتحان کن.");
   };
 
+  const next = () => { setStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); };
   return (
     <div className="wrap od-wrap c2c">
       <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><Link href={`/orders/${code}`} className="en">{code}</Link><span>/</span><span>پرداخت</span></nav>
       <h1 className="co-h">پرداخت سفارش <span className="en">{code}</span></h1>
+      <ol className="c2c-steps" aria-label="مراحل پرداخت">
+        <li className={step === 1 ? "on" : "done"}><span>{step === 1 ? "۱" : "✓"}</span> واریز</li>
+        <li className={step === 2 ? "on" : ""}><span>۲</span> ارسال رسید</li>
+      </ol>
       {d.transfer?.rejected && <p className="c2c-warn" role="alert">رسید قبلی تأیید نشد: {d.transfer.rejected}. دوباره واریز کن یا رسید درست را بفرست.</p>}
-      <div className="od-g">
-        <section className="od-card">
-          <h2><span className="c2c-step">۱</span> مبلغ را به این کارت بزن</h2>
-          <button type="button" className="c2c-amount" onClick={() => copy(String(d.total * 10), "مبلغ به ریال")}>
-            <small className="muted">مبلغ دقیق</small>
-            <span><b className="num">{money(d.total)}</b> <small>تومان</small></span>
-            <span className="muted">معادل <span className="num">{money(d.total * 10)}</span> ریال • برای کپی بزن</span>
-          </button>
-          <div className="c2c-card">
-            <small className="muted">{d.card.bank || "شماره کارت"}</small>
-            <button type="button" className="c2c-num en" dir="ltr" onClick={() => copy(d.card.number, "شماره کارت")}>{groups(d.card.number)}</button>
-            {d.card.holder && <span>به نام <b>{d.card.holder}</b></span>}
-            <button type="button" className="btn btn-ghost" onClick={() => copy(d.card.number, "شماره کارت")}><Icon id="box" /> کپی شماره کارت</button>
-          </div>
-          <p className="muted c2c-note">مبلغ را کامل و یک‌جا بزن. بعد از واریز، از رسید بانک اسکرین‌شات بگیر.</p>
-        </section>
-        <section className="od-card">
-          <h2><span className="c2c-step">۲</span> رسید را بفرست</h2>
-          <form className="c2c-form" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-            {img ? (
-              <div className="c2c-prev">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img} alt="پیش‌نمایش رسید" />
-                <button type="button" className="btn btn-ghost" onClick={() => { setImg(""); file.current?.click(); }}>عوض کردن عکس</button>
-              </div>
-            ) : (
-              <button type="button" className="c2c-drop" onClick={() => file.current?.click()}
-                onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
-                <Icon id="box" />
-                <b>عکس رسید را انتخاب کن</b>
-                <small className="muted">اسکرین‌شات صفحه «واریز موفق» بانک کافی است</small>
-              </button>
-            )}
-            {showRef || ref ? (
-              <div className="fld">
-                <label htmlFor="c2c-ref">شماره پیگیری {img && <small className="muted">اختیاری</small>}</label>
-                <input id="c2c-ref" className="ltr" inputMode="numeric" maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} />
-              </div>
-            ) : (
-              <button type="button" className="c2c-alt" onClick={() => setShowRef(true)}>عکس ندارم، شماره پیگیری را می‌نویسم</button>
-            )}
-            <button className="btn btn-paper btn-block" disabled={busy || !ready2}>{busy ? "در حال ثبت…" : "ثبت رسید"}</button>
-            <small className="muted fine">بررسی معمولاً کمتر از یک ساعت، در ساعت کاری پشتیبانی ({fa(9)} صبح تا {fa(12)} شب) انجام می‌شود و بعد از آن سفارش خودکار تحویل می‌شود.</small>
-          </form>
-        </section>
+      <div className="c2c-main">
+        {step === 1 ? (
+          <section className="od-card c2c-pane">
+            <h2>مبلغ را به این کارت بزن</h2>
+            <div className="c2c-bank" dir="ltr">
+              <div className="c2c-bank-top"><span className="c2c-bank-name">{d.card.bank || "Bank"}</span><i className="c2c-chip" aria-hidden /></div>
+              <button type="button" className="c2c-bank-num en" onClick={() => copy(d.card.number, "شماره کارت")} aria-label="کپی شماره کارت">{groups(d.card.number)}</button>
+              <div className="c2c-bank-bot"><span dir="rtl">{d.card.holder}</span><small dir="rtl">برای کپی بزن</small></div>
+            </div>
+            <button type="button" className="c2c-amount" onClick={() => copy(String(d.total * 10), "مبلغ به ریال")}>
+              <small className="muted">مبلغ دقیق</small>
+              <span><b className="num">{money(d.total)}</b> <small>تومان</small></span>
+              <span className="muted">معادل <span className="num">{money(d.total * 10)}</span> ریال • برای کپی بزن</span>
+            </button>
+            <p className="muted c2c-note">مبلغ را کامل و یک‌جا بزن. بعد از واریز، از رسید بانک اسکرین‌شات بگیر.</p>
+            <button type="button" className="btn btn-paper btn-block" onClick={next}>واریز کردم، ادامه <Icon id="arrow" className="arrow" /></button>
+          </section>
+        ) : (
+          <section className="od-card c2c-pane">
+            <h2>رسید را بفرست</h2>
+            <form className="c2c-form" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+              <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+              {img ? (
+                <div className="c2c-prev">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={img} alt="پیش‌نمایش رسید" />
+                  <button type="button" className="btn btn-ghost" onClick={() => { setImg(""); file.current?.click(); }}>عوض کردن عکس</button>
+                </div>
+              ) : (
+                <button type="button" className="c2c-drop" onClick={() => file.current?.click()}
+                  onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
+                  <Icon id="box" />
+                  <b>عکس رسید را انتخاب کن</b>
+                  <small className="muted">اسکرین‌شات صفحه «واریز موفق» بانک کافی است</small>
+                </button>
+              )}
+              {showRef || ref ? (
+                <div className="fld">
+                  <label htmlFor="c2c-ref">شماره پیگیری {img && <small className="muted">اختیاری</small>}</label>
+                  <input id="c2c-ref" className="ltr" inputMode="numeric" maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} />
+                </div>
+              ) : (
+                <button type="button" className="c2c-alt" onClick={() => setShowRef(true)}>عکس ندارم، شماره پیگیری را می‌نویسم</button>
+              )}
+              <button className="btn btn-paper btn-block" disabled={busy || !ready2}>{busy ? "در حال ثبت…" : "ثبت رسید"}</button>
+              <button type="button" className="c2c-alt" onClick={() => setStep(1)}>برگشت به شماره کارت</button>
+              <small className="muted fine">بررسی معمولاً کمتر از یک ساعت، در ساعت کاری پشتیبانی ({fa(9)} صبح تا {fa(12)} شب) انجام می‌شود و بعد از آن سفارش خودکار تحویل می‌شود.</small>
+            </form>
+          </section>
+        )}
       </div>
     </div>
   );
