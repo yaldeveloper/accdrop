@@ -23,15 +23,11 @@ export const THEME: Record<string, Theme> = {
   "apple-music": { c: "#FA2D48", c2: "#A23CFF", motif: "gift" },
   soundcloud: { c: "#FF5500", c2: "#FF9A3C", motif: "gift" },
   googleplay: { c: "#34A853", c2: "#FBBC04", motif: "gift" },
-  steam: { c: "#66C0F4", c2: "#C7D5E0", motif: "gift" },
-  playstation: { c: "#2E6DB4", c2: "#9CC2F0", motif: "gift" },
-  xbox: { c: "#3FB43F", c2: "#B5E8B5", motif: "gift" },
-  pubg: { c: "#F2A900", c2: "#FFE08A", motif: "gift" },
 };
 
 export function themeOf(id: string): Theme {
   const p = ALL_PRODUCTS.find((x) => x.id === id);
-  const byCat: Record<string, Motif> = { ai: "chat", code: "code", create: "canvas", work: "work", telegram: "tg", apple: "gift", music: "gift", game: "gift" };
+  const byCat: Record<string, Motif> = { ai: "chat", work: "work", telegram: "tg", apple: "gift", music: "gift" };
   const t = THEME[id] ?? (p?.family ? THEME[p.family] : undefined) ?? { c: "#B9FF63", c2: "#63E6BE", motif: byCat[p?.category ?? "ai"] ?? "chat",
     ask: "از کجا شروع کنم؟", reply: `با ${p?.name ?? "این سرویس"} چند دقیقه‌ای راه می‌افتی؛ قدم اول را با هم برداریم…` };
   const color = p?.color;

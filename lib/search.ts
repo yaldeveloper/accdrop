@@ -30,10 +30,6 @@ const ALIASES: Record<string, string[]> = {
   linkedin: ["لینکدین", "لینکداین", "کاریابی"],
   duolingo: ["دولینگو", "دوولینگو", "زبان انگلیسی", "یادگیری زبان"],
   googleplay: ["گوگل پلی", "گوگل‌پلی", "google play", "گیفت کارت گوگل", "اندروید"],
-  steam: ["استیم", "steam", "والو"],
-  playstation: ["پلی استیشن", "پلی‌استیشن", "ps5", "ps4", "psn", "ps plus"],
-  xbox: ["ایکس باکس", "ایکس‌باکس", "گیم پس", "game pass"],
-  pubg: ["پابجی", "یوسی", "uc", "pubg"],
 };
 
 /** Plain needs mapped to services, for the «what is it for» chips. */
@@ -43,7 +39,6 @@ export const NEEDS: { label: string; ids: string[] }[] = [
   { label: "طراحی و سایت", ids: ["figma", "capcut"] },
   { label: "ساخت ویدیو", ids: ["capcut", "google-ai-pro"] },
   { label: "تحقیق و گزارش", ids: ["chatgpt", "google-ai-pro", "gamma"] },
-  { label: "گیم", ids: ["pubg", "steam", "playstation", "xbox"] },
   { label: "اپ‌استور و گوگل‌پلی", ids: ["applegift", "googleplay"] },
   { label: "موزیک", ids: ["spotify", "apple-music", "soundcloud"] },
   { label: "تلگرام", ids: ["tgpremium"] },

@@ -89,7 +89,7 @@ export function ToolCard({ p }: { p: Product }) {
 }
 
 /** Preferred order of the hero chips and the orbit; anything hidden is skipped and the rest of the catalog fills in. */
-const PREFERRED = ["chatgpt", "google-ai-pro", "grok-cursor", "tgpremium", "spotify", "applegift", "pubg", "capcut", "apple-music", "linkedin", "steam", "playstation", "googleplay", "duolingo", "soundcloud", "figma", "grammarly", "xbox"];
+const PREFERRED = ["chatgpt", "google-ai-pro", "grok-cursor", "tgpremium", "spotify", "applegift", "capcut", "apple-music", "linkedin", "googleplay", "duolingo", "soundcloud", "figma", "grammarly"];
 const CHIP: Record<string, string> = { linkedin: "LinkedIn", tgpremium: "Telegram Premium", "apple-music": "Apple Music" };
 function orbitIds() {
   const shown = listed().map((p) => p.id);
@@ -147,7 +147,7 @@ export function Hero() {
         <div className="hero2-copy">
           <Eyebrow>{`${fa(listed().length)} سرویس، تحویل خودکار`}</Eyebrow>
           <h1>هر سرویس خارجی،<br /><b>با تومان.</b></h1>
-          <p className="lead">اکانت هوش مصنوعی، گیفت‌کارت، اپل آیدی و API. با کارت بانکی بپرداز و همان لحظه در صفحه سفارش تحویل بگیر. گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
+          <p className="lead">اکانت هوش مصنوعی، تلگرام پرمیوم، موزیک، گیفت‌کارت و اپل آیدی. با کارت بانکی بپرداز و همان لحظه در صفحه سفارش تحویل بگیر. گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
           <HeroSearch />
           <HeroCats />
           <div className="pick" aria-label="پرطرفدارها">
