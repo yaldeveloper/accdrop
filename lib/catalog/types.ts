@@ -56,6 +56,8 @@ export type Product = {
   cr?: Record<string, { brand: string; denom?: string; value?: number; cost: number }>;
   /** QuickDigi product per option: its P_ id and our cost in USDT. Paid lines are bought and delivered automatically. */
   qd?: Record<string, { id: string; cost: number }>;
+  /** KP AI product per option: its numeric id and our cost in USD. Paid lines are bought and delivered automatically. */
+  kp?: Record<string, { id: number; cost: number }>;
   /** Canboso product per option: its product id and our cost in USD. Paid lines are bought and delivered automatically. */
   cb?: Record<string, { id: string; cost: number }>;
   /** Replaces «اشتراک رسمی» / «رسمی و قانونی» on the product page when the item is not from the maker itself. */
