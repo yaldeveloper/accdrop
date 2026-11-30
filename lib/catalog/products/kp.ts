@@ -43,7 +43,12 @@ const rows: Row[] = [
     howTo: "در Settings › Activation کلید را وارد کن.", includes: ["Windows 10 و 11 Pro", "کلید فعال‌سازی", "تحویل خودکار"] },
 ];
 
-export const KP: Product[] = [
+/** Activation that needs the customer's email and password; the admin orders it in KP's panel with these details. */
+const askPassword = (maker: string): NonNullable<Product["ask"]> => ({
+  label: `ایمیل و رمز اکانت ${maker}`, placeholder: "you@gmail.com:رمز", hint: "ایمیل و رمز را با فاصله یا دونقطه بنویس. بعد از فعال‌سازی رمز را عوض کن.",
+  pattern: "^[^\\s:|]+@[^\\s:|]+\\.[^\\s:|]+\\s*[\\s:|]\\s*\\S+.*$", short: "ایمیل و رمز", password: true });
+
+const built: Product[] = [
   ...rows.map((r): Product => {
     const k = r.key ?? "1";
     return { id: r.id, family: r.family, tier: r.tier, name: r.name, maker: r.maker, category: r.category, monogram: r.mono, etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
@@ -62,4 +67,19 @@ export const KP: Product[] = [
     plans: { "12": { own: 0 } }, usdt: { "12": 6.9 }, types: { own: { title: "روی ایمیل خودم", detail: "به Family اضافه می‌شوی" } },
     deliver: "ایمیل Microsoft خودت به یک Family اضافه می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
     howTo: "دعوت‌نامه را قبول کن و با همان ایمیل وارد اپ‌های آفیس شو.", includes: ["Word، Excel و PowerPoint", "OneDrive", "روی ایمیل خودت"] },
+  { id: "gemini-family", family: "gemini-pro", name: "Gemini Pro فمیلی", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+    description: "Gemini Pro یک‌ماهه از طریق Family روی اکانت گوگل خودت", use: "Gemini Pro ارزان روی اکانت خودت",
+    plans: { "1": { own: 0 } }, usdt: { "1": 2.9 }, ask: askPassword("گوگل"),
+    types: { own: { title: "روی اکانت گوگل خودم", detail: "ایمیل و رمز اکانتت را می‌دهی" } },
+    deliver: "Gemini Pro روی اکانت گوگل خودت فعال می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
+    howTo: "بعد از فعال‌سازی رمز اکانت را عوض کن و از Gemini استفاده کن.", includes: ["Gemini Pro یک ماه", "روی اکانت خودت", "خیلی ارزان"] },
 ];
+
+// Zoom Pro can also be renewed on the customer's own account (needs email and password).
+const zoom = built.find((p) => p.id === "zoom-pro")!;
+zoom.plans = { "1": { code: 0, own: 0 } };
+zoom.usdt = { "1": { code: 4.9, own: 6.9 } };
+zoom.ask = askPassword("Zoom");
+zoom.types = { own: { title: "تمدید روی اکانت خودم", detail: "ایمیل و رمز اکانت Zoom ات را می‌دهی" } };
+
+export const KP: Product[] = built;

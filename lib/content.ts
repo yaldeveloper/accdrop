@@ -121,6 +121,8 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["شبکه‌های اجتماعی", "فروشگاه‌ها", "طراحی بدون تخصص"] },
   "microsoft-365-seat": { slug: "microsoft-365-family-seat", faName: "مایکروسافت ۳۶۵ عضو فمیلی", intro: "عضویت یک‌ساله در Microsoft 365 Family روی ایمیل خودت: Word، Excel، PowerPoint و OneDrive.",
     forWho: ["دانشجوها", "کار اداری", "آفیس کامل ارزان"] },
+  "gemini-family": { slug: "gemini-pro-family", faName: "جمنای پرو فمیلی", intro: "Gemini Pro یک‌ماهه روی اکانت گوگل خودت با قیمت خیلی کم؛ با ایمیل و رمز اکانت فعال می‌شود.",
+    forWho: ["شروع با Gemini Pro","دانشجوها","استفاده یک‌ماهه"] },
 };
 
 export const contentOf = (p: Product) => CONTENT[p.id];

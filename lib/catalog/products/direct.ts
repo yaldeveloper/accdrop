@@ -16,9 +16,10 @@ export const DIRECT: Product[] = [
     includes: ["آپلود فایل تا ۴ گیگابایت و دانلود سریع‌تر", "تبدیل ویس به متن و بدون تبلیغ", "استیکر، ری‌اکشن و نشان ویژه"] },
   // Music: activated by the admin on the customer's own account (email). Prices in USDT follow the live rate.
   { id: "spotify", tier: "Premium", name: "Spotify Premium", maker: "Spotify", category: "music", monogram: "SP", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
-    description: "اسپاتیفای پرمیوم روی اکانت خودت؛ پلی‌لیست‌ها و سلیقه‌ات می‌ماند", use: "موزیک بدون تبلیغ و آفلاین",
+    description: "اسپاتیفای پرمیوم روی اکانت خودت، با ایمیل و رمز؛ پلی‌لیست‌ها و سلیقه‌ات می‌ماند", use: "موزیک بدون تبلیغ و آفلاین",
     plans: { "1": { own: 0 }, "3": { own: 0 }, "6": { own: 0 }, "12": { own: 0 } }, usdt: { "1": 4.9, "3": 13.9, "6": 26.9, "12": 49.9 },
-    types: { own: { title: "روی اکانت Spotify خودت", detail: "ایمیل اکانتت را می‌دهی؛ پلی‌لیست‌ها و لایک‌ها می‌ماند" } },
+    ask: { label: "ایمیل و رمز اکانت Spotify", placeholder: "you@gmail.com:رمز", hint: "ایمیل و رمز را با فاصله یا دونقطه بنویس. بعد از فعال‌سازی رمز را عوض کن.", pattern: "^[^\\s:|]+@[^\\s:|]+\\.[^\\s:|]+\\s*[\\s:|]\\s*\\S+.*$", short: "ایمیل و رمز", password: true },
+    types: { own: { title: "روی اکانت Spotify خودت", detail: "ایمیل و رمز اکانتت را می‌دهی؛ پلی‌لیست‌ها و لایک‌ها می‌ماند" } },
     deliver: "پرمیوم روی اکانت Spotify خودت فعال می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
     howTo: "بعد از فعال‌سازی، اپ Spotify را یک بار ببند و باز کن تا Premium نمایش داده شود.",
     includes: ["بدون تبلیغ و پخش با هر ترتیبی", "دانلود آفلاین آهنگ و پادکست", "کیفیت صدای بالاتر"] },

@@ -63,7 +63,7 @@ export type Product = {
   /** Replaces «اشتراک رسمی» / «رسمی و قانونی» on the product page when the item is not from the maker itself. */
   source?: string;
   /** What «own» activation asks for when it is not the account email, e.g. Claude's Organization ID. */
-  ask?: { label: string; placeholder: string; hint: string; pattern: string; short: string };
+  ask?: { label: string; placeholder: string; hint: string; pattern: string; short: string; /** The activation needs the account password too. */ password?: boolean };
   /** Selling price in USDT per option (every delivery type of that option, or per type). When set, the Toman price follows the live Tether rate. */
   usdt?: Record<string, number | Partial<Record<DeliveryType, number>>>;
   /** Options the supplier can't deliver right now, as «plan|type» (set by the automatic supplier sync, never in code). */
