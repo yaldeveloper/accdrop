@@ -89,8 +89,8 @@ export function ToolCard({ p }: { p: Product }) {
 }
 
 /** Preferred order of the hero chips and the orbit; anything hidden is skipped and the rest of the catalog fills in. */
-const PREFERRED = ["chatgpt", "google-ai-pro", "grok-cursor", "tgpremium", "spotify", "capcut", "apple-music", "linkedin", "googleplay", "duolingo", "soundcloud", "figma", "grammarly"];
-const CHIP: Record<string, string> = { linkedin: "LinkedIn", tgpremium: "Telegram Premium", "apple-music": "Apple Music" };
+const PREFERRED = ["chatgpt", "google-ai-pro", "grok-cursor", "tgpremium", "spotify", "capcut", "linkedin", "duolingo", "soundcloud", "figma", "grammarly"];
+const CHIP: Record<string, string> = { linkedin: "LinkedIn", tgpremium: "Telegram Premium" };
 function orbitIds() {
   const shown = listed().map((p) => p.id);
   const ids = [...PREFERRED.filter((id) => shown.includes(id)), ...shown.filter((id) => !PREFERRED.includes(id))].slice(0, 18);
@@ -147,7 +147,7 @@ export function Hero() {
         <div className="hero2-copy">
           <Eyebrow>{`${fa(listed().length)} سرویس، تحویل خودکار`}</Eyebrow>
           <h1>هر سرویس خارجی،<br /><b>با تومان.</b></h1>
-          <p className="lead">اکانت هوش مصنوعی، تلگرام پرمیوم، موزیک و گیفت‌کارت. با کارت بانکی بپرداز و همان لحظه در صفحه سفارش تحویل بگیر. گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
+          <p className="lead">اکانت هوش مصنوعی، تلگرام پرمیوم و موزیک. با کارت بانکی بپرداز و همان لحظه در صفحه سفارش تحویل بگیر. گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
           <HeroSearch />
           <HeroCats />
           <div className="pick" aria-label="پرطرفدارها">
@@ -411,7 +411,7 @@ export function Footer() {
         <div className="ft-g">
           <div className="ft-brand">
             <Wordmark className="ft-wm" />
-            <p>اکانت، اشتراک و گیفت‌کارت خارجی، با تومان. تحویل خودکار، گارانتی شفاف برای هر محصول و پشتیبانی فارسی.</p>
+            <p>اکانت و اشتراک خارجی، با تومان. تحویل خودکار، گارانتی شفاف برای هر محصول و پشتیبانی فارسی.</p>
             <div className="ft-social">
               {SOCIAL.telegram && <a href={SOCIAL.telegram} aria-label="تلگرام" rel="noopener"><TelegramIcon /></a>}
               {SOCIAL.instagram && <a href={SOCIAL.instagram} aria-label="اینستاگرام" rel="noopener"><InstagramIcon /></a>}

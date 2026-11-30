@@ -18,14 +18,12 @@ export const THEME: Record<string, Theme> = {
   duolingo: { c: "#58CC02", c2: "#FFC800", motif: "lang" },
   tgpremium: { c: "#2AABEE", c2: "#8B6CFF", motif: "tg" },
   spotify: { c: "#1ED760", c2: "#0E7A3A", motif: "gift" },
-  "apple-music": { c: "#FA2D48", c2: "#A23CFF", motif: "gift" },
   soundcloud: { c: "#FF5500", c2: "#FF9A3C", motif: "gift" },
-  googleplay: { c: "#34A853", c2: "#FBBC04", motif: "gift" },
 };
 
 export function themeOf(id: string): Theme {
   const p = ALL_PRODUCTS.find((x) => x.id === id);
-  const byCat: Record<string, Motif> = { ai: "chat", work: "work", telegram: "tg", apple: "gift", music: "gift" };
+  const byCat: Record<string, Motif> = { ai: "chat", work: "work", telegram: "tg", music: "gift" };
   const t = THEME[id] ?? (p?.family ? THEME[p.family] : undefined) ?? { c: "#B9FF63", c2: "#63E6BE", motif: byCat[p?.category ?? "ai"] ?? "chat",
     ask: "از کجا شروع کنم؟", reply: `با ${p?.name ?? "این سرویس"} چند دقیقه‌ای راه می‌افتی؛ قدم اول را با هم برداریم…` };
   const color = p?.color;

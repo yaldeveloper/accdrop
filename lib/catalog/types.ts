@@ -2,7 +2,7 @@
 
 /** How a purchase reaches the customer. */
 export type DeliveryType = "own" | "ready" | "shared" | "username" | "code";
-export type Category = "ai" | "work" | "apple" | "music" | "telegram";
+export type Category = "ai" | "work" | "music" | "telegram";
 /** What the customer picks: a subscription length, a gift-card amount, a region or a quantity. */
 export type ProductKind = "sub" | "gift" | "account" | "qty";
 /** Key of one purchasable option: months ("1", "12"), dollars ("10"), a region ("us"), a quantity ("500"). */
@@ -72,7 +72,6 @@ export const CATEGORIES: Record<"all" | Category, string> = {
   all: "همه",
   ai: "هوش مصنوعی",
   work: "کار، طراحی و یادگیری",
-  apple: "گیفت‌کارت",
   music: "موزیک",
   telegram: "تلگرام",
 };

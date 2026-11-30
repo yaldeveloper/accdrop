@@ -23,11 +23,9 @@ const ALIASES: Record<string, string[]> = {
   notion: ["نوشن", "ناشن"],
   tgpremium: ["تلگرام پرمیوم", "پریمیوم تلگرام", "تلگرام پریمیوم", "telegram", "premium"],
   spotify: ["اسپاتیفای", "اسپاتی فای", "spotify", "موزیک"],
-  "apple-music": ["اپل موزیک", "apple music", "موزیک اپل"],
   soundcloud: ["ساندکلاد", "ساند کلاد", "soundcloud"],
   linkedin: ["لینکدین", "لینکداین", "کاریابی"],
   duolingo: ["دولینگو", "دوولینگو", "زبان انگلیسی", "یادگیری زبان"],
-  googleplay: ["گوگل پلی", "گوگل‌پلی", "google play", "گیفت کارت گوگل", "اندروید"],
 };
 
 /** Plain needs mapped to services, for the «what is it for» chips. */
@@ -37,8 +35,7 @@ export const NEEDS: { label: string; ids: string[] }[] = [
   { label: "طراحی و سایت", ids: ["figma", "capcut"] },
   { label: "ساخت ویدیو", ids: ["capcut", "google-ai-pro"] },
   { label: "تحقیق و گزارش", ids: ["chatgpt", "google-ai-pro", "gamma"] },
-  { label: "گیفت‌کارت گوگل‌پلی", ids: ["googleplay"] },
-  { label: "موزیک", ids: ["spotify", "apple-music", "soundcloud"] },
+  { label: "موزیک", ids: ["spotify", "soundcloud"] },
   { label: "تلگرام", ids: ["tgpremium"] },
   { label: "یادگیری زبان", ids: ["duolingo"] },
   { label: "کار و رزومه", ids: ["linkedin"] },
