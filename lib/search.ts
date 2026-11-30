@@ -12,7 +12,6 @@ export function norm(s: string) {
 /** Other names people type. The product name, maker and category are always searched too. */
 const ALIASES: Record<string, string[]> = {
   chatgpt: ["چت جی پی تی", "چت‌جی‌پی‌تی", "جی پی تی", "gpt", "openai", "اپن ای آی", "chat gpt", "پلاس"],
-  claude: ["کلود", "کلاد", "anthropic", "آنتروپیک"],
   gemini: ["جمینای", "جمنای", "gemini", "گوگل وان", "google one", "بارد"],
   perplexity: ["پرپلکسیتی", "پرپلکسی"],
   grok: ["گراک", "گروک", "ایکس", "x ai", "twitter"],
@@ -23,6 +22,10 @@ const ALIASES: Record<string, string[]> = {
   capcut: ["کپ کات", "کپکات", "تدوین موبایل"],
   notion: ["نوشن", "ناشن"],
   appleid: ["اپل آیدی", "اپل ایدی", "apple id", "آیکلود", "icloud", "اپ استور", "appstore"],
+  tgpremium: ["تلگرام پرمیوم", "پریمیوم تلگرام", "تلگرام پریمیوم", "telegram", "premium"],
+  spotify: ["اسپاتیفای", "اسپاتی فای", "spotify", "موزیک"],
+  "apple-music": ["اپل موزیک", "apple music", "موزیک اپل"],
+  soundcloud: ["ساندکلاد", "ساند کلاد", "soundcloud"],
   applegift: ["گیفت کارت", "گیفت اپل", "آیتونز", "ایتونز", "itunes", "اپل گیفت", "giftcard"],
   linkedin: ["لینکدین", "لینکداین", "کاریابی"],
   duolingo: ["دولینگو", "دوولینگو", "زبان انگلیسی", "یادگیری زبان"],
@@ -31,20 +34,19 @@ const ALIASES: Record<string, string[]> = {
   playstation: ["پلی استیشن", "پلی‌استیشن", "ps5", "ps4", "psn", "ps plus"],
   xbox: ["ایکس باکس", "ایکس‌باکس", "گیم پس", "game pass"],
   pubg: ["پابجی", "یوسی", "uc", "pubg"],
-  manus: ["مانوس", "منوس", "ایجنت", "agent"],
-  elevenlabs: ["الون لبز", "ایلون لبز", "11labs", "تبدیل متن به صدا", "صداگذاری", "دوبله", "tts"],
-  lovable: ["لاوبل", "لاوابل", "ساخت اپ", "ساخت سایت بدون کد", "vibe coding"],
 };
 
 /** Plain needs mapped to services, for the «what is it for» chips. */
 export const NEEDS: { label: string; ids: string[] }[] = [
-  { label: "نوشتن و ترجمه", ids: ["chatgpt", "claude", "grammarly"] },
-  { label: "برنامه‌نویسی", ids: ["grok-cursor", "lovable", "claude", "claude-api"] },
-  { label: "طراحی و سایت", ids: ["figma", "lovable"] },
-  { label: "ساخت ویدیو و صدا", ids: ["capcut", "elevenlabs"] },
-  { label: "تحقیق و گزارش", ids: ["manus", "chatgpt"] },
+  { label: "نوشتن و ترجمه", ids: ["chatgpt", "google-ai-pro", "grammarly"] },
+  { label: "برنامه‌نویسی", ids: ["grok-cursor", "cursor-ultra", "chatgpt"] },
+  { label: "طراحی و سایت", ids: ["figma", "capcut"] },
+  { label: "ساخت ویدیو", ids: ["capcut", "google-ai-pro"] },
+  { label: "تحقیق و گزارش", ids: ["chatgpt", "google-ai-pro", "gamma"] },
   { label: "گیم", ids: ["pubg", "steam", "playstation", "xbox"] },
   { label: "اپ‌استور و گوگل‌پلی", ids: ["applegift", "googleplay"] },
+  { label: "موزیک", ids: ["spotify", "apple-music", "soundcloud"] },
+  { label: "تلگرام", ids: ["tgpremium"] },
   { label: "یادگیری زبان", ids: ["duolingo"] },
   { label: "کار و رزومه", ids: ["linkedin"] },
 ];

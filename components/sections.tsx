@@ -89,8 +89,8 @@ export function ToolCard({ p }: { p: Product }) {
 }
 
 /** Preferred order of the hero chips and the orbit; anything hidden is skipped and the rest of the catalog fills in. */
-const PREFERRED = ["chatgpt", "manus", "lovable", "capcut", "applegift", "pubg", "elevenlabs", "linkedin", "steam", "playstation", "googleplay", "framer", "duolingo", "valorant", "warp", "adobe-express", "airtable", "roblox"];
-const CHIP: Record<string, string> = { "adobe-express": "Adobe Express", linkedin: "LinkedIn", elevenlabs: "ElevenLabs" };
+const PREFERRED = ["chatgpt", "google-ai-pro", "grok-cursor", "tgpremium", "spotify", "applegift", "pubg", "capcut", "apple-music", "linkedin", "steam", "playstation", "googleplay", "duolingo", "soundcloud", "figma", "grammarly", "xbox"];
+const CHIP: Record<string, string> = { linkedin: "LinkedIn", tgpremium: "Telegram Premium", "apple-music": "Apple Music" };
 function orbitIds() {
   const shown = listed().map((p) => p.id);
   const ids = [...PREFERRED.filter((id) => shown.includes(id)), ...shown.filter((id) => !PREFERRED.includes(id))].slice(0, 18);
