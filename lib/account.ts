@@ -7,8 +7,6 @@ import type { NumberState } from "./numbers";
 export type User = { mobile: string; name: string; email: string; createdAt: number };
 export type OrderLine = Selection & {
   price: number; email?: string; username?: string;
-  /** Extra activation emails for a group buy (seats beyond the first). */
-  members?: string[];
   /** Server fields: line id, and what was delivered (gift code, number or login) once it is ready. */
   lineId?: number; secret?: string; deliveredAt?: number | null;
   /** Live virtual number (5sim): the number, its SMS codes and whether a new one can be requested. */
@@ -16,14 +14,16 @@ export type OrderLine = Selection & {
   /** Admin only: supplier order reference («IX-…», «CR-…», or an error). */
   supplyRef?: string;
 };
-/** pending = waiting for payment, canceled = payment failed or abandoned. */
-export type OrderStatus = "pending" | "paid" | "activating" | "active" | "canceled" | "refunded";
+/** pending = waiting for payment, review = card-to-card transfer reported and waiting for an admin to confirm it,
+ *  canceled = payment failed or abandoned. */
+export type OrderStatus = "pending" | "review" | "paid" | "activating" | "active" | "canceled" | "refunded";
+/** What a customer reported about a card-to-card transfer, and the admin's note when it could not be found. */
+export type Transfer = { last4: string; ref: string; time: string; at: string; rejected?: string; rejectedAt?: string };
 export type Order = {
   code: string; createdAt: number; lines: OrderLine[]; subtotal: number; discount: number; total: number; mobile: string;
   status: OrderStatus; paidAt?: number | null; activatedAt?: number | null; refId?: string; adminNote?: string;
   payMethod?: string;
-  /** «دنگ»: the group this order pays one share of. Activation waits until the group is complete. */
-  split?: { code: string; seats: number; paid: number; status: string } | null;
+  transfer?: Transfer | null;
   /** Buyer details for an official invoice, when requested. */
   invoice?: LegalInfo | null;
   /** Unique tax id from the national taxpayer system, once the invoice is registered there. */
@@ -33,13 +33,14 @@ export type Order = {
 export type Stage = 0 | 1 | 2; // paid, activating, active
 export const STAGES = ["پرداخت شد", "در حال تحویل", "تحویل شد"] as const;
 export const STATUS_TITLE: Record<OrderStatus, string> = {
-  pending: "در انتظار پرداخت", paid: "پرداخت شد", activating: "در حال تحویل", active: "تحویل شد", canceled: "پرداخت نشد", refunded: "بازپرداخت شد",
+  pending: "در انتظار پرداخت", review: "در انتظار تأیید پرداخت", paid: "پرداخت شد", activating: "در حال تحویل", active: "تحویل شد", canceled: "پرداخت نشد", refunded: "بازپرداخت شد",
 };
 export const isPaid = (o: Order) => o.status === "paid" || o.status === "activating" || o.status === "active";
 
 const DAY = 86_400_000;
 
-export const DEMO_OTP = "12345";
+/** Shortest password a customer may choose. */
+export const MIN_PASSWORD = 8;
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function stageOf(o: Order, _now?: number): Stage {

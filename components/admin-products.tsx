@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CATEGORIES, DELIVERY, MAX_SEATS, minPrice, type Category, type DeliveryType, type Product, type ProductKind } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY, minPrice, type Category, type DeliveryType, type Product, type ProductKind } from "@/lib/catalog";
 import type { ProductContent } from "@/lib/content";
 import { duration, fa, money } from "@/lib/format";
 import { api } from "./account";
@@ -53,7 +53,6 @@ export function AdminProducts() {
             <span className="ap-n"><b className="en">{p.name}</b><small className="muted">{CATEGORIES[p.category]} • {KIND[p.kind ?? "sub"]}</small></span>
             <span className="ap-tags">
               {p.badge && <i className="ap-tag lime">{p.badge}</i>}
-              {p.group?.length ? <i className="ap-tag">گروهی</i> : null}
               {p.ip ? <i className="ap-tag">آی‌پی</i> : null}
               {p.hidden && <i className="ap-tag warn">مخفی</i>}
               {data.added.includes(p.id) ? <i className="ap-tag">جدید</i> : data.edited.includes(p.id) ? <i className="ap-tag">ویرایش‌شده</i> : null}
@@ -72,13 +71,13 @@ type Row = { key: string; label: string; prices: Partial<Record<DeliveryType, st
 type Draft = {
   id: string; name: string; maker: string; category: Category; kind: ProductKind; axis: string; description: string; use: string;
   etaMinutes: string; includes: string; badge: string; family: string; tier: string; color: string; hidden: boolean; ip: boolean;
-  groupOn: boolean; group: [string, string][]; types: DeliveryType[]; rows: Row[];
+  types: DeliveryType[]; rows: Row[];
   slug: string; faName: string; intro: string; forWho: string;
 };
 
 const BLANK: Draft = {
   id: "", name: "", maker: "", category: "ai", kind: "sub", axis: "", description: "", use: "", etaMinutes: "15", includes: "",
-  badge: "", family: "", tier: "", color: "", hidden: false, ip: false, groupOn: false, group: [["2", "5"], ["3", "8"], ["5", "12"]], types: ["own"],
+  badge: "", family: "", tier: "", color: "", hidden: false, ip: false, types: ["own"],
   rows: [{ key: "1", label: "", prices: {} }, { key: "12", label: "", prices: {} }], slug: "", faName: "", intro: "", forWho: "",
 };
 
@@ -88,7 +87,6 @@ function toDraft(p: Product, c?: ProductContent): Draft {
   return {
     id: p.id, name: p.name, maker: p.maker, category: p.category, kind: p.kind ?? "sub", axis: p.axis ?? "", description: p.description, use: p.use,
     etaMinutes: String(p.etaMinutes), includes: p.includes.join("\n"), badge: p.badge ?? "", family: p.family ?? "", tier: p.tier ?? "", color: p.color ?? "", hidden: !!p.hidden, ip: !!p.ip,
-    groupOn: !!p.group?.length, group: (p.group?.length ? p.group : BLANK.group.map(([a, b]) => [Number(a), Number(b)])).map(([a, b]) => [String(a), String(b)]),
     types, rows: keys.map((k) => ({ key: k, label: p.labels?.[k] ?? "", prices: Object.fromEntries(types.map((t) => [t, p.plans[k]?.[t] ? String(p.plans[k]![t]) : ""])) })),
     slug: c?.slug ?? "", faName: c?.faName ?? "", intro: c?.intro ?? "", forWho: (c?.forWho ?? []).join("\n"),
   };
@@ -113,7 +111,7 @@ function toBody(d: Draft) {
     product: {
       name: d.name, maker: d.maker, category: d.category, kind: d.kind, axis: d.axis, description: d.description, use: d.use,
       etaMinutes: Number(digits(d.etaMinutes)) || 0, includes: lines(d.includes), badge: d.badge, family: d.family, tier: d.tier, color: d.color || undefined,
-      hidden: d.hidden, ip: d.ip, labels, plans, group: d.groupOn ? d.group.map(([a, b]) => [Number(digits(a)), Number(digits(b))]) : [],
+      hidden: d.hidden, ip: d.ip, labels, plans,
     },
     content: { slug: d.slug || undefined, faName: d.faName, intro: d.intro, forWho: lines(d.forWho) },
   };
@@ -239,20 +237,6 @@ export function AdminProduct({ id }: { id: string }) {
 
           <section className="dash-sec ap-sec">
             <h2>فروش بیشتر</h2>
-            <label className="ap-sw"><input type="checkbox" checked={d.groupOn} onChange={(e) => set({ groupOn: e.target.checked })} /><span><b>خرید گروهی</b><small className="muted">مشتری برای چند نفر با هم می‌خرد و هر نفر تخفیف می‌گیرد (حداکثر {fa(MAX_SEATS)} نفر).</small></span></label>
-            {d.groupOn && (
-              <div className="ap-tiers">
-                {d.group.map(([n, o], i) => (
-                  <div key={i} className="ap-tier">
-                    <span>از</span><input className="adm-in num" value={n} onChange={(e) => set({ group: d.group.map((g, j) => (j === i ? [e.target.value, g[1]] : g)) })} aria-label="تعداد نفر" />
-                    <span>نفر،</span><input className="adm-in num" value={o} onChange={(e) => set({ group: d.group.map((g, j) => (j === i ? [g[0], e.target.value] : g)) })} aria-label="درصد" />
-                    <span>٪ تخفیف</span>
-                    <button className="ap-x" onClick={() => set({ group: d.group.filter((_, j) => j !== i) })} aria-label="حذف">×</button>
-                  </div>
-                ))}
-                {d.group.length < 4 && <button className="link ap-add" onClick={() => set({ group: [...d.group, ["", ""]] })}>+ پله تخفیف</button>}
-              </div>
-            )}
             <label className="ap-sw"><input type="checkbox" checked={d.ip} disabled={!isSub} onChange={(e) => set({ ip: e.target.checked })} /><span><b>افزودنی آی‌پی ثابت خارج</b><small className="muted">{isSub ? "در صفحه خرید به‌عنوان گزینه اختیاری پیشنهاد می‌شود." : "فقط برای اشتراک‌ها."}</small></span></label>
             <div className="ap-2">
               <Field label="برچسب کارت (مثلاً «پرفروش»)"><input className="adm-in" value={d.badge} onChange={(e) => set({ badge: e.target.value })} /></Field>

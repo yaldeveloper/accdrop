@@ -109,7 +109,7 @@ function AdminOrderList({ orders }: { orders: Order[] }) {
         <Link key={o.code} href={`/admin/orders/${o.code}`} className="ord-row">
           <span className="ord-logos">{o.lines.slice(0, 3).map((l, i) => <span className="mono" key={i}><BrandLogo id={l.id} size={18} /></span>)}</span>
           <span className="ord-t"><b className="en">{o.code}</b><small>{o.lines.map((l) => productById(l.id).name).join("، ")} • <span className="num">{fa(o.mobile)}</span>
-            {o.split && <i className="ord-tag">دنگ {fa(o.split.paid)}/{fa(o.split.seats)}</i>}{o.invoice && <i className="ord-tag">فاکتور رسمی</i>}{o.payMethod === "bnpl" && <i className="ord-tag">اقساطی</i>}</small></span>
+            {o.invoice && <i className="ord-tag">فاکتور رسمی</i>}{o.payMethod === "crypto" && <i className="ord-tag">کریپتو</i>}</small></span>
           <span className="ord-d muted">{faDate(o.createdAt)}</span>
           <StatusChip order={o} />
           <span className="ord-p num">{money(o.total)}</span>
@@ -120,16 +120,16 @@ function AdminOrderList({ orders }: { orders: Order[] }) {
   );
 }
 
-const FILTERS: [string, string][] = [["open", "باز"], ["", "همه"], ["active", "فعال‌شده"], ["pending", "در انتظار پرداخت"], ["canceled", "پرداخت نشده"], ["refunded", "بازپرداخت"]];
+const FILTERS: [string, string][] = [["review", "تأیید واریز"], ["open", "باز"], ["", "همه"], ["active", "فعال‌شده"], ["pending", "در انتظار پرداخت"], ["canceled", "پرداخت نشده"], ["refunded", "بازپرداخت"]];
 
-export function AdminOrders({ initialStatus = "open" }: { initialStatus?: string }) {
+export function AdminOrders({ initialStatus = "review" }: { initialStatus?: string }) {
   const [status, setStatus] = useState(initialStatus);
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const { data } = useApi<{ orders: Order[] }>(`/api/admin/orders?status=${status}&q=${encodeURIComponent(term)}`);
   return (
     <>
-      <header className="dash-h"><h1>سفارش‌ها</h1><p className="muted">سفارش‌های باز را فعال کن یا اطلاعات تحویل را ثبت کن.</p></header>
+      <header className="dash-h"><h1>سفارش‌ها</h1><p className="muted">واریزهای کارت به کارت را تأیید کن، سفارش‌های باز را فعال کن یا اطلاعات تحویل را ثبت کن.</p></header>
       <div className="adm-bar">
         <div className="chips">{FILTERS.map(([k, t]) => <button key={k} className={status === k ? "on" : ""} onClick={() => setStatus(k)}>{t}</button>)}</div>
         <form onSubmit={(e) => { e.preventDefault(); setTerm(q); }}><input className="adm-in ltr" placeholder="کد سفارش یا موبایل" value={q} onChange={(e) => setQ(e.target.value)} /></form>
@@ -151,18 +151,17 @@ export function AdminOrder({ code }: { code: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [taxId, setTaxId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState("");
   const o = data?.order;
   if (!o) return <p className="muted">…</p>;
 
-  const save = async (patch: { status?: OrderStatus }, msg: string) => {
+  const save = async (patch: { status?: OrderStatus; transfer?: { ok: boolean; reason?: string } }, msg: string) => {
     setBusy(true);
     const r = await api<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}`, { method: "PATCH", body: { ...patch, secrets, note: note ?? undefined, taxId: taxId ?? undefined } });
     setBusy(false);
     if (r.order) { setData({ order: r.order }); setSecrets({}); setTaxId(null); notify(msg); } else notify("ذخیره نشد");
   };
   const dirty = Object.keys(secrets).length > 0 || note !== null || taxId !== null;
-  const sp = o.split;
-  const held = sp && sp.status === "open" && (o.status === "paid" || o.status === "activating");
 
   return (
     <>
@@ -170,10 +169,18 @@ export function AdminOrder({ code }: { code: string }) {
         <div><h1 className="en">{o.code}</h1><p className="muted">ثبت {faDate(o.createdAt)}{o.paidAt ? ` • پرداخت ${faDate(o.paidAt)}` : ""}{o.refId ? ` • کد پیگیری ${o.refId}` : ""}</p></div>
         <StatusChip order={o} />
       </header>
-      {sp && (
-        <div className={`adm-split ${held ? "warn" : ""}`}>
-          <b>دنگ <a className="en link" href={`/dong/${sp.code}`} target="_blank" rel="noreferrer">{sp.code}</a>: {fa(sp.paid)} از {fa(sp.seats)} نفر پرداخت کرده‌اند</b>
-          <small>{held ? "گروه هنوز کامل نشده؛ تا کامل شدن یا بسته شدن گروه توسط سازنده، فعال نکن." : sp.status === "canceled" ? "گروه لغو شده؛ اگر پرداخت شده، بازپرداخت کن." : "گروه کامل یا بسته شده؛ می‌توانی فعال کنی."}</small>
+      {o.transfer && (
+        <div className={`adm-split ${o.status === "review" ? "warn" : ""}`}>
+          <b>کارت به کارت: <span className="num">{money(o.total)}</span> تومان از کارت <span className="en sel" dir="ltr">****{o.transfer.last4}</span> • پیگیری <span className="en sel">{o.transfer.ref}</span>{o.transfer.time ? <> • ساعت <span className="en">{o.transfer.time}</span></> : null}</b>
+          <small>ثبت مشتری {faDate(new Date(o.transfer.at).getTime())}{o.transfer.rejected ? ` • رد قبلی: ${o.transfer.rejected}` : ""}</small>
+          {o.status === "review" && <>
+            <small>قبل از تأیید، واریز دقیقاً همین مبلغ را در حساب بانکی ببین. با تأیید، سفارش پرداخت‌شده می‌شود و تحویل خودکار شروع می‌شود.</small>
+            <div className="adm-actions">
+              <button className="btn btn-paper" disabled={busy} onClick={() => { if (confirm(`واریز ${money(o.total)} تومان را در حساب دیدی؟`)) save({ transfer: { ok: true } }, "پرداخت تأیید شد"); }}>واریز را دیدم، تأیید</button>
+              <input className="adm-in" placeholder="دلیل رد (به مشتری نمایش داده می‌شود)" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <button className="btn btn-ghost" disabled={busy} onClick={() => save({ transfer: { ok: false, reason } }, "رد شد")}>رد</button>
+            </div>
+          </>}
         </div>
       )}
       <div className="adm-grid">
@@ -185,7 +192,6 @@ export function AdminOrder({ code }: { code: string }) {
                 <div className="adm-lh"><BrandLogo id={l.id} size={20} /><b>{lineText(l)}</b><span className="num">{money(l.price)}</span></div>
                 {l.email && <p>{ownAsk(productById(l.id)).short}: <b className="en sel">{l.email}</b></p>}
                 {l.username && <p>آیدی تلگرام: <b className="en sel">{l.username}</b></p>}
-                {l.members?.length ? <p>اعضای گروه: {l.members.map((m) => <b key={m} className="en sel" style={{ marginInlineEnd: 8 }}>{m}</b>)}</p> : null}
                 {l.number && <p>شماره ۵سیم: <b>{l.number.status}</b> • تلاش <span className="num">{fa(l.number.tries)}</span>{l.number.codes.length ? <> • کد: <b className="en sel">{l.number.codes.map((c) => c.code).join("، ")}</b></> : null}{l.supplyRef ? <> • <span className="en sel">{l.supplyRef}</span></> : null}</p>}
                 {l.ip && <p>آی‌پی ثابت: <b>{extrasLabel({ ...l, seats: 1 })}</b> (مشخصات اتصال را در «اطلاعات تحویل» بنویس)</p>}
                 {l.supplyRef && <p className={l.supplyRef.includes("ERR") ? "bad" : "muted"}>تأمین‌کننده: <span className="en sel">{l.supplyRef}</span></p>}
@@ -206,10 +212,9 @@ export function AdminOrder({ code }: { code: string }) {
           <dl className="co-totals">
             <div><dt>جمع</dt><dd className="num">{money(o.subtotal)}</dd></div>
             {o.discount > 0 && <div className="disc"><dt>تخفیف</dt><dd className="num">−{money(o.discount)}</dd></div>}
-            {o.subtotal - o.discount > o.total && <div className="disc"><dt>اعتبار اک‌دراپ</dt><dd className="num">−{money(o.subtotal - o.discount - o.total)}</dd></div>}
             <div className="tot"><dt>مبلغ</dt><dd><b className="num">{money(o.total)}</b> <small>تومان</small></dd></div>
           </dl>
-          {o.payMethod && o.payMethod !== "card" && <p className="muted">روش پرداخت: {o.payMethod === "bnpl" ? "اقساطی (اسنپ‌پی)" : "ارز دیجیتال"}</p>}
+          <p className="muted">روش پرداخت: {o.payMethod === "crypto" ? "ارز دیجیتال" : "کارت به کارت"}</p>
           {o.invoice && (
             <div className="adm-inv">
               <b>فاکتور رسمی</b>
@@ -229,7 +234,7 @@ export function AdminOrder({ code }: { code: string }) {
               <button className="link adm-danger" disabled={busy} onClick={() => { if (confirm("وجه این سفارش برگشت داده شده؟ وضعیت به «بازپرداخت شد» تغییر می‌کند.")) save({ status: "refunded" }, "ثبت شد"); }}>ثبت بازپرداخت</button>
             )}
           </div>
-          <small className="muted">با «فعال شد» به مشتری پیامک می‌رود. بازپرداخت را اول از پنل زرین‌پال انجام بده، بعد اینجا ثبت کن.</small>
+          <small className="muted">بازپرداخت را اول به کارت مشتری واریز کن، بعد اینجا ثبت کن.</small>
         </div>
       </div>
     </>
@@ -329,6 +334,13 @@ export function AdminUsers() {
     await api("/api/admin/users", { method: "PATCH", body: { mobile: u.mobile, blocked: !u.blocked } });
     notify(u.blocked ? "آزاد شد" : "مسدود شد"); reload();
   };
+  /** Customers who lost their password get a temporary one from support; they change it in their profile. */
+  const reset = async (u: UserRow) => {
+    const pw = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+    if (!confirm(`برای ${u.mobile} رمز موقت ساخته شود؟ همه نشست‌های فعلی‌اش بسته می‌شود.`)) return;
+    const r = await api<{ ok: boolean }>("/api/admin/users", { method: "PATCH", body: { mobile: u.mobile, password: pw } });
+    if (r.ok) prompt("رمز موقت را به مشتری بده (فقط همین یک بار نمایش داده می‌شود):", pw); else notify("انجام نشد");
+  };
   return (
     <>
       <header className="dash-h"><h1>کاربران</h1><p className="muted">{data ? `${fa(data.users.length)} کاربر آخر` : ""}</p></header>
@@ -339,7 +351,7 @@ export function AdminUsers() {
           <div className="rs-tr adm-ut" role="row" key={u.mobile}>
             <span className="rs-p"><b>{u.name || "بی‌نام"}</b><small className="muted num">{fa(u.mobile)}{u.email ? ` • ${u.email}` : ""}</small></span>
             <span className="num">{fa(u.orders)}</span><span className="num">{money(u.spent)}</span>
-            <span><button className={`link ${u.blocked ? "" : "adm-danger"}`} onClick={() => toggle(u)}>{u.blocked ? "رفع مسدودی" : "مسدود"}</button></span>
+            <span><button className="link" onClick={() => reset(u)}>رمز موقت</button> <button className={`link ${u.blocked ? "" : "adm-danger"}`} onClick={() => toggle(u)}>{u.blocked ? "رفع مسدودی" : "مسدود"}</button></span>
           </div>
         ))}
       </div>

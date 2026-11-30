@@ -9,7 +9,7 @@ import { Icon } from "./brand";
 
 export type ChatMsg = { id: number; author: "user" | "admin"; body: string; at: number };
 const SEEN = "accdrop-chat";
-const QUICK = ["کدام سرویس برایم مناسب است؟", "سفارشم کی فعال می‌شود؟", "خرید گروهی چطور است؟", "مشکل در پرداخت دارم"];
+const QUICK = ["کدام سرویس برایم مناسب است؟", "سفارشم کی فعال می‌شود؟", "کارت به کارت چطور است؟", "مشکل در پرداخت دارم"];
 
 /** Opens the chat from anywhere: window.dispatchEvent(new Event("ad-chat")). */
 export const openChat = () => window.dispatchEvent(new Event("ad-chat"));

@@ -24,15 +24,6 @@ create table if not exists users (
   blocked boolean not null default false,
   created_at timestamptz not null default now()
 );
-create table if not exists otps (
-  mobile text primary key,
-  code_hash text not null,
-  expires_at timestamptz not null,
-  attempts int not null default 0,
-  sent_at timestamptz not null default now(),
-  window_start timestamptz not null default now(),
-  sends int not null default 1
-);
 create table if not exists sessions (
   token_hash text primary key,
   mobile text not null references users(mobile) on delete cascade,
@@ -124,7 +115,6 @@ create index if not exists ticket_messages_ticket on ticket_messages(ticket_id);
 alter table orders add column if not exists pay_method text not null default 'card';
 alter table order_lines add column if not exists seats int not null default 1;
 alter table order_lines add column if not exists ip text;
-alter table order_lines add column if not exists members text;
 create table if not exists products (
   id text primary key,
   data jsonb not null,
@@ -177,25 +167,8 @@ create table if not exists posts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create table if not exists splits (
-  code text primary key,
-  owner text not null references users(mobile),
-  product_id text not null,
-  plan text not null,
-  delivery text not null,
-  seats int not null,
-  unit bigint not null,
-  status text not null default 'open',
-  created_at timestamptz not null default now(),
-  expires_at timestamptz not null
-);
-create index if not exists splits_owner on splits(owner);
-alter table orders add column if not exists split text;
-create index if not exists orders_split on orders(split) where split is not null;
-alter table orders add column if not exists pay_token text;
 alter table orders add column if not exists invoice jsonb;
 alter table orders add column if not exists tax_id text not null default '';
-alter table orders add column if not exists reminded_at timestamptz;
 create table if not exists legal_profiles (
   mobile text primary key references users(mobile),
   data jsonb not null,
@@ -243,7 +216,20 @@ alter table order_lines add column if not exists supply_ref text;
 alter table order_lines add column if not exists supply_cost numeric;
 alter table order_lines add column if not exists num jsonb;
 alter table order_lines add column if not exists combo text;
-insert into discounts (code, rate) values ('WELCOME', 0.1) on conflict do nothing;
+alter table users add column if not exists password_hash text;
+-- Card-to-card payments: what the customer reported (card digits, tracking number, time) and the admin's decision.
+alter table orders add column if not exists transfer jsonb;
+create index if not exists orders_review on orders(status) where status = 'review';
+create table if not exists rate_limits (
+  key text primary key,
+  window_start timestamptz not null default now(),
+  hits int not null default 0
+);
+create table if not exists settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
 `;
 
 /** The SQL client, after making sure the tables exist. */

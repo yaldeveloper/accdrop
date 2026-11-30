@@ -1,10 +1,11 @@
 import { validEmail } from "@/lib/account";
-import { currentUser, demoLogin } from "@/lib/server/auth";
+import { currentUser } from "@/lib/server/auth";
+import { cardInfo } from "@/lib/server/card";
+import { cryptoConfigured } from "@/lib/server/crypto";
 import { db } from "@/lib/server/db";
 import { body, fail, json, route, withUser } from "@/lib/server/http";
-import { gatewayConfigured } from "@/lib/server/pay";
 
-export const GET = route(async () => json({ user: await currentUser(), demo: { login: demoLogin(), gateway: !gatewayConfigured()} }));
+export const GET = route(async () => json({ user: await currentUser(), pay: { card: !!cardInfo(), crypto: cryptoConfigured() } }));
 
 export const PATCH = route(async (req: Request) => withUser(async (u) => {
   const { name, email } = await body<{ name: string; email: string }>(req);

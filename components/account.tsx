@@ -6,7 +6,7 @@ import type { DeliveryType } from "@/lib/catalog";
 import type { LegalInfo, PayMethod } from "@/lib/billing";
 
 export type Me = User & { isAdmin: boolean };
-export type PlaceLine = { id: string; plan: string; type: DeliveryType; email?: string; username?: string; seats?: number; ip?: string; members?: string[]; combo?: string };
+export type PlaceLine = { id: string; plan: string; type: DeliveryType; email?: string; username?: string; seats?: number; ip?: string; combo?: string };
 export type ApiError = { error: string; index?: number; wait?: number; field?: string };
 
 type Account = {
@@ -14,14 +14,15 @@ type Account = {
   user: Me | null;
   orders: Order[];
   now: number;
-  /** While no SMS panel or gateway is connected the site says so (fixed login code, test gateway). */
-  demo: { login: boolean; gateway: boolean };
-  requestOtp: (mobile: string) => Promise<{ ok: boolean; error?: string; wait?: number }>;
-  verifyOtp: (mobile: string, code: string) => Promise<{ ok: boolean; isNew: boolean; error?: string }>;
+  /** Payment methods the server has switched on. */
+  pay: { card: boolean; crypto: boolean };
+  /** Signs in with mobile + password, or creates the account when `create` is set. */
+  signIn: (mobile: string, password: string, create?: { name: string }) => Promise<{ ok: boolean; error?: string; wait?: number }>;
+  changePassword: (current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
   updateProfile: (patch: Partial<Pick<User, "name" | "email">>) => Promise<boolean>;
   logout: () => Promise<void>;
   /** Creates the order on the server and returns where to send the customer to pay. */
-  placeOrder: (lines: PlaceLine[], discountCode: string, method?: PayMethod, invoice?: LegalInfo | null, credit?: boolean) => Promise<{ code: string; payUrl: string } | ApiError>;
+  placeOrder: (lines: PlaceLine[], discountCode: string, method?: PayMethod, invoice?: LegalInfo | null) => Promise<{ code: string; payUrl: string } | ApiError>;
   refreshOrders: () => Promise<void>;
   reseller: ResellerApp | null;
   applyReseller: (a: Omit<ResellerApp, "mobile" | "createdAt" | "status">) => Promise<boolean>;
@@ -48,7 +49,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [reseller, setReseller] = useState<ResellerApp | null>(null);
-  const [demo, setDemo] = useState({ login: false, gateway: false });
+  const [pay, setPay] = useState({ card: true, crypto: false });
   const [now, setNow] = useState(() => Date.now());
 
   const loadMine = useCallback(async () => {
@@ -58,9 +59,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadMe = useCallback(async () => {
-    const r = await api<{ user: Me | null; demo: { login: boolean; gateway: boolean } }>("/api/auth/me");
+    const r = await api<{ user: Me | null; pay: { card: boolean; crypto: boolean } }>("/api/auth/me");
     setUser(r.user ?? null);
-    if (r.demo) setDemo(r.demo);
+    if (r.pay) setPay(r.pay);
     if (r.user) await loadMine(); else { setOrders([]); setReseller(null); }
     return r.user ?? null;
   }, [loadMine]);
@@ -72,15 +73,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [loadMe]);
 
   const value = useMemo<Account>(() => ({
-    ready, user, orders, now, demo, reseller,
-    requestOtp: async (mobile) => {
-      const r = await api<{ ok: boolean }>("/api/auth/otp", { body: { mobile: normalizeMobile(mobile) } });
+    ready, user, orders, now, pay, reseller,
+    signIn: async (mobile, password, create) => {
+      const r = await api<{ ok: boolean }>(create ? "/api/auth/register" : "/api/auth/login",
+        { body: { mobile: normalizeMobile(mobile), password, name: create?.name } });
+      if (r.ok) await loadMe();
       return { ok: !!r.ok, error: r.error, wait: r.wait };
     },
-    verifyOtp: async (mobile, code) => {
-      const r = await api<{ ok: boolean; isNew: boolean }>("/api/auth/verify", { body: { mobile: normalizeMobile(mobile), code } });
-      if (r.ok) await loadMe();
-      return { ok: !!r.ok, isNew: !!r.isNew, error: r.error };
+    changePassword: async (current, next) => {
+      const r = await api<{ ok: boolean }>("/api/auth/password", { body: { current, next } });
+      return { ok: !!r.ok, error: r.error };
     },
     updateProfile: async (patch) => {
       const r = await api<{ user: Me }>("/api/auth/me", { method: "PATCH", body: patch });
@@ -88,8 +90,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return !!r.user;
     },
     logout: async () => { await api("/api/auth/logout", { method: "POST", body: {} }); setUser(null); setOrders([]); setReseller(null); },
-    placeOrder: async (lines, discount, method = "card", invoice = null, credit = false) => {
-      const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice, credit } });
+    placeOrder: async (lines, discount, method = "card", invoice = null) => {
+      const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice } });
       return r.error || !r.code ? { error: r.error ?? "server_error", index: r.index, field: r.field } : { code: r.code, payUrl: r.payUrl };
     },
     refreshOrders: loadMine,
@@ -98,7 +100,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (r.reseller) setReseller(r.reseller);
       return !!r.reseller;
     },
-  }), [ready, user, orders, now, demo, reseller, loadMe, loadMine]);
+  }), [ready, user, orders, now, pay, reseller, loadMe, loadMine]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

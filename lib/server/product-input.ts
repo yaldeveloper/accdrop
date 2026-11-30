@@ -1,4 +1,4 @@
-import { CATEGORIES, DELIVERY, MAX_QTY, MAX_SEATS, type Product } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY, MAX_QTY, type Product } from "@/lib/catalog";
 import type { ProductContent } from "@/lib/content";
 import type { CatalogPatch } from "@/lib/catalog-sync";
 
@@ -35,13 +35,6 @@ export function cleanPatch(id: string, isNew: boolean, b: { product?: Record<str
     const l: Record<string, string> = {};
     for (const [k, v] of Object.entries((p.labels as Record<string, unknown>) ?? {})) if (/^[a-z0-9]{1,12}$/.test(k) && str(v, 40)) l[k] = str(v, 40)!;
     out.labels = l;
-  }
-  if (p.group !== undefined) {
-    const g = (Array.isArray(p.group) ? p.group : [])
-      .map((t) => [Math.round(Number((t as unknown[])[0])), Math.round(Number((t as unknown[])[1]))] as [number, number])
-      .filter(([n, o]) => n >= 2 && n <= MAX_SEATS && o >= 0 && o <= 50)
-      .sort((a, c) => a[0] - c[0]);
-    out.group = g.length ? g : undefined;
   }
   if (p.bulk !== undefined) {
     const g = (Array.isArray(p.bulk) ? p.bulk : [])

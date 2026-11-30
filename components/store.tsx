@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ALL_PRODUCTS, currentDrop, planKeys, productById, sellable, type Selection } from "@/lib/catalog";
+import { ALL_PRODUCTS, planKeys, productById, sellable, type Selection } from "@/lib/catalog";
 import { comboById, comboLines, pricedLines } from "@/lib/combos";
 
 export type CartLine = Selection & { price: number };
@@ -94,10 +94,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     selection, view, searchOpen, toast, orderCode,
     openProduct: (id) => {
       const p = productById(id);
-      const drop = currentDrop();
-      const isDrop = drop?.productId === id;
-      const plan = isDrop ? drop!.plan : planKeys(p)[0];
-      const type = isDrop ? drop!.type : (Object.keys(p.plans[plan] ?? {})[0] as Selection["type"]);
+      const plan = planKeys(p)[0];
+      const type = Object.keys(p.plans[plan] ?? {})[0] as Selection["type"];
       setSelection({ id, plan, type });
       setSearchOpen(false);
       setViewState("product");

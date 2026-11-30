@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { isOut, DELIVERY, MAX_QTY, MAX_SEATS, axisOf, deliveryTypes, dropOf, groupOff, isSub, linePrice, nounOf, optionLabel, planKeys, priceOf, variantsOf, type DeliveryType, type Months, type Product, type Selection, deliveryOf } from "@/lib/catalog";
-import { api } from "./account";
+import { isOut, MAX_QTY, axisOf, deliveryTypes, bulkOff, isSub, linePrice, nounOf, optionLabel, planKeys, priceOf, variantsOf, type DeliveryType, type Months, type Product, type Selection, deliveryOf } from "@/lib/catalog";
 import { fa, money } from "@/lib/format";
 import { Icon } from "./brand";
 import { lineKey, useStore } from "./store";
@@ -12,8 +11,6 @@ import { VersionPicker } from "./version-picker";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 
 function initial(p: Product): Selection {
-  const d = dropOf(p.id);
-  if (d) return { id: p.id, plan: d.plan, type: d.type };
   // The cheapest option in stock, so the page opens on the price the card promised («از …»). Ties keep catalog order.
   let best: Selection | null = null, bestPrice = Infinity;
   for (const plan of planKeys(p)) for (const [t, v] of Object.entries(p.plans[plan] ?? {})) {
@@ -42,13 +39,8 @@ export function BuyPanel({ product: p }: { product: Product }) {
   const price = linePrice(sel);
   const full = (unit.was ?? unit.price) * seats;
   const was = full > price ? full : undefined;
-  const off = groupOff(p, seats);
+  const off = bulkOff(p, seats);
   const variants = variantsOf(p);
-  const group = seats > 1 && !p.bulk?.length;
-  const maxOff = p.group?.length ? p.group[p.group.length - 1][1] : 0;
-  /** Group buy where every member pays their own share («دنگ») instead of one person paying for all. */
-  const [dong, setDong] = useState(true);
-  const [making, setMaking] = useState(false);
   const share = Math.round(price / seats / 1000) * 1000;
   const bulk = !!p.bulk?.length;
   /** Wholesale: units ready for instant delivery per option (null = unknown or refilled by a supplier). */
@@ -67,9 +59,7 @@ export function BuyPanel({ product: p }: { product: Product }) {
     const plan = q.get("plan") as Months | null, type = q.get("type") as DeliveryType | null;
     if (plan && type && p.plans[plan]?.[type]) setSel((s) => ({ ...s, plan, type }));
     const seats = Number(q.get("seats"));
-    if (p.group?.length && seats > 1 && seats <= MAX_SEATS) setSel((s) => ({ ...s, seats }));
     if (p.bulk?.length && seats > 1 && seats <= MAX_QTY) setSel((s) => ({ ...s, seats }));
-    if (p.group?.length && q.get("dong") === "1") { setDong(true); setSel((s) => ({ ...s, seats: Math.max(2, s.seats ?? 1) })); }
   }, [p]);
 
   const cta = useRef<HTMLButtonElement>(null);
@@ -88,16 +78,8 @@ export function BuyPanel({ product: p }: { product: Product }) {
     if (!o[next.type] || isOut(p, next.plan, next.type)) next.type = (Object.keys(o).find((t) => !isOut(p, next.plan, t)) ?? Object.keys(o)[0]) as DeliveryType;
     return next;
   });
-  const startDong = async () => {
-    setMaking(true);
-    const r = await api<{ code: string }>("/api/splits", { body: { id: p.id, plan: sel.plan, type: sel.type, seats } });
-    if (r.code) { router.push(`/dong/${r.code}?new=1`); return; }
-    setMaking(false);
-    if (r.error === "unauthorized") { router.push(`/login?next=${encodeURIComponent(`${location.pathname}?plan=${sel.plan}&type=${sel.type}&seats=${seats}&dong=1#buy`)}`); return; }
-    notify("ساخت گروه انجام نشد. دوباره امتحان کن.");
-  };
   const setQty = (n: number) => setSel((s) => ({ ...s, seats: Math.min(MAX_QTY, Math.max(1, Math.trunc(n) || 1)) }));
-  const buy = () => { if (group && dong) { startDong(); return; } addLine(sel); router.push(`/checkout?only=${encodeURIComponent(lineKey(sel))}`); };
+  const buy = () => { addLine(sel); router.push(`/checkout?only=${encodeURIComponent(lineKey(sel))}`); };
   const rcv = receiveOf(p, sel.type);
   const war = warrantyOf(p, sel.plan);
   const add = () => notify(addLine(sel) ? `${p.name} به سبد اضافه شد` : "این مورد از قبل در سبد هست");
@@ -175,71 +157,29 @@ export function BuyPanel({ product: p }: { product: Product }) {
               <p className="bx-note">هر عدد <b className="num">{money(share)}</b> تومان{off ? `، ${fa(off)}٪ کمتر از خرید تکی` : ""}. همه اکانت‌ها با هم و خودکار تحویل می‌شوند، هر کدام در یک خط.</p>
             </div>
           )}
-          {stock && <p className="bx-stock">{later ? "تحویل معمولاً چند ساعت بعد از پرداخت، در حساب کاربری و با پیامک." : "موجود برای تحویل فوری"}</p>}
-        </fieldset>
-      ) : null}
-
-      {p.group?.length ? (
-        <fieldset className="bx-g">
-          <legend>برای چه کسی؟</legend>
-          <div className="bx-who" role="radiogroup" aria-label="خرید تکی یا گروهی">
-            <button type="button" role="radio" aria-checked={!group} className={!group ? "on" : ""} onClick={() => setSel((s) => ({ ...s, seats: 1 }))}>
-              <b>فقط خودم</b><small>یک اشتراک</small>
-            </button>
-            <button type="button" role="radio" aria-checked={group} className={group ? "on" : ""} onClick={() => setSel((s) => ({ ...s, seats: Math.max(2, s.seats ?? 1) }))}>
-              <b>خرید گروهی</b><small>تا {fa(maxOff)}٪ ارزان‌تر برای هر نفر</small>
-            </button>
-          </div>
-          {group && (
-            <div className="bx-grp">
-              <div className="bx-step">
-                <span>تعداد نفرات</span>
-                <div>
-                  <button type="button" aria-label="یک نفر کمتر" disabled={seats <= 2} onClick={() => setSel((s) => ({ ...s, seats: Math.max(2, (s.seats ?? 2) - 1) }))}>−</button>
-                  <b className="num" aria-live="polite">{fa(seats)} نفر</b>
-                  <button type="button" aria-label="یک نفر بیشتر" disabled={seats >= MAX_SEATS} onClick={() => setSel((s) => ({ ...s, seats: Math.min(MAX_SEATS, (s.seats ?? 1) + 1) }))}>+</button>
-                </div>
-              </div>
-              <ol className="bx-tiers">{p.group.map(([n, o]) => <li key={n} className={seats >= n ? "on" : ""}><b className="num">{fa(n)}+ نفر</b><small>{fa(o)}٪ تخفیف</small></li>)}</ol>
-              <div className="bx-pay" role="radiogroup" aria-label="پرداخت گروه">
-                <button type="button" role="radio" aria-checked={dong} className={dong ? "on" : ""} onClick={() => setDong(true)}>
-                  <b>دنگی</b><small>هر نفر سهم خودش را می‌دهد</small>
-                </button>
-                <button type="button" role="radio" aria-checked={!dong} className={!dong ? "on" : ""} onClick={() => setDong(false)}>
-                  <b>من حساب می‌کنم</b><small>یک‌جا برای همه</small>
-                </button>
-              </div>
-              <p className="bx-note">
-                {dong ? <>یک لینک می‌گیری که در گروه تلگرام یا واتساپ می‌فرستی. هر نفر با حساب خودش وارد می‌شود و فقط سهم خودش را می‌دهد. قیمت تا {fa(72)} ساعت قفل است و وقتی همه پرداخت کردند، اشتراک‌ها با هم فعال می‌شوند.</>
-                  : DELIVERY[sel.type].input === "email" ? "هر نفر یک اشتراک جدا روی ایمیل خودش می‌گیرد؛ ایمیل‌ها را در مرحله پرداخت می‌گیریم." : `${fa(seats)} اکانت جدا تحویل می‌گیری.`}
-                {" "}نفری <b className="num">{money(share)}</b> تومان{off ? `، ${fa(off)}٪ کمتر از خرید تکی` : ""}.
-              </p>
-            </div>
-          )}
+          {stock && <p className="bx-stock">{later ? "تحویل معمولاً چند ساعت بعد از تأیید پرداخت، در حساب کاربری." : "موجود برای تحویل فوری"}</p>}
         </fieldset>
       ) : null}
 
       <ul className="bx-facts" aria-label="خلاصه خرید">
         <li><Icon id="box" /><span><small>چه می‌گیری</small><b>{rcv.title}</b><em>{rcv.detail}</em></span></li>
-        <li><Icon id="clock" /><span><small>تحویل</small><b>{later ? "معمولاً چند ساعت" : whenOf(p, sel.type)}</b><em>در صفحه سفارش و پیامک</em></span></li>
+        <li><Icon id="clock" /><span><small>تحویل</small><b>{later ? "معمولاً چند ساعت" : whenOf(p, sel.type)}</b><em>بعد از تأیید پرداخت، در صفحه سفارش</em></span></li>
         <li className={`w-${war.level}`}><Icon id="shield" /><span><small>گارانتی</small><b>{war.label}</b><em>{war.note}</em></span></li>
       </ul>
 
       <div className="bx-sum">
-        {group && dong
-          ? <div className="bx-row"><span>سهم هر نفر</span><span>{unit.price > share ? <s className="num">{money(unit.price)}</s> : null}<b className="num">{money(share)}</b> <small>تومان</small></span></div>
-          : <div className="bx-row"><span>مبلغ قابل پرداخت</span><span>{was ? <s className="num">{money(was)}</s> : null}<b className="num">{money(price)}</b> <small>تومان</small></span></div>}
+        <div className="bx-row"><span>مبلغ قابل پرداخت</span><span>{was ? <s className="num">{money(was)}</s> : null}<b className="num">{money(price)}</b> <small>تومان</small></span></div>
       </div>
 
       {unavailable ? <button ref={cta} className="btn btn-paper btn-block bx-cta" disabled>فعلاً ناموجود</button> : <>
-      <button ref={cta} className="btn btn-paper btn-block bx-cta" onClick={buy} disabled={making}>{group && dong ? (making ? "در حال ساخت گروه…" : "ساخت گروه و گرفتن لینک") : "ادامه خرید"} <Icon id="arrow" className="arrow" /></button>
-      {!(group && dong) && <button className="add-link" onClick={add}>افزودن به سبد خرید</button>}</>}
+      <button ref={cta} className="btn btn-paper btn-block bx-cta" onClick={buy}>ادامه خرید <Icon id="arrow" className="arrow" /></button>
+      <button className="add-link" onClick={add}>افزودن به سبد خرید</button></>}
 
       <p className="bx-help2">قبل از خرید سؤال داری؟ <button type="button" className="link" onClick={openChat}>از پشتیبانی بپرس</button></p>
 
       <div className={`buybar ${ctaVisible ? "" : "on"}`} role="region" aria-label="خرید سریع">
-        <div><small>{optionLabel(p, sel.plan)}{seats > 1 ? (bulk ? ` • ${fa(seats)} عدد` : ` • ${fa(seats)} نفر${dong ? " • دنگی" : ""}`) : ""}</small><b className="num">{money(group && dong ? share : price)} <small>تومان{group && dong ? " / نفر" : ""}</small></b></div>
-        <button className="btn btn-paper" onClick={buy} disabled={making || unavailable}>{unavailable ? "ناموجود" : group && dong ? "ساخت گروه" : "ادامه خرید"}</button>
+        <div><small>{optionLabel(p, sel.plan)}{seats > 1 && bulk ? ` • ${fa(seats)} عدد` : ""}</small><b className="num">{money(price)} <small>تومان</small></b></div>
+        <button className="btn btn-paper" onClick={buy} disabled={unavailable}>{unavailable ? "ناموجود" : "ادامه خرید"}</button>
       </div>
     </div>
   );
