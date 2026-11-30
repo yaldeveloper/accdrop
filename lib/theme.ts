@@ -8,6 +8,10 @@ export const THEME: Record<string, Theme> = {
   gemini: { c: "#4F8DFD", c2: "#B79CFF", motif: "chat", ask: "ایمیل‌های این هفته را خلاصه کن", reply: "۱۲ ایمیل جدید داری؛ سه مورد نیاز به پاسخ امروز دارند…" },
   perplexity: { c: "#20B8CD", c2: "#9BE7F0", motif: "chat", ask: "بهترین لپ‌تاپ برنامه‌نویسی زیر ۱۰۰۰ دلار؟", reply: "بر اساس ۸ منبع معتبر، سه گزینه با مقایسه باتری و رم…" },
   grok: { c: "#E7E9EA", c2: "#8B98A5", motif: "chat", ask: "امروز در X درباره هوش مصنوعی چه خبر است؟", reply: "سه موضوع داغ امروز، با پست‌های اصلی و واکنش‌ها…" },
+  "grok-cursor": { c: "#7C9CFF", c2: "#C7D3FF", motif: "code" },
+  netflix: { c: "#E50914", c2: "#FF8A8A", motif: "video" },
+  "youtube-premium": { c: "#FF0033", c2: "#FFB3C1", motif: "video" },
+  elevenlabs: { c: "#E7E9EA", c2: "#8B98A5", motif: "chat" },
   cursor: { c: "#7C9CFF", c2: "#C7D3FF", motif: "code" },
   copilot: { c: "#A371F7", c2: "#D2B8FF", motif: "code" },
   adobe: { c: "#FF3B30", c2: "#FF9A62", motif: "canvas" },
@@ -29,7 +33,7 @@ export const THEME: Record<string, Theme> = {
 
 export function themeOf(id: string): Theme {
   const p = ALL_PRODUCTS.find((x) => x.id === id);
-  const byCat: Record<string, Motif> = { ai: "chat", work: "work", telegram: "tg", music: "gift" };
+  const byCat: Record<string, Motif> = { ai: "chat", work: "work", telegram: "tg", music: "gift", stream: "video" };
   const t = THEME[id] ?? (p?.family ? THEME[p.family] : undefined) ?? { c: "#B9FF63", c2: "#63E6BE", motif: byCat[p?.category ?? "ai"] ?? "chat",
     ask: "از کجا شروع کنم؟", reply: `با ${p?.name ?? "این سرویس"} چند دقیقه‌ای راه می‌افتی؛ قدم اول را با هم برداریم…` };
   const color = p?.color;
