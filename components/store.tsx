@@ -1,8 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ALL_PRODUCTS, planKeys, productById, sellable, type Selection } from "@/lib/catalog";
-import { comboById, comboLines, pricedLines } from "@/lib/combos";
+import { ALL_PRODUCTS, planKeys, pricedLines, productById, sellable, type Selection } from "@/lib/catalog";
 
 export type CartLine = Selection & { price: number };
 export type SheetView = "product" | "cart" | "checkout" | "done" | null;
@@ -21,9 +20,7 @@ type Store = {
   /** Add an explicit selection (used by product pages). */
   /** Returns false when the same line is already in the cart. */
   addLine: (sel: Selection) => boolean;
-  /** Adds every item of a combo pack (lib/combos.ts). Returns false when the pack is already in the cart. */
-  addCombo: (id: string) => boolean;
-  /** Removes a line; a line of a combo pack removes the whole pack. */
+  /** Removes a line. */
   removeLine: (i: number) => void;
   /** Removes several lines at once (the ones just sent to the gateway). */
   removeLines: (is: number[]) => void;
@@ -59,7 +56,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setCart(pricedLines(saved.filter((l) => ALL_PRODUCTS.some((p) => p.id === l.id && !p.hidden && sellable(p, l)))));
     } catch { /* storage unavailable */ }
   }, []);
-  // Every change re-prices the cart: a combo pack is discounted only while all of its items are in it.
+  // Every change re-prices the cart.
   const persist = (lines: Selection[]) => {
     const next = pricedLines(lines);
     setCart(next);
@@ -114,18 +111,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       persist([...cart, sel]);
       return true;
     },
-    addCombo: (id) => {
-      const c = comboById(id);
-      if (!c || cart.some((l) => l.combo === id)) return false;
-      // A pack item already in the cart on its own joins the pack instead of being bought twice.
-      const rest = cart.filter((l) => !(!l.combo && c.items.some((it) => it.id === l.id && it.plan === l.plan && it.type === l.type && (l.seats ?? 1) === 1)));
-      persist([...rest, ...comboLines(c)]);
-      return true;
-    },
-    removeLine: (i) => {
-      const pack = cart[i]?.combo;
-      persist(cart.filter((l, j) => j !== i && !(pack && l.combo === pack)));
-    },
+    removeLine: (i) => persist(cart.filter((_, j) => j !== i)),
     removeLines: (is) => persist(cart.filter((_, j) => !is.includes(j))),
     updateLine: (i, patch) => persist(cart.map((l, j) => (j === i ? { ...l, ...patch } : l))),
     clearCart: () => persist([]),

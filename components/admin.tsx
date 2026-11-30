@@ -9,7 +9,6 @@ import { fa, faDate, money } from "@/lib/format";
 import { api, useAccount } from "./account";
 import { BrandLogo, Icon } from "./brand";
 import { StatusChip } from "./orders";
-import { comboById } from "@/lib/combos";
 import { useStore } from "./store";
 
 const NAV = [
@@ -64,7 +63,7 @@ function useApi<T>(path: string) {
 const lineText = (l: Order["lines"][number]) => {
   const p = productById(l.id);
   const x = extrasLabel(l);
-  return `${p.name} • ${optionLabel(p, l.plan)} • ${deliveryOf(p, l.type).title}${x ? ` • ${x}` : ""}${l.combo ? ` • ${comboById(l.combo)?.name ?? "کمبو پک"}` : ""}`;
+  return `${p.name} • ${optionLabel(p, l.plan)} • ${deliveryOf(p, l.type).title}${x ? ` • ${x}` : ""}`;
 };
 
 // ----- Overview -----
@@ -192,10 +191,9 @@ export function AdminOrder({ code }: { code: string }) {
                 <div className="adm-lh"><BrandLogo id={l.id} size={20} /><b>{lineText(l)}</b><span className="num">{money(l.price)}</span></div>
                 {l.email && <p>{ownAsk(productById(l.id)).short}: <b className="en sel">{l.email}</b></p>}
                 {l.username && <p>آیدی تلگرام: <b className="en sel">{l.username}</b></p>}
-                {l.number && <p>شماره ۵سیم: <b>{l.number.status}</b> • تلاش <span className="num">{fa(l.number.tries)}</span>{l.number.codes.length ? <> • کد: <b className="en sel">{l.number.codes.map((c) => c.code).join("، ")}</b></> : null}{l.supplyRef ? <> • <span className="en sel">{l.supplyRef}</span></> : null}</p>}
                 {l.ip && <p>آی‌پی ثابت: <b>{extrasLabel({ ...l, seats: 1 })}</b> (مشخصات اتصال را در «اطلاعات تحویل» بنویس)</p>}
                 {l.supplyRef && <p className={l.supplyRef.includes("ERR") ? "bad" : "muted"}>تأمین‌کننده: <span className="en sel">{l.supplyRef}</span></p>}
-                {(l.type === "code" || l.type === "number" || l.type === "ready" || l.secret) && (
+                {(l.type === "code" || l.type === "ready" || l.secret) && (
                   <div className="fld">
                     <label>{{ code: "کد / اطلاعات تحویل", number: "شماره تحویلی", ready: "اطلاعات ورود اکانت" }[l.type as "code"] ?? "اطلاعات تحویل"} (به مشتری نمایش داده می‌شود)</label>
                     <input className="ltr" value={secrets[l.lineId!] ?? l.secret ?? ""} placeholder={l.type === "code" ? "از انبار خودکار پر می‌شود" : ""}

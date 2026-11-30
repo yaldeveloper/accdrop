@@ -17,7 +17,6 @@ export function receiveOf(p: Product, t: DeliveryType): Receive {
       ? { title: p.types.ready.title, detail: p.types.ready.detail }
       : { title: "اکانت آماده اختصاصی", detail: "ایمیل و رمز یک اکانت تازه که فقط مال توست" };
     case "username": return { title: "فعال‌سازی روی آیدی تلگرام", detail: "فقط یوزرنیم؛ کد ورود و رمز نمی‌خواهیم" };
-    case "number": return { title: "شماره مجازی و کد تأیید", detail: "شماره و پیامک تأیید، همین‌جا در صفحه سفارش" };
     case "code": {
       if (kindOf(p) === "gift") return { title: "کد گیفت‌کارت", detail: "کد رسمی که روی اکانت خودت وارد می‌کنی" };
       if (p.id === "appleid") return { title: "اپل آیدی آماده", detail: "ایمیل، رمزها، سؤال‌های امنیتی و تاریخ تولد" };

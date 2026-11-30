@@ -12,7 +12,7 @@ import { useStore } from "./store";
 
 type Snapshot = { products: Product[]; content: Record<string, ProductContent>; edited: string[]; added: string[] };
 
-const KIND: Record<ProductKind, string> = { sub: "اشتراک ماهانه", gift: "گیفت‌کارت", account: "اکانت آماده", qty: "تعدادی (استارز…)", number: "شماره مجازی" };
+const KIND: Record<ProductKind, string> = { sub: "اشتراک ماهانه", gift: "گیفت‌کارت", account: "اکانت آماده", qty: "تعدادی (استارز…)" };
 const TYPES = Object.keys(DELIVERY) as DeliveryType[];
 const ERR: Record<string, string> = {
   bad_id: "شناسه فقط حروف کوچک انگلیسی، عدد و خط تیره (۲ تا ۳۲ حرف)",

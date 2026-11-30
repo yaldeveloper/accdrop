@@ -13,7 +13,6 @@ import { fa, money } from "@/lib/format";
 import { BrandLogo, Icon } from "@/components/brand";
 import { ToolCard } from "@/components/sections";
 import { BuyPanel } from "@/components/buy-panel";
-import { NumberShop } from "@/components/numbers";
 import { Reviews } from "@/components/reviews";
 import { splitName } from "@/components/pass";
 import { receiveOf, warrantyOf, whenOf, whenShort } from "@/lib/facts";
@@ -33,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!p) return {};
   const c = contentOf(p);
   const kw = keywordOf(p);
-  const tail = { sub: deliveryTypes(p).includes("username") ? "فعال‌سازی روی آیدی شما" : deliveryTypes(p).includes("code") ? "تحویل فوری و خودکار" : "فعال‌سازی روی ایمیل شما", gift: "کد قانونی از منبع رسمی", account: "اکانت اختصاصی", qty: "تحویل روی آیدی شما", number: "کد تأیید در پنل" }[kindOf(p)];
+  const tail = { sub: deliveryTypes(p).includes("username") ? "فعال‌سازی روی آیدی شما" : deliveryTypes(p).includes("code") ? "تحویل فوری و خودکار" : "فعال‌سازی روی ایمیل شما", gift: "کد قانونی از منبع رسمی", account: "اکانت اختصاصی", qty: "تحویل روی آیدی شما" }[kindOf(p)];
   const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`} | ${tail}`;
   const description = `${kw} با پرداخت تومانی، از ${money(minPrice(p))} تومان. ${receiveOf(p, deliveryTypes(p)[0]).title}، تحویل ${whenOf(p)}؛ ${warrantyOf(p).label} و پشتیبانی فارسی.`;
   return {
@@ -57,7 +56,6 @@ function stepsFor(p: Product, t: DeliveryType): [string, string][] {
     case "username": return [pay, ["یوزرنیم تلگرام", "آیدی خودت یا کسی که می‌خواهی هدیه بگیرد را وارد کن."], [`ارسال، ${etaText(p)}`, "روی همان آیدی فعال می‌شود."]];
     case "code": return [pay, ["دریافت فوری", "کد یا اطلاعات ورود در صفحه سفارش نمایش داده می‌شود."],
       [kindOf(p) === "gift" ? "وارد کردن کد" : "فعال‌سازی", p.howTo ?? `کد را روی اکانت ${p.maker} خودت وارد کن.`]];
-    case "number": return [pay, ["دریافت شماره", "شماره در صفحه سفارش نمایش داده می‌شود."], ["دریافت کد تأیید", "شماره را در تلگرام یا واتس‌اپ بزن؛ کد همان‌جا می‌آید."]];
   }
 }
 
@@ -66,7 +64,6 @@ function promisesFor(p: Product): [string, string][] {
   const w = warrantyOf(p), r = receiveOf(p, deliveryTypes(p)[0]);
   switch (kindOf(p)) {
     case "qty": return [["کامل نرسید؟", "باقی‌مانده را می‌فرستیم یا مبلغش را برمی‌گردانیم."], ["امن.", "فقط یوزرنیم؛ هرگز کد ورود تلگرام نمی‌خواهیم."], ["هدیه هم می‌شود.", "روی آیدی هر کسی که بخواهی."], tail];
-    case "number": return [["کد نیامد؟", "شماره جدید می‌گیری یا کل مبلغ برمی‌گردد."], ["کد تأیید در پنل.", "کد پیامکی همان‌جا نمایش داده می‌شود."], ["کشور به انتخاب تو.", "از بین کشورهایی که همین الان شماره دارند."], tail];
     default: return [
       ["تحویلی کار نکرد؟", "جایگزین می‌کنیم یا کل مبلغ برمی‌گردد."],
       [`${w.label}.`, w.note],
@@ -151,18 +148,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <main className={`pdp2 pt-${themeOf(p.id).motif}`} style={{ "--b": themeOf(p.id).c, "--b2": themeOf(p.id).c2 } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      {kindOf(p) === "number" ? (
-        <section className="p2-top vn-top-s">
-          <div className="wrap">
-            <nav className="crumbs" aria-label="مسیر">
-              <Link href="/">اک‌دراپ</Link><span>/</span><span>{CATEGORIES[p.category]}</span>
-            </nav>
-            <h1 className="vn-h1">خرید شماره مجازی</h1>
-            <p className="vn-lead">سرویس و کشور را انتخاب کن، پرداخت کن، شماره و کد تأیید را همین‌جا بگیر. کد نیامد؟ پولت برمی‌گردد.</p>
-            <NumberShop product={p} />
-          </div>
-        </section>
-      ) : <section className="p2-top">
+      <section className="p2-top">
         <div className="wrap">
           <nav className="crumbs" aria-label="مسیر">
             <Link href="/">اک‌دراپ</Link><span>/</span><Link href={`/services?c=${p.category}`}>{CATEGORIES[p.category]}</Link><span>/</span><span className="en">{p.name}</span>
@@ -182,7 +168,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           </div>
         </div>
-      </section>}
+      </section>
 
       <Toc items={[
         ...(seo ? [["about", "معرفی"], ["features", "امکانات"]] as [string, string][] : []),

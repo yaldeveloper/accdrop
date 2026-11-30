@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DELIVERY, STATIC_IP, extrasLabel, ipPrice, linePrice, optionLabel, productById, deliveryOf, ownAsk, validOwn } from "@/lib/catalog";
+import { DELIVERY, STATIC_IP, extrasLabel, ipPrice, optionLabel, productById, deliveryOf, ownAsk, validOwn } from "@/lib/catalog";
 import { emailTypo, normalizeUsername, validUsername } from "@/lib/account";
 import { fa, money } from "@/lib/format";
 import { BrandLogo, Dots, Icon } from "@/components/brand";
@@ -13,7 +13,6 @@ import { lineKey, useStore } from "@/components/store";
 import { EMPTY_LEGAL, LegalForm, useLegal } from "@/components/legal";
 import { type LegalInfo, type PayMethod } from "@/lib/billing";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
-import { comboById } from "@/lib/combos";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -45,9 +44,7 @@ export default function CheckoutPage() {
   const [only, setOnly] = useState<string | null>(null);
   useEffect(() => { setOnly(new URLSearchParams(location.search).get("only")); }, []);
   const indexed = cart.map((l, i) => ({ l, i }));
-  // A line of a combo pack is paid together with the rest of its pack (the pack price needs every item).
-  const packs = new Set(indexed.filter(({ l }) => lineKey(l) === only && l.combo).map(({ l }) => l.combo));
-  const focused = only ? indexed.filter(({ l }) => lineKey(l) === only || (l.combo && packs.has(l.combo))) : [];
+  const focused = only ? indexed.filter(({ l }) => lineKey(l) === only) : [];
   const rows = focused.length ? focused : indexed;
   const others = cart.length - rows.length;
   const payAll = () => { setOnly(null); history.replaceState(null, "", "/checkout"); };
@@ -60,10 +57,8 @@ export default function CheckoutPage() {
     setEmails((e) => Object.fromEntries(cart.map((l, i) => [i, e[i] ?? (l.type === "own" && !productById(l.id).ask ? user.email : "")])));
   }, [user?.email, cart]);
 
-  // Line prices already carry the combo pack discount; discount codes apply only to lines outside a pack.
   const subtotal = rows.reduce((s, { l }) => s + l.price, 0);
-  const packSave = rows.reduce((s, { l }) => s + (l.combo ? linePrice(l) - l.price : 0), 0);
-  const discount = Math.round((rows.reduce((s, { l }) => s + (l.combo ? 0 : l.price), 0) * rate) / 1000) * 1000;
+  const discount = Math.round((subtotal * rate) / 1000) * 1000;
   const total = subtotal - discount;
   const due = total;
 
@@ -103,7 +98,7 @@ export default function CheckoutPage() {
     const r = await placeOrder(rows.map(({ l, i }) => ({ id: l.id, plan: l.plan, type: l.type,
       email: l.type === "own" ? emails[i]?.trim() : undefined,
       username: l.type === "username" ? normalizeUsername(emails[i] ?? "") : undefined,
-      seats: l.seats, ip: l.ip, combo: l.combo })), applied, method, wantInvoice ? legal : null);
+      seats: l.seats, ip: l.ip })), applied, method, wantInvoice ? legal : null);
     if ("error" in r) {
       setPaying(false);
       if (r.error === "bad_legal") {
@@ -113,8 +108,8 @@ export default function CheckoutPage() {
         return;
       }
       if (r.index !== undefined && (r.error === "bad_email" || r.error === "bad_username")) { setBad([r.index]); document.getElementById(`co-em-${r.index}`)?.focus(); }
-      notify(r.error === "crypto_unavailable" ? "پرداخت با ارز دیجیتال فعلاً فعال نیست؛ کارت به کارت را انتخاب کن." : r.error === "rate_unavailable" ? "نرخ تتر همین الان در دسترس نیست؛ چند دقیقه دیگر دوباره امتحان کن." : r.error === "card_unavailable" ? "پرداخت کارت به کارت هنوز راه‌اندازی نشده؛ به پشتیبانی پیام بده."
-        : r.error === "bad_item" ? "یکی از اقلام سبد دیگر موجود نیست. حذفش کن و دوباره امتحان کن." : r.error === "number_unavailable" ? "شماره این کشور همین الان تمام شد. از صفحه شماره مجازی کشور دیگری انتخاب کن." : r.error === "out_of_stock" ? "موجودی یکی از اقلام سبد همین الان تمام شد. حذفش کن یا کمی بعد دوباره امتحان کن." : r.error === "unauthorized" ? "اول وارد حسابت شو" : "ثبت سفارش انجام نشد. دوباره امتحان کن.");
+      notify(r.error === "crypto_unavailable" ? "پرداخت با ارز دیجیتال فعلاً فعال نیست؛ کارت به کارت را انتخاب کن." : r.error === "card_unavailable" ? "پرداخت کارت به کارت هنوز راه‌اندازی نشده؛ به پشتیبانی پیام بده."
+        : r.error === "bad_item" ? "یکی از اقلام سبد دیگر موجود نیست. حذفش کن و دوباره امتحان کن." : r.error === "unauthorized" ? "اول وارد حسابت شو" : "ثبت سفارش انجام نشد. دوباره امتحان کن.");
       return;
     }
     removeLines(rows.map(({ i }) => i));
@@ -262,7 +257,7 @@ export default function CheckoutPage() {
               return (
                 <li key={i}>
                   <span className="mono"><BrandLogo id={p.id} size={20} /></span>
-                  <div><b className="en">{p.name}</b><small>{optionLabel(p, l.plan)} • {deliveryOf(p, l.type).title}</small>{extrasLabel(l) && <small className="co-x">{extrasLabel(l)}</small>}{l.combo && <small className="co-x co-pack">{comboById(l.combo)?.name}</small>}</div>
+                  <div><b className="en">{p.name}</b><small>{optionLabel(p, l.plan)} • {deliveryOf(p, l.type).title}</small>{extrasLabel(l) && <small className="co-x">{extrasLabel(l)}</small>}</div>
                   <div className="r"><span className="num">{money(l.price)}</span><button className="rm" onClick={() => removeLine(i)} aria-label={`حذف ${p.name}`}>حذف</button></div>
                 </li>
               );
@@ -273,8 +268,7 @@ export default function CheckoutPage() {
             <button onClick={apply} type="button">اعمال</button>
           </div>
           <dl className="co-totals">
-            <div><dt>جمع</dt><dd className="num">{money(subtotal + packSave)}</dd></div>
-            {packSave > 0 && <div className="disc"><dt>تخفیف پک</dt><dd className="num">−{money(packSave)}</dd></div>}
+            <div><dt>جمع</dt><dd className="num">{money(subtotal)}</dd></div>
             {discount > 0 && <div className="disc"><dt>تخفیف ({applied})</dt><dd className="num">−{money(discount)}</dd></div>}
             <div className="tot"><dt>قابل پرداخت</dt><dd><b className="num">{money(due)}</b> <small>تومان</small></dd></div>
           </dl>
