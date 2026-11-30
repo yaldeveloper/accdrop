@@ -20,7 +20,6 @@ export const THEME: Record<string, Theme> = {
   notion: { c: "#EDEBE7", c2: "#9B9A97", motif: "doc" },
   linkedin: { c: "#2E8BE6", c2: "#E8B64C", motif: "work" },
   duolingo: { c: "#58CC02", c2: "#FFC800", motif: "lang" },
-  tgpremium: { c: "#2AABEE", c2: "#8B6CFF", motif: "tg" },
   spotify: { c: "#1ED760", c2: "#0E7A3A", motif: "gift" },
   "canva-pro": { c: "#00C4CC", c2: "#8B3DFF", motif: "canvas" },
   "zoom-pro": { c: "#2D8CFF", c2: "#9CC8FF", motif: "video" },
@@ -33,7 +32,7 @@ export const THEME: Record<string, Theme> = {
 
 export function themeOf(id: string): Theme {
   const p = ALL_PRODUCTS.find((x) => x.id === id);
-  const byCat: Record<string, Motif> = { ai: "chat", work: "work", telegram: "tg", music: "gift", stream: "video" };
+  const byCat: Record<string, Motif> = { ai: "chat", work: "work", music: "gift", stream: "video" };
   const t = THEME[id] ?? (p?.family ? THEME[p.family] : undefined) ?? { c: "#B9FF63", c2: "#63E6BE", motif: byCat[p?.category ?? "ai"] ?? "chat",
     ask: "از کجا شروع کنم؟", reply: `با ${p?.name ?? "این سرویس"} چند دقیقه‌ای راه می‌افتی؛ قدم اول را با هم برداریم…` };
   const color = p?.color;
