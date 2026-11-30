@@ -18,6 +18,12 @@ export const THEME: Record<string, Theme> = {
   duolingo: { c: "#58CC02", c2: "#FFC800", motif: "lang" },
   tgpremium: { c: "#2AABEE", c2: "#8B6CFF", motif: "tg" },
   spotify: { c: "#1ED760", c2: "#0E7A3A", motif: "gift" },
+  "canva-pro": { c: "#00C4CC", c2: "#8B3DFF", motif: "canvas" },
+  "zoom-pro": { c: "#2D8CFF", c2: "#9CC8FF", motif: "video" },
+  "microsoft-365": { c: "#D83B01", c2: "#FFB38A", motif: "doc" },
+  "windows-pro": { c: "#0078D4", c2: "#7CC4FF", motif: "doc" },
+  coursera: { c: "#0056D2", c2: "#8DB8FF", motif: "lang" },
+  gamma: { c: "#8B5CF6", c2: "#D8C7FF", motif: "canvas" },
   soundcloud: { c: "#FF5500", c2: "#FF9A3C", motif: "gift" },
 };
 
