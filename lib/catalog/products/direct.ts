@@ -1,55 +1,12 @@
-// Delivered by the admin from their own sources: ChatGPT Go / Pro / Business, Telegram Premium and music
-// subscriptions (Spotify, Apple Music, SoundCloud), activated on the customer's own account.
+// Telegram Premium, delivered by the admin (gifted from Fragment) to the customer's @username. KP AI sells it too
+// (order it in KP's panel with the username; cost 12.8 / 17 / 29.7 USD).
 import type { Product } from "../types";
 
 export const DIRECT: Product[] = [
-  // Sold the way Iranian shops offer it: what it is for and how long the warranty lasts, ready (made in 2018, instant
-  // from our stock, single or wholesale) or made to order with a new personal email. Priced just under competitors
-  // (Nov 2026: ready 380–440k, made to order 420–480k).
-  // Telegram Premium: gifted by the admin to the customer's @username (Fragment, paid in TON). Prices follow Fragment's
-  // gift prices (about 12 / 16 / 29 USD) plus our margin.
   { id: "tgpremium", name: "Telegram Premium", maker: "Telegram", category: "telegram", monogram: "TG", badge: "پرطرفدار", etaMinutes: 30, warranty: "گارانتی تا پایان اشتراک",
     description: "تلگرام پرمیوم روی آیدی خودت؛ بدون ورود به اکانت و بدون رمز", use: "تلگرام بدون محدودیت",
     plans: { "3": { username: 0 }, "6": { username: 0 }, "12": { username: 0 } }, usdt: { "3": 15.9, "6": 21.9, "12": 38.9 },
     deliver: "پرمیوم به‌صورت هدیه روی آیدی تلگرامت فعال می‌شود؛ معمولاً کمتر از ۳۰ دقیقه در ساعت کاری. پیام فعال‌سازی را خود تلگرام می‌فرستد.",
     howTo: "بعد از فعال‌سازی، پیام هدیه Premium در تلگرامت می‌آید و نشان ستاره کنار اسمت ظاهر می‌شود.",
     includes: ["آپلود فایل تا ۴ گیگابایت و دانلود سریع‌تر", "تبدیل ویس به متن و بدون تبلیغ", "استیکر، ری‌اکشن و نشان ویژه"] },
-  // Music: activated by the admin on the customer's own account (email). Prices in USDT follow the live rate.
-  { id: "spotify", tier: "Premium", name: "Spotify Premium", maker: "Spotify", category: "music", monogram: "SP", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
-    description: "اسپاتیفای پرمیوم روی اکانت خودت، با ایمیل و رمز؛ پلی‌لیست‌ها و سلیقه‌ات می‌ماند", use: "موزیک بدون تبلیغ و آفلاین",
-    plans: { "1": { own: 0 }, "3": { own: 0 }, "6": { own: 0 }, "12": { own: 0 } }, usdt: { "1": 4.9, "3": 13.9, "6": 26.9, "12": 49.9 },
-    ask: { label: "ایمیل و رمز اکانت Spotify", placeholder: "you@gmail.com:رمز", hint: "ایمیل و رمز را با فاصله یا دونقطه بنویس. بعد از فعال‌سازی رمز را عوض کن.", pattern: "^[^\\s:|]+@[^\\s:|]+\\.[^\\s:|]+\\s*[\\s:|]\\s*\\S+.*$", short: "ایمیل و رمز", password: true },
-    types: { own: { title: "روی اکانت Spotify خودت", detail: "ایمیل و رمز اکانتت را می‌دهی؛ پلی‌لیست‌ها و لایک‌ها می‌ماند" } },
-    deliver: "پرمیوم روی اکانت Spotify خودت فعال می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
-    howTo: "بعد از فعال‌سازی، اپ Spotify را یک بار ببند و باز کن تا Premium نمایش داده شود.",
-    includes: ["بدون تبلیغ و پخش با هر ترتیبی", "دانلود آفلاین آهنگ و پادکست", "کیفیت صدای بالاتر"] },
-  { id: "soundcloud", tier: "Go+", name: "SoundCloud Go+", maker: "SoundCloud", category: "music", monogram: "SC", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
-    description: "ساندکلاد Go+ روی اکانت خودت", use: "ریمیکس و موزیک مستقل، آفلاین",
-    plans: { "1": { own: 0 }, "3": { own: 0 } }, usdt: { "1": 6.9, "3": 19.9 },
-    types: { own: { title: "روی اکانت SoundCloud خودت", detail: "ایمیل اکانتت را می‌دهی؛ لایک‌ها و فالوها می‌ماند" } },
-    deliver: "Go+ روی اکانت SoundCloud خودت فعال می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
-    howTo: "از اپ SoundCloud خارج و دوباره وارد شو تا Go+ نمایش داده شود.",
-    includes: ["کل کاتالوگ بدون تبلیغ", "دانلود آفلاین", "کیفیت صدای بالاتر"] },
-  // ----- Variants (one page each, grouped on the product page by `family`) -----
-  // ChatGPT Go, Business and Pro come from QuickDigi. Go is bought automatically. Options at or above 15 USDT can't be
-  // bought through the API, so the admin buys them in the QuickDigi Telegram bot (same Wallet) and enters the delivery:
-  // ChatGPT Pro P_11164, ChatGPT Business P_10216 (customer email), Cursor Ultra P_11143,
-  // Google AI Ultra P_11105/6/7/8 (1/3/6/12M, customer email), ChatGPT Plus on own account: CDK P_11142.
-  { id: "chatgpt-go", family: "chatgpt", tier: "Go", name: "ChatGPT Go", maker: "OpenAI", category: "ai", monogram: "GO", etaMinutes: 5, warranty: "۳ روز گارانتی",
-    description: "نسخه اقتصادی ChatGPT، سه ماه، اکانت آماده", use: "برای استفاده روزمره، ارزان",
-    plans: { "3": { code: 0 } }, usdt: { "3": 5.9 }, qd: { "3": { id: "P_11190", cost: 3.97 } },
-    deliver: "ایمیل، رمز و کلید 2FA یک اکانت آماده بعد از پرداخت، معمولاً ظرف چند دقیقه خودکار در حساب کاربری‌ات نمایش داده می‌شود.",
-    howTo: "وارد شو، یک Passkey اضافه کن و بعد رمز و 2FA را عوض کن.",
-    includes: ["سقف پیام و تصویر بالاتر از نسخه رایگان", "حافظه طولانی‌تر و آپلود فایل بیشتر", "سه ماه، با قیمت کمتر از Plus"] },
-  { id: "chatgpt-pro", family: "chatgpt", tier: "Pro", name: "ChatGPT Pro", maker: "OpenAI", category: "ai", monogram: "PRO", etaMinutes: 720, warranty: "۷ روز گارانتی پلن",
-    description: "قوی‌ترین نسخه ChatGPT برای کار سنگین، اکانت آماده یک‌ماهه", use: "برای کار حرفه‌ای بدون سقف",
-    plans: { "1": { ready: 0 } }, usdt: { "1": 79 },
-    deliver: "اکانت Pro مخصوص تو ساخته و فعال می‌شود؛ بین ۱ تا ۲۴ ساعت. اطلاعات ورود در حساب کاربری‌ات نمایش داده می‌شود.",
-    includes: ["استفاده تقریباً نامحدود از مدل‌ها", "حالت Pro برای سخت‌ترین سؤال‌ها", "Deep Research، Codex و Agent با سقف بالا"] },
-  { id: "chatgpt-business", family: "chatgpt", tier: "Business", name: "ChatGPT Business", maker: "OpenAI", category: "ai", monogram: "BIZ", etaMinutes: 720, warranty: "گارانتی تا پایان اشتراک",
-    description: "ChatGPT Business (Team) روی ایمیل خودت، یک ماه", use: "برای کار تیمی و داده‌های امن",
-    plans: { "1": { own: 0 } }, usdt: { "1": 23.9 },
-    deliver: "ایمیل ChatGPT تو به یک فضای کاری Business اضافه می‌شود؛ معمولاً ظرف چند ساعت. دعوت‌نامه به همان ایمیل می‌آید.",
-    howTo: "دعوت‌نامه را از ایمیلت قبول کن و در ChatGPT فضای کاری Business را انتخاب کن. برای تمدید، ۳ تا ۵ روز قبل از پایان خبر بده.",
-    includes: ["سقف بالاتر از Plus", "داده‌هایت برای آموزش مدل استفاده نمی‌شود", "روی اکانت و ایمیل خودت"] },
 ];

@@ -24,21 +24,26 @@ const ALIASES: Record<string, string[]> = {
   tgpremium: ["تلگرام پرمیوم", "پریمیوم تلگرام", "تلگرام پریمیوم", "telegram", "premium"],
   spotify: ["اسپاتیفای", "اسپاتی فای", "spotify", "موزیک"],
   soundcloud: ["ساندکلاد", "ساند کلاد", "soundcloud"],
+  "windows-pro": ["ویندوز", "windows", "کلید ویندوز"],
+  "zoom-pro": ["زوم", "zoom"],
+  coursera: ["کورسرا", "coursera"],
+  "microsoft-365": ["مایکروسافت", "آفیس", "ورد", "اکسل", "office", "microsoft"],
   linkedin: ["لینکدین", "لینکداین", "کاریابی"],
   duolingo: ["دولینگو", "دوولینگو", "زبان انگلیسی", "یادگیری زبان"],
 };
 
 /** Plain needs mapped to services, for the «what is it for» chips. */
 export const NEEDS: { label: string; ids: string[] }[] = [
-  { label: "نوشتن و ترجمه", ids: ["chatgpt", "google-ai-pro", "grammarly"] },
-  { label: "برنامه‌نویسی", ids: ["grok-cursor", "cursor-ultra", "chatgpt"] },
-  { label: "طراحی و سایت", ids: ["figma", "capcut"] },
-  { label: "ساخت ویدیو", ids: ["capcut", "google-ai-pro"] },
-  { label: "تحقیق و گزارش", ids: ["chatgpt", "google-ai-pro", "gamma"] },
-  { label: "موزیک", ids: ["spotify", "soundcloud"] },
+  { label: "نوشتن و ترجمه", ids: ["chatgpt", "gemini"] },
+  { label: "برنامه‌نویسی", ids: ["chatgpt", "gemini"] },
+  { label: "طراحی و سایت", ids: ["canva-pro", "capcut"] },
+  { label: "ساخت ویدیو", ids: ["capcut", "gemini"] },
+  { label: "تحقیق و گزارش", ids: ["perplexity", "chatgpt", "gamma"] },
+  { label: "آفیس و ویندوز", ids: ["microsoft-365", "windows-pro", "zoom-pro"] },
+  { label: "موزیک", ids: ["spotify"] },
   { label: "تلگرام", ids: ["tgpremium"] },
   { label: "یادگیری زبان", ids: ["duolingo"] },
-  { label: "کار و رزومه", ids: ["linkedin"] },
+  { label: "کار و رزومه", ids: ["linkedin", "coursera"] },
 ];
 
 type Ix = { key: string; name: string; alias: string[]; text: string };
