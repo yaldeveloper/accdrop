@@ -8,7 +8,7 @@ import { ResellerForm } from "@/components/reseller";
 
 export const metadata: Metadata = {
   title: "نمایندگی فروش اکانت هوش مصنوعی | همکاری در فروش",
-  description: "نماینده فروش اک‌دراپ شو: اکانت ChatGPT، Claude، Cursor، Canva و ابزارهای حرفه‌ای دیگر را با قیمت همکاری بفروش، تحویل را به ما بسپار و سود ببر.",
+  description: "نماینده فروش اک‌دراپ شو: اکانت ChatGPT، Gemini، Cursor، تلگرام پرمیوم و موزیک را با قیمت همکاری بفروش، تحویل را به ما بسپار و سود ببر.",
   alternates: { canonical: "/reseller" },
 };
 

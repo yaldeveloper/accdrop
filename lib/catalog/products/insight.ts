@@ -14,7 +14,7 @@ export const INSIGHT: Product[] = [
     deliver: "بلافاصله بعد از پرداخت، ایمیل، رمز و کلید ورود دومرحله‌ای (2FA) یک اکانت Plus در حساب کاربری‌ات نمایش داده می‌شود. کلید 2FA را تغییر نده و فقط روی یک دستگاه وارد شو.",
     howTo: "با ایمیل و رمز وارد شو و کد تأیید را با کلید 2FA در یک اپ Authenticator بساز.",
     includes: ["اکانت Plus با ایمیل و رمز", "تحویل خودکار و فوری", "۲۵ روز گارانتی"] },
-  { id: "capcut", name: "CapCut Pro", maker: "ByteDance", category: "create", monogram: "CC", etaMinutes: 0, warranty: "گارانتی تا پایان اشتراک",
+  { id: "capcut", name: "CapCut Pro", maker: "ByteDance", category: "work", monogram: "CC", etaMinutes: 0, warranty: "گارانتی تا پایان اشتراک",
     description: "تدوین ویدئو برای تولیدکننده محتوا", use: "تدوین ویدئو، حرفه‌ای",
     plans: { "1": { code: 0 }, "3": { code: 0 }, "6": { code: 0 }, "12": { code: 0 } }, usdt: { "1": 2.9, "3": 11.5, "6": 14.5, "12": 28 }, ix: { "6": 68, "12": 113 }, qd: { "1": { id: "P_10017", cost: 1.89 } },
     cb: { "3": { id: "6ae8b1e95edeecad99de7819", cost: 7.72 } },

@@ -6,7 +6,7 @@ import type { Product } from "../types";
  *  these small amounts). Canboso keeps only a few of each item, so checkout refuses a line when its stock is gone. */
 const CB_INSTANT = "بلافاصله بعد از پرداخت به‌صورت خودکار در حساب کاربری‌ات نمایش داده می‌شود.";
 export const CANBOSO: Product[] = [
-  { id: "figma-pro", family: "figma", tier: "Pro", name: "Figma Pro", maker: "Figma", category: "create", monogram: "FG", etaMinutes: 0, warranty: "۱ ماه گارانتی",
+  { id: "figma-pro", family: "figma", tier: "Pro", name: "Figma Pro", maker: "Figma", category: "work", monogram: "FG", etaMinutes: 0, warranty: "۱ ماه گارانتی",
     description: "اکانت آماده Figma Professional دو ساله با ۳۰۰۰ اعتبار هوش مصنوعی در ماه", use: "طراحی UI با Figma Make",
     plans: { "24": { code: 0 } }, labels: { "24": "دو ساله" }, usdt: { "24": 9.9 }, cb: { "24": { id: "6a9316190c2e5f78d64ab516", cost: 6 } },
     deliver: "ایمیل و رمز اکانت Figma (رمز Hotmail همان رمز Figma است) " + CB_INSTANT,

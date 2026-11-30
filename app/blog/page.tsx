@@ -8,7 +8,7 @@ import { Eyebrow } from "@/components/brand";
 export const revalidate = 60;
 export const metadata: Metadata = {
   title: "بلاگ اک‌دراپ: راهنمای خرید و مقایسه سرویس‌های هوش مصنوعی",
-  description: "راهنمای خرید، مقایسه و آموزش ChatGPT، Claude، Cursor، Adobe و سرویس‌های دیجیتال دیگر به زبان ساده.",
+  description: "راهنمای خرید، مقایسه و آموزش ChatGPT، Gemini، Cursor، تلگرام پرمیوم و سرویس‌های دیجیتال دیگر به زبان ساده.",
   alternates: { canonical: "/blog" },
 };
 
