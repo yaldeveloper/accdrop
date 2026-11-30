@@ -53,7 +53,7 @@ export const TASKS: Task[] = [
     words: ["عکس", "تصویر", "پوستر", "لوگو", "طراحی", "پست اینستاگرام", "بنر", "فتوشاپ", "ادیت عکس", "image", "photo", "design", "poster", "logo", "midjourney", "dalle"],
     picks: [
       { id: "chatgpt", why: "ساخت عکس با یک جمله فارسی و ویرایشش با گفت‌وگو. نوشته داخل عکس را هم درست می‌نویسد." },
-      { id: "google-ai-pro", why: "Gemini با Nano Banana برای ویرایش عکس دقیق، به‌همراه ۲ ترابایت فضا." },
+      { id: "gemini-pro", why: "Gemini با Nano Banana برای ویرایش عکس دقیق، به‌همراه ۲ ترابایت فضا." },
     ],
   },
   {
@@ -84,7 +84,7 @@ export const TASKS: Task[] = [
     glyph: "M3 8l9-4 9 4-9 4-9-4ZM7 10v5c3 2 7 2 10 0v-5",
     words: ["درس", "دانشگاه", "دانشجو", "تمرین", "امتحان", "کنکور", "آزمون", "خلاصه", "جزوه", "مدرسه", "study", "student", "exam", "homework", "university"],
     picks: [
-      { id: "google-ai-pro", why: "Gemini با NotebookLM؛ جزوه و PDF را بده، خلاصه و سؤال امتحانی بگیر. شش ماهه و ارزان." },
+      { id: "gemini-pro", why: "Gemini با NotebookLM؛ جزوه و PDF را بده، خلاصه و سؤال امتحانی بگیر. شش ماهه و ارزان." },
       { id: "chatgpt", why: "حل قدم‌به‌قدم تمرین ریاضی و فیزیک، با عکس از سؤال." },
     ],
   },
@@ -93,7 +93,7 @@ export const TASKS: Task[] = [
     glyph: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4M8 11h6",
     words: ["تحقیق", "پژوهش", "پایان نامه", "پایان‌نامه", "مقاله علمی", "منبع", "گزارش", "رفرنس", "تز", "research", "thesis", "paper", "report"],
     picks: [
-      { id: "google-ai-pro", why: "Deep Research جمینای و NotebookLM برای خواندن ده‌ها مقاله با هم." },
+      { id: "gemini-pro", why: "Deep Research جمینای و NotebookLM برای خواندن ده‌ها مقاله با هم." },
     ],
   },
   {
@@ -148,7 +148,7 @@ export const TASKS: Task[] = [
     words: ["پزشکی", "پزشک", "دکتر", "طب", "دارو", "داروسازی", "بیماری", "آزمایش", "سلامت", "رزیدنتی", "پرستاری", "دندانپزشکی", "دندان", "بیمارستان", "تشخیص", "فیزیوتراپی", "تغذیه", "رژیم", "medical", "medicine", "doctor", "health", "nurse", "usmle", "pharmacy"],
     picks: [
       { id: "chatgpt", why: "برای درس پزشکی، توضیح بیماری و دارو و خواندن عکس جواب آزمایش، قوی‌ترین گزینه است. جای ویزیت پزشک را نمی‌گیرد." },
-      { id: "google-ai-pro", why: "رفرنس‌ها و جزوه‌ها را در NotebookLM بریز و از رویشان سؤال امتحانی و خلاصه بگیر." },
+      { id: "gemini-pro", why: "رفرنس‌ها و جزوه‌ها را در NotebookLM بریز و از رویشان سؤال امتحانی و خلاصه بگیر." },
     ],
   },
   {
@@ -182,7 +182,7 @@ export const TASKS: Task[] = [
     words: [],
     picks: [
       { id: "chatgpt", why: "همه‌کاره‌ترین دستیار؛ تقریباً هر سؤال و کاری را جواب می‌دهد، با فارسی خوب." },
-      { id: "google-ai-pro", why: "Gemini کنار Gmail و Docs، به‌همراه ۲ ترابایت فضا، شش ماهه." },
+      { id: "gemini-pro", why: "Gemini کنار Gmail و Docs، به‌همراه ۲ ترابایت فضا، شش ماهه." },
     ],
   },
 ];

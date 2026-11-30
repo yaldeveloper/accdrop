@@ -18,8 +18,8 @@ export const CAT_TONE: Record<Category, string> = {
   ai: "#10A37F", work: "#F2B860", music: "#1ED760", telegram: "#2AABEE",
 };
 export const CAT_LINE: Record<Category, string> = {
-  ai: "ChatGPT، Gemini و Cursor", work: "CapCut، Figma، Grammarly، Duolingo",
-  music: "اسپاتیفای و ساندکلاد", telegram: "تلگرام پرمیوم",
+  ai: "ChatGPT، Gemini و Perplexity", work: "CapCut، Canva، Microsoft 365، Duolingo",
+  music: "اسپاتیفای", telegram: "تلگرام پرمیوم",
 };
 export const inCat = (c: Category) => listed().filter((p) => p.category === c);
 

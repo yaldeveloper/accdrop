@@ -1,85 +1,142 @@
-// KP AI (lib/server/kp.ts): accounts, codes and keys bought from the KP AI balance and delivered automatically after payment.
-// `kp` maps each option to the KP product id and its USD cost; `usdt` is our selling price (cost + roughly 30–40%).
-// Items KP only hands out against the customer's own details (Canva, Microsoft 365 family seat) are sold as «روی ایمیل خودم»
-// and activated by hand: the admin orders them in KP's panel with the email shown on the order.
-import type { Category, Product } from "../types";
+// KP AI (lib/server/kp.ts): the shop's only supplier for now. Accounts, codes and keys are bought from the KP AI balance and
+// delivered automatically after payment (`kp` maps each option to the KP product id and its USD cost; `usdt` is our
+// selling price, cost + roughly 30–45%). Items KP only hands out against the customer's own details («روی ایمیل خودم»,
+// sometimes with the password) are activated by hand: the admin orders them in KP's panel with the details on the order.
+// Related products share a family (ChatGPT, Gemini, Microsoft 365) and show up as tiers of one page.
+import type { Product } from "../types";
 
 const WAIT = "بعد از پرداخت، معمولاً ظرف چند دقیقه (گاهی تا چند ساعت) در حساب کاربری‌ات نمایش داده می‌شود.";
-type Row = { id: string; kp: number; cost: number; price: number; name: string; maker: string; category: Category; mono: string;
-  desc: string; use: string; what: string; howTo: string; includes: string[]; key?: string; label?: string; axis?: string; family?: string; tier?: string };
-const rows: Row[] = [
-  { id: "chatgpt-plus-lite", family: "chatgpt", tier: "Plus اقتصادی", kp: 678, cost: 7.8, price: 10.9, name: "ChatGPT Plus اقتصادی", maker: "OpenAI", category: "ai", mono: "GPT",
-    desc: "ChatGPT Plus یک‌ماهه با قیمت کمتر، اکانت آماده", use: "Plus ارزان برای استفاده روزمره", what: "اطلاعات ورود یک اکانت Plus",
-    howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.", includes: ["مدل‌های Plus با سقف بالاتر", "اکانت آماده، تحویل خودکار", "ارزان‌تر از Plus تضمینی"] },
-  { id: "chatgpt-plus-full", family: "chatgpt", tier: "Plus تضمینی", kp: 679, cost: 13.23, price: 17.9, name: "ChatGPT Plus گارانتی کامل", maker: "OpenAI", category: "ai", mono: "GPT",
-    desc: "ChatGPT Plus یک‌ماهه با گارانتی کامل", use: "Plus با اطمینان بیشتر", what: "اطلاعات ورود یک اکانت Plus با گارانتی کامل",
-    howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.", includes: ["Plus با گارانتی کامل یک ماه", "اکانت آماده، تحویل خودکار", "مناسب کار جدی"] },
-  { id: "perplexity", kp: 16, cost: 9.1, price: 12.9, name: "Perplexity Pro", maker: "Perplexity", category: "ai", mono: "PX",
-    desc: "جست‌وجوی هوش مصنوعی با منبع، یک ماه", use: "تحقیق سریع با منبع", what: "کد فعال‌سازی Perplexity Pro",
-    howTo: "کد را در perplexity.ai روی اکانت خودت وارد کن.", includes: ["جست‌وجو و پاسخ با منبع", "مدل‌های پیشرفته", "روی اکانت خودت"] },
-  { id: "gemini-pro-18m", kp: 42, cost: 6, price: 8.9, name: "Gemini Pro هجده‌ماهه", maker: "Google", category: "ai", mono: "GE", key: "18",
-    desc: "اکانت آماده Gemini Pro هجده‌ماهه همراه Antigravity", use: "Gemini Pro بلندمدت", what: "اطلاعات ورود اکانت Gemini Pro",
-    howTo: "با اطلاعات تحویلی وارد شو و رمز را عوض کن.", includes: ["Gemini Pro هجده ماه", "همراه Antigravity", "تحویل خودکار"] },
-  { id: "gemini-plus", kp: 687, cost: 0.89, price: 2.9, name: "Gemini Plus", maker: "Google", category: "ai", mono: "GE", key: "6",
-    desc: "Google AI Plus شش‌ماهه، ارزان‌ترین راه برای Gemini", use: "Gemini سبک و ارزان", what: "کد یا لینک فعال‌سازی Gemini Plus",
-    howTo: "طبق راهنمای تحویل، کد را روی اکانت گوگل خودت فعال کن.", includes: ["Google AI Plus شش ماه", "روی اکانت خودت", "خیلی ارزان"] },
-  { id: "notion-ai", kp: 672, cost: 0.89, price: 2.9, name: "Notion Business", maker: "Notion", category: "work", mono: "NO", key: "3",
-    desc: "Notion با هوش مصنوعی، سه‌ماهه", use: "یادداشت و پروژه با AI", what: "لینک فعال‌سازی Notion Business",
-    howTo: "لینک را با اکانت Notion خودت باز کن.", includes: ["Notion Business سه ماه", "Notion AI", "روی اکانت خودت"] },
-  { id: "capcut-7d", kp: 674, cost: 0.14, price: 0.9, name: "CapCut Pro هفت‌روزه", maker: "ByteDance", category: "work", mono: "CC", label: "هفت‌روزه",
-    desc: "CapCut Pro یک هفته‌ای با ۵۰۰ اعتبار", use: "تست یا پروژه کوتاه", what: "اطلاعات ورود CapCut Pro",
-    howTo: "وارد اکانت شو و تا ۲ روز ایمیلش را عوض کن.", includes: ["CapCut Pro هفت روز", "۵۰۰ اعتبار", "ارزان‌ترین راه تست"] },
-  { id: "zoom-pro", kp: 59, cost: 2.53, price: 4.9, name: "Zoom Pro", maker: "Zoom", category: "work", mono: "ZM",
-    desc: "Zoom Pro یک‌ماهه، جلسه‌های طولانی", use: "جلسه و کلاس آنلاین", what: "اطلاعات ورود اکانت Zoom Pro",
-    howTo: "با اطلاعات تحویلی وارد شو و رمز را عوض کن.", includes: ["جلسه بدون محدودیت ۴۰ دقیقه", "اکانت آماده", "تحویل خودکار"] },
-  { id: "gamma-pro", family: "gamma", tier: "Pro", kp: 66, cost: 13.46, price: 17.9, name: "Gamma Pro", maker: "Gamma", category: "work", mono: "GA",
-    desc: "ساخت ارائه و سایت با هوش مصنوعی، پلن Pro یک‌ماهه", use: "اسلاید حرفه‌ای با سقف بالاتر", what: "اطلاعات ورود Gamma Pro",
-    howTo: "با اطلاعات تحویلی وارد gamma.app شو و رمز را عوض کن.", includes: ["پلن Pro با سقف بالاتر از Plus", "حذف واترمارک", "تحویل خودکار"] },
-  { id: "coursera", kp: 79, cost: 3.1, price: 5.9, name: "Coursera Plus", maker: "Coursera", category: "work", mono: "CO", key: "12",
-    desc: "دسترسی یک‌ساله به دوره‌های Coursera", use: "یادگیری و مدرک", what: "راهنما و اطلاعات فعال‌سازی Coursera",
-    howTo: "طبق راهنمای تحویل فعال کن.", includes: ["هزاران دوره", "یک سال", "ارزان نسبت به قیمت رسمی"] },
-  { id: "windows-pro", kp: 76, cost: 3.64, price: 5.9, name: "Windows 10/11 Pro", maker: "Microsoft", category: "work", mono: "WIN", label: "دائمی", axis: "نوع لایسنس",
-    desc: "کلید فعال‌سازی Windows 10 و 11 Pro", use: "ویندوز اصل و فعال", what: "کلید فعال‌سازی ویندوز",
-    howTo: "در Settings › Activation کلید را وارد کن.", includes: ["Windows 10 و 11 Pro", "کلید فعال‌سازی", "تحویل خودکار"] },
-];
+const HAND = "معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.";
 
-/** Activation that needs the customer's email and password; the admin orders it in KP's panel with these details. */
+/** Activation that needs the customer's email and password. */
 const askPassword = (maker: string): NonNullable<Product["ask"]> => ({
   label: `ایمیل و رمز اکانت ${maker}`, placeholder: "you@gmail.com:رمز", hint: "ایمیل و رمز را با فاصله یا دونقطه بنویس. بعد از فعال‌سازی رمز را عوض کن.",
   pattern: "^[^\\s:|]+@[^\\s:|]+\\.[^\\s:|]+\\s*[\\s:|]\\s*\\S+.*$", short: "ایمیل و رمز", password: true });
 
-const built: Product[] = [
-  ...rows.map((r): Product => {
-    const k = r.key ?? "1";
-    return { id: r.id, family: r.family, tier: r.tier, name: r.name, maker: r.maker, category: r.category, monogram: r.mono, etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
-      description: r.desc, use: r.use, plans: { [k]: { code: 0 } }, usdt: { [k]: r.price }, kp: { [k]: { id: r.kp, cost: r.cost } },
-      ...(r.label ? { labels: { [k]: r.label } } : {}), ...(r.axis ? { axis: r.axis } : {}),
-      deliver: `${r.what} ${WAIT}`, howTo: r.howTo, includes: r.includes };
-  }),
-  // Activated by hand on the customer's own email.
+const kp = (id: number, cost: number) => ({ id, cost });
+
+export const KP: Product[] = [
+  // ----- ChatGPT -----
+  { id: "chatgpt", tier: "Plus", name: "ChatGPT Plus", maker: "OpenAI", category: "ai", monogram: "GPT", badge: "پرفروش", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "ChatGPT Plus یک‌ماهه، اکانت آماده با قیمت اقتصادی", use: "برای نوشتن، فکر کردن و ساخت",
+    plans: { "1": { code: 0 } }, usdt: { "1": 10.9 }, kp: { "1": kp(678, 7.8) },
+    deliver: "اطلاعات ورود یک اکانت Plus " + WAIT, howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.",
+    includes: ["مدل‌های Plus با سقف بالاتر", "اکانت آماده، تحویل خودکار", "ارزان‌ترین راه داشتن Plus"] },
+  { id: "chatgpt-plus-full", family: "chatgpt", tier: "Plus تضمینی", name: "ChatGPT Plus گارانتی کامل", maker: "OpenAI", category: "ai", monogram: "GPT", etaMinutes: 30, warranty: "گارانتی کامل یک ماه",
+    description: "ChatGPT Plus یک‌ماهه با گارانتی کامل", use: "Plus با اطمینان بیشتر",
+    plans: { "1": { code: 0 } }, usdt: { "1": 17.9 }, kp: { "1": kp(679, 13.23) },
+    deliver: "اطلاعات ورود یک اکانت Plus با گارانتی کامل " + WAIT, howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.",
+    includes: ["Plus با گارانتی کامل یک ماه", "اکانت آماده، تحویل خودکار", "مناسب کار جدی"] },
+  { id: "chatgpt-plus-renew", family: "chatgpt", tier: "Plus روی اکانت خودت", name: "ChatGPT Plus روی اکانت خودت", maker: "OpenAI", category: "ai", monogram: "GPT", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "کد تمدید Plus برای اکانت شخصی خودت؛ تاریخچه‌ات می‌ماند", use: "Plus روی همان اکانت قبلی",
+    plans: { "1": { code: 0 } }, usdt: { "1": 23.9 }, kp: { "1": kp(9, 17.6) },
+    deliver: "کد و لینک فعال‌سازی Plus " + WAIT, howTo: "در سایتی که همراه کد نوشته شده (bblaiplus.com) با اکانت ChatGPT خودت کد را وارد کن.",
+    includes: ["روی اکانت شخصی خودت", "تاریخچه و تنظیمات می‌ماند", "تحویل خودکار"] },
+  { id: "chatgpt-go", family: "chatgpt", tier: "Go", name: "ChatGPT Go", maker: "OpenAI", category: "ai", monogram: "GO", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "نسخه اقتصادی ChatGPT با کد فعال‌سازی", use: "استفاده روزمره، ارزان",
+    plans: { "1": { code: 0 } }, usdt: { "1": 6.9 }, kp: { "1": kp(12, 4.9) }, labels: { "1": "Go" },
+    deliver: "کد فعال‌سازی ChatGPT Go " + WAIT, howTo: "کد را طبق راهنمای تحویل (servicecdk.com) روی اکانت خودت فعال کن.",
+    includes: ["سقف بالاتر از نسخه رایگان", "کد فعال‌سازی روی اکانت خودت", "قیمت کمتر از Plus"] },
+  { id: "chatgpt-business", family: "chatgpt", tier: "Business", name: "ChatGPT Business", maker: "OpenAI", category: "ai", monogram: "BIZ", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+    description: "ChatGPT Business (Team) روی ایمیل خودت، یک ماه", use: "کار تیمی و داده‌های امن",
+    plans: { "1": { own: 0 } }, usdt: { "1": 22.9 }, types: { own: { title: "روی ایمیل خودم", detail: "به فضای کاری Business دعوت می‌شوی" } },
+    deliver: "ایمیل ChatGPT تو به یک فضای کاری Business اضافه می‌شود؛ " + HAND, howTo: "دعوت‌نامه را از ایمیلت قبول کن و فضای کاری Business را انتخاب کن.",
+    includes: ["سقف بالاتر از Plus", "داده‌هایت برای آموزش مدل استفاده نمی‌شود", "روی ایمیل خودت"] },
+
+  // ----- Gemini -----
+  { id: "gemini", tier: "Plus", name: "Gemini Plus", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "Google AI Plus شش‌ماهه، ارزان‌ترین راه برای Gemini", use: "Gemini سبک و ارزان",
+    plans: { "6": { code: 0 } }, usdt: { "6": 2.9 }, kp: { "6": kp(687, 0.89) },
+    deliver: "کد یا لینک فعال‌سازی Gemini Plus " + WAIT, howTo: "طبق راهنمای تحویل، کد را روی اکانت گوگل خودت فعال کن.",
+    includes: ["Google AI Plus شش ماه", "روی اکانت گوگل خودت", "خیلی ارزان"] },
+  { id: "gemini-pro", family: "gemini", tier: "Pro", name: "Gemini Pro", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "Gemini Pro با اکانت آماده، شش یا هجده ماهه", use: "Gemini Pro، Deep Research و فضای ابری",
+    plans: { "6": { code: 0 }, "18": { code: 0 } }, usdt: { "6": 7.9, "18": 8.9 }, kp: { "6": kp(688, 5.5), "18": kp(42, 6) },
+    deliver: "اطلاعات ورود اکانت Gemini Pro (در هجده‌ماهه همراه Antigravity) " + WAIT, howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.",
+    includes: ["Gemini Pro و Deep Research", "اکانت آماده، تحویل خودکار", "شش یا هجده ماه"] },
+  { id: "gemini-family", family: "gemini", tier: "Family", name: "Gemini Pro فمیلی", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+    description: "Gemini Pro یک‌ماهه از طریق Family روی اکانت گوگل خودت", use: "Gemini Pro ارزان روی اکانت خودت",
+    plans: { "1": { own: 0 } }, usdt: { "1": 2.9 }, ask: askPassword("گوگل"), types: { own: { title: "روی اکانت گوگل خودم", detail: "ایمیل و رمز اکانتت را می‌دهی" } },
+    deliver: "Gemini Pro روی اکانت گوگل خودت فعال می‌شود؛ " + HAND, howTo: "بعد از فعال‌سازی رمز اکانت را عوض کن و از Gemini استفاده کن.",
+    includes: ["Gemini Pro یک ماه", "روی اکانت خودت", "خیلی ارزان"] },
+  { id: "gemini-ultra", family: "gemini", tier: "Ultra", name: "Gemini Ultra + Antigravity", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+    description: "ظرفیت Gemini Ultra و Antigravity روی ایمیل خودت، یک ماه", use: "کار سنگین با Gemini و Antigravity",
+    plans: { "1": { own: 0 }, "2": { own: 0 } }, usdt: { "1": 19.9, "2": 25.9 }, labels: { "1": "ظرفیت X5", "2": "ظرفیت X20" }, axis: "ظرفیت",
+    types: { own: { title: "روی ایمیل خودم", detail: "اسلات روی ایمیل اکانتت فعال می‌شود" } },
+    deliver: "اسلات Ultra روی ایمیل اکانت گوگل خودت فعال می‌شود؛ " + HAND, howTo: "بعد از فعال‌سازی با همان اکانت وارد Antigravity شو.",
+    includes: ["ظرفیت بالای Gemini Ultra", "Antigravity", "روی ایمیل خودت"] },
+
+  // ----- AI tools -----
+  { id: "perplexity", name: "Perplexity Pro", maker: "Perplexity", category: "ai", monogram: "PX", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "جست‌وجوی هوش مصنوعی با منبع، یک ماه", use: "تحقیق سریع با منبع",
+    plans: { "1": { code: 0 } }, usdt: { "1": 12.9 }, kp: { "1": kp(16, 9.1) },
+    deliver: "کد فعال‌سازی Perplexity Pro " + WAIT, howTo: "کد را در perplexity.ai روی اکانت خودت وارد کن.",
+    includes: ["جست‌وجو و پاسخ با منبع", "مدل‌های پیشرفته", "روی اکانت خودت"] },
+  { id: "notion", name: "Notion Business", maker: "Notion", category: "work", monogram: "NO", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "Notion با هوش مصنوعی، سه‌ماهه", use: "یادداشت و پروژه با AI",
+    plans: { "3": { code: 0 } }, usdt: { "3": 2.9 }, kp: { "3": kp(672, 0.89) },
+    deliver: "لینک فعال‌سازی Notion Business " + WAIT, howTo: "لینک را با اکانت Notion خودت باز کن.",
+    includes: ["Notion Business سه ماه", "Notion AI", "روی اکانت خودت"] },
+  { id: "gamma", tier: "Pro", name: "Gamma Pro", maker: "Gamma", category: "work", monogram: "GA", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "ساخت ارائه، سند و سایت با هوش مصنوعی", use: "اسلاید حرفه‌ای در چند دقیقه",
+    plans: { "1": { code: 0 }, "12": { code: 0 } }, usdt: { "1": 17.9, "12": 68.9 }, kp: { "1": kp(66, 13.46), "12": kp(669, 52.51) },
+    deliver: "اطلاعات ورود یا کد فعال‌سازی Gamma Pro " + WAIT, howTo: "طبق راهنمای تحویل وارد gamma.app شو و رمز را عوض کن.",
+    includes: ["ساخت ارائه با هوش مصنوعی", "حذف واترمارک", "یک ماهه یا یک ساله"] },
+
+  // ----- Work and learning -----
+  { id: "capcut", name: "CapCut Pro", maker: "ByteDance", category: "work", monogram: "CC", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "تدوین ویدئو برای تولیدکننده محتوا", use: "تدوین ویدئو، حرفه‌ای",
+    plans: { "1": { code: 0 }, "6": { code: 0 } }, usdt: { "1": 3.5, "6": 14.9 }, kp: { "1": kp(11, 2), "6": kp(30, 11) },
+    deliver: "اطلاعات ورود یک اکانت CapCut Pro " + WAIT, howTo: "وارد اکانت شو و تا ۲ روز ایمیلش را عوض کن.",
+    includes: ["افکت‌ها، قالب‌ها و ابزارهای هوش مصنوعی", "خروجی 4K بدون واترمارک", "اکانت آماده"] },
   { id: "canva-pro", name: "Canva Pro", maker: "Canva", category: "work", monogram: "CA", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
     description: "Canva Pro روی ایمیل خودت، یک ماه", use: "طراحی پست و پوستر",
     plans: { "1": { own: 0 } }, usdt: { "1": 1.9 }, types: { own: { title: "روی ایمیل خودم", detail: "به تیم Canva Pro دعوت می‌شوی" } },
-    deliver: "دعوت‌نامه تیم Canva Pro به ایمیل خودت فرستاده می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
-    howTo: "دعوت‌نامه را از ایمیلت قبول کن.", includes: ["قالب‌ها و ابزارهای Pro", "حذف پس‌زمینه و Magic Studio", "روی ایمیل خودت"] },
-  { id: "microsoft-365-seat", family: "microsoft-365", tier: "عضو Family", name: "Microsoft 365 عضو Family", maker: "Microsoft", category: "work", monogram: "MS", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+    deliver: "دعوت‌نامه تیم Canva Pro به ایمیل خودت فرستاده می‌شود؛ " + HAND, howTo: "دعوت‌نامه را از ایمیلت قبول کن.",
+    includes: ["قالب‌ها و ابزارهای Pro", "حذف پس‌زمینه و Magic Studio", "روی ایمیل خودت"] },
+  { id: "zoom-pro", name: "Zoom Pro", maker: "Zoom", category: "work", monogram: "ZM", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "Zoom Pro یک‌ماهه، با اکانت آماده یا تمدید اکانت خودت", use: "جلسه و کلاس آنلاین",
+    plans: { "1": { code: 0, own: 0 } }, usdt: { "1": { code: 4.9, own: 6.9 } }, kp: { "1": kp(59, 2.53) },
+    ask: askPassword("Zoom"), types: { own: { title: "تمدید روی اکانت خودم", detail: "ایمیل و رمز اکانت Zoom ات را می‌دهی" } },
+    deliver: "اطلاعات ورود اکانت Zoom Pro " + WAIT, howTo: "با اطلاعات تحویلی وارد شو و رمز را عوض کن.",
+    includes: ["جلسه بدون محدودیت ۴۰ دقیقه", "اکانت آماده یا تمدید اکانت خودت", "تحویل خودکار"] },
+  { id: "microsoft-365", tier: "عضو Family", name: "Microsoft 365 عضو Family", maker: "Microsoft", category: "work", monogram: "MS", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
     description: "عضویت یک‌ساله در Microsoft 365 Family روی ایمیل خودت", use: "آفیس کامل، ارزان",
     plans: { "12": { own: 0 } }, usdt: { "12": 6.9 }, types: { own: { title: "روی ایمیل خودم", detail: "به Family اضافه می‌شوی" } },
-    deliver: "ایمیل Microsoft خودت به یک Family اضافه می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
-    howTo: "دعوت‌نامه را قبول کن و با همان ایمیل وارد اپ‌های آفیس شو.", includes: ["Word، Excel و PowerPoint", "OneDrive", "روی ایمیل خودت"] },
-  { id: "gemini-family", family: "gemini-pro", name: "Gemini Pro فمیلی", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
-    description: "Gemini Pro یک‌ماهه از طریق Family روی اکانت گوگل خودت", use: "Gemini Pro ارزان روی اکانت خودت",
-    plans: { "1": { own: 0 } }, usdt: { "1": 2.9 }, ask: askPassword("گوگل"),
-    types: { own: { title: "روی اکانت گوگل خودم", detail: "ایمیل و رمز اکانتت را می‌دهی" } },
-    deliver: "Gemini Pro روی اکانت گوگل خودت فعال می‌شود؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
-    howTo: "بعد از فعال‌سازی رمز اکانت را عوض کن و از Gemini استفاده کن.", includes: ["Gemini Pro یک ماه", "روی اکانت خودت", "خیلی ارزان"] },
+    deliver: "ایمیل Microsoft خودت به یک Family اضافه می‌شود؛ " + HAND, howTo: "دعوت‌نامه را قبول کن و با همان ایمیل وارد اپ‌های آفیس شو.",
+    includes: ["Word، Excel و PowerPoint", "OneDrive", "روی ایمیل خودت"] },
+  { id: "microsoft-365-owner", family: "microsoft-365", tier: "اونر Family", name: "Microsoft 365 اونر Family", maker: "Microsoft", category: "work", monogram: "MS", etaMinutes: 30, warranty: "گارانتی تا پایان اشتراک",
+    description: "حساب مدیر Family با ۵ عضو؛ خودت اعضا را اضافه می‌کنی", use: "آفیس برای خانواده یا تیم کوچک",
+    plans: { "12": { code: 0 } }, usdt: { "12": 13.9 }, kp: { "12": kp(70, 9.86) }, labels: { "12": "اونر Family" }, axis: "نوع اشتراک",
+    deliver: "اطلاعات ورود حساب مدیر Family " + WAIT, howTo: "با اطلاعات تحویلی وارد شو و اعضا را از بخش Family اضافه کن. رمز و ایمیل بازیابی را عوض نکن.",
+    includes: ["تا ۵ عضو", "Word، Excel و PowerPoint", "تحویل خودکار"] },
+  { id: "coursera", name: "Coursera Plus", maker: "Coursera", category: "work", monogram: "CO", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "دسترسی یک‌ساله به دوره‌های Coursera", use: "یادگیری و مدرک",
+    plans: { "12": { code: 0 } }, usdt: { "12": 5.9 }, kp: { "12": kp(79, 3.1) },
+    deliver: "راهنما و اطلاعات فعال‌سازی Coursera " + WAIT, howTo: "طبق راهنمای تحویل فعال کن.",
+    includes: ["هزاران دوره", "یک سال", "ارزان نسبت به قیمت رسمی"] },
+  { id: "windows-pro", name: "Windows 10/11 Pro", maker: "Microsoft", category: "work", monogram: "WIN", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "کلید فعال‌سازی Windows 10 و 11 Pro", use: "ویندوز اصل و فعال",
+    plans: { "1": { code: 0 } }, usdt: { "1": 5.9 }, kp: { "1": kp(76, 3.64) }, labels: { "1": "دائمی" }, axis: "نوع لایسنس",
+    deliver: "کلید فعال‌سازی ویندوز " + WAIT, howTo: "در Settings › Activation کلید را وارد کن.",
+    includes: ["Windows 10 و 11 Pro", "کلید فعال‌سازی", "تحویل خودکار"] },
+  { id: "linkedin", tier: "Career", name: "LinkedIn Premium", maker: "LinkedIn", category: "work", monogram: "IN", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "دیده‌شدن بیشتر و پیام به استخدام‌کننده‌ها، سه ماه", use: "برای پیدا کردن کار بهتر",
+    plans: { "3": { code: 0 } }, usdt: { "3": 3.9 }, kp: { "3": kp(62, 0.97) },
+    deliver: "کد یا لینک فعال‌سازی LinkedIn Premium Career " + WAIT, howTo: "طبق راهنمای تحویل روی اکانت LinkedIn خودت فعال کن.",
+    includes: ["پیام مستقیم به استخدام‌کننده‌ها", "دیدن بازدیدکننده‌های پروفایل", "سه ماه"] },
+  { id: "duolingo", name: "Super Duolingo", maker: "Duolingo", category: "work", monogram: "DU", etaMinutes: 30, warranty: "گارانتی فعال‌سازی",
+    description: "Duolingo Super یک‌ساله: لینک فعال‌سازی یا دعوت Family روی ایمیل خودت", use: "یادگیری زبان بدون تبلیغ",
+    plans: { "12": { code: 0, own: 0 } }, usdt: { "12": { code: 2.9, own: 10.9 } }, kp: { "12": kp(52, 0.5) },
+    types: { code: { title: "لینک فعال‌سازی", detail: "لینک را خودت روی اکانتت فعال می‌کنی" }, own: { title: "دعوت Family روی ایمیل خودم", detail: "به Family دعوت می‌شوی" } },
+    deliver: "لینک فعال‌سازی Duolingo Super " + WAIT, howTo: "لینک را باز کن و روی اکانت Duolingo خودت فعال کن. برای فعال‌سازی ممکن است به IP کشور مناسب (VPN) نیاز باشد.",
+    includes: ["بدون تبلیغ و قلب نامحدود", "یک سال", "لینک یا دعوت Family"] },
+
+  // ----- Music -----
+  { id: "spotify", tier: "Premium", name: "Spotify Premium", maker: "Spotify", category: "music", monogram: "SP", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+    description: "اسپاتیفای پرمیوم روی اکانت خودت، با ایمیل و رمز؛ پلی‌لیست‌ها و سلیقه‌ات می‌ماند", use: "موزیک بدون تبلیغ و آفلاین",
+    plans: { "1": { own: 0 }, "3": { own: 0 } }, usdt: { "1": 3.9, "3": 9.9 }, ask: askPassword("Spotify"),
+    types: { own: { title: "روی اکانت Spotify خودت", detail: "ایمیل و رمز اکانتت را می‌دهی؛ پلی‌لیست‌ها و لایک‌ها می‌ماند" } },
+    deliver: "پرمیوم روی اکانت Spotify خودت فعال می‌شود؛ " + HAND, howTo: "بعد از فعال‌سازی، اپ Spotify را یک بار ببند و باز کن تا Premium نمایش داده شود و رمز را عوض کن.",
+    includes: ["بدون تبلیغ و پخش با هر ترتیبی", "دانلود آفلاین آهنگ و پادکست", "کیفیت صدای بالاتر"] },
 ];
-
-// Zoom Pro can also be renewed on the customer's own account (needs email and password).
-const zoom = built.find((p) => p.id === "zoom-pro")!;
-zoom.plans = { "1": { code: 0, own: 0 } };
-zoom.usdt = { "1": { code: 4.9, own: 6.9 } };
-zoom.ask = askPassword("Zoom");
-zoom.types = { own: { title: "تمدید روی اکانت خودم", detail: "ایمیل و رمز اکانت Zoom ات را می‌دهی" } };
-
-export const KP: Product[] = built;

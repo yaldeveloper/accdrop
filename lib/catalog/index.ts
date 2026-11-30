@@ -3,19 +3,17 @@
 import { duration, fa } from "../format";
 import { DELIVERY, type DeliveryType, type Months, type Product, type ProductKind } from "./types";
 import { BASE_RATE, planAt } from "./pricing";
-import { INSIGHT } from "./products/insight";
-import { CRYPTOREFILLS } from "./products/cryptorefills";
-import { QUICKDIGI } from "./products/quickdigi";
-import { CANBOSO } from "./products/canboso";
 import { KP } from "./products/kp";
 import { DIRECT } from "./products/direct";
 
 export * from "./types";
 export * from "./pricing";
 
+// The other suppliers' catalogues (products/insight.ts, quickdigi.ts, canboso.ts, cryptorefills.ts) are kept but not listed:
+// for now everything is sold from KP AI (plus Telegram Premium, which the admin delivers).
 /** Every product in catalogue order, including ones hidden from the panel (old orders still need to show them).
  *  PRODUCTS holds only the visible ones. */
-export const ALL_PRODUCTS: Product[] = [...INSIGHT, ...CRYPTOREFILLS, ...QUICKDIGI, ...CANBOSO, ...KP, ...DIRECT];
+export const ALL_PRODUCTS: Product[] = [...KP, ...DIRECT];
 // Price every USDT option at the build-time rate; the server reprices at the live rate on every catalogue load.
 for (const p of ALL_PRODUCTS) for (const [k, v] of Object.entries(p.usdt ?? {})) p.plans[k] = planAt(p.plans[k], v, BASE_RATE);
 
