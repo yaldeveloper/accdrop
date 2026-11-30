@@ -1,5 +1,6 @@
 import { db } from "@/lib/server/db";
-import { body, json, route, withAdmin } from "@/lib/server/http";
+import { body, fail, json, route, withAdmin } from "@/lib/server/http";
+import { adminSetPassword, validPassword } from "@/lib/server/auth";
 
 export const GET = route(async (req: Request) => withAdmin(async () => {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim();
@@ -15,8 +16,12 @@ export const GET = route(async (req: Request) => withAdmin(async () => {
 }));
 
 export const PATCH = route(async (req: Request) => withAdmin(async (me) => {
-  const { mobile, blocked } = await body<{ mobile: string; blocked: boolean }>(req);
+  const { mobile, blocked, password } = await body<{ mobile: string; blocked: boolean; password: string }>(req);
   const sql = await db();
+  if (password !== undefined) {
+    if (!mobile || !validPassword(password)) return fail("weak");
+    return (await adminSetPassword(mobile, password)) ? json({ ok: true }) : fail("not_found", 404);
+  }
   if (mobile && mobile !== me.mobile) {
     await sql`update users set blocked = ${!!blocked} where mobile = ${mobile}`;
     if (blocked) await sql`delete from sessions where mobile = ${mobile}`;

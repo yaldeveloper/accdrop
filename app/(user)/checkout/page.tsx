@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DELIVERY, STATIC_IP, extrasLabel, ipPrice, linePrice, optionLabel, productById, deliveryOf, ownAsk, validOwn } from "@/lib/catalog";
-import { emailTypo, normalizeUsername, validEmail, validUsername } from "@/lib/account";
+import { emailTypo, normalizeUsername, validUsername } from "@/lib/account";
 import { fa, money } from "@/lib/format";
 import { BrandLogo, Dots, Icon } from "@/components/brand";
 import { LoginFlow } from "@/components/login";
@@ -13,16 +13,13 @@ import { lineKey, useStore } from "@/components/store";
 import { EMPTY_LEGAL, LegalForm, useLegal } from "@/components/legal";
 import { type LegalInfo, type PayMethod } from "@/lib/billing";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
-import { useCreditBalance } from "@/components/gift";
 import { comboById } from "@/lib/combos";
 
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, removeLine, removeLines, updateLine, notify } = useStore();
-  const { ready, user, placeOrder, demo } = useAccount();
+  const { ready, user, placeOrder, pay: payOptions } = useAccount();
   const [emails, setEmails] = useState<Record<number, string>>({});
-  /** Group-buy teammates: members[line][k] is the email of seat k+2. */
-  const [members, setMembers] = useState<Record<number, string[]>>({});
   const [code, setCode] = useState("");
   const [applied, setApplied] = useState("");
   const [rate, setRate] = useState(0);
@@ -35,9 +32,6 @@ export default function CheckoutPage() {
   const [legal, setLegal] = useState<LegalInfo>(EMPTY_LEGAL);
   const [badLegal, setBadLegal] = useState<keyof LegalInfo | "">("");
   useEffect(() => { if (saved) setLegal(saved); }, [saved]);
-  /** AccDrop credit (redeemed gift cards): used first, the gateway gets the rest. */
-  const balance = useCreditBalance(!!user);
-  const [useCredit, setUseCredit] = useState(true);
   const [usdt, setUsdt] = useState(0);
   useEffect(() => { if (method === "crypto" && !usdt) api<{ rate: number }>("/api/rate").then((r) => r.rate && setUsdt(r.rate)); }, [method, usdt]);
   const [bad, setBad] = useState<number[]>([]);
@@ -71,8 +65,7 @@ export default function CheckoutPage() {
   const packSave = rows.reduce((s, { l }) => s + (l.combo ? linePrice(l) - l.price : 0), 0);
   const discount = Math.round((rows.reduce((s, { l }) => s + (l.combo ? 0 : l.price), 0) * rate) / 1000) * 1000;
   const total = subtotal - discount;
-  const credit = useCredit ? Math.min(balance, total) : 0;
-  const due = total - credit;
+  const due = total;
 
   const apply = async () => {
     const c = code.trim().toUpperCase();
@@ -84,13 +77,6 @@ export default function CheckoutPage() {
   const pay = async () => {
     const ok = (id: string, t: string, v: string) => (t === "own" ? validOwn(productById(id), v) : t === "username" ? validUsername(v) : true);
     const missing = rows.map(({ l, i }) => (!ok(l.id, l.type, emails[i] ?? "") ? i : -1)).filter((i) => i >= 0);
-    const team = rows.map(({ l, i }) => (l.type === "own" && (l.seats ?? 1) > 1 && !Array.from({ length: l.seats! - 1 }, (_, k) => members[i]?.[k] ?? "").every(validEmail) ? i : -1)).filter((i) => i >= 0);
-    if (!missing.length && team.length) {
-      setBad(team.map((i) => 100 + i));
-      notify("ایمیل همه اعضای گروه را درست وارد کن");
-      document.getElementById(`co-mb-${team[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
     if (missing.length) {
       setBad(missing);
       notify(cart[missing[0]]?.type === "username" ? "یوزرنیم تلگرام را درست وارد کن" : "ایمیل اکانت را درست وارد کن");
@@ -117,8 +103,7 @@ export default function CheckoutPage() {
     const r = await placeOrder(rows.map(({ l, i }) => ({ id: l.id, plan: l.plan, type: l.type,
       email: l.type === "own" ? emails[i]?.trim() : undefined,
       username: l.type === "username" ? normalizeUsername(emails[i] ?? "") : undefined,
-      seats: l.seats, ip: l.ip, combo: l.combo,
-      members: l.type === "own" && (l.seats ?? 1) > 1 ? Array.from({ length: l.seats! - 1 }, (_, k) => members[i]?.[k]?.trim() ?? "") : undefined })), applied, method, wantInvoice ? legal : null, credit > 0);
+      seats: l.seats, ip: l.ip, combo: l.combo })), applied, method, wantInvoice ? legal : null);
     if ("error" in r) {
       setPaying(false);
       if (r.error === "bad_legal") {
@@ -128,8 +113,7 @@ export default function CheckoutPage() {
         return;
       }
       if (r.index !== undefined && (r.error === "bad_email" || r.error === "bad_username")) { setBad([r.index]); document.getElementById(`co-em-${r.index}`)?.focus(); }
-      if (r.index !== undefined && r.error === "bad_members") setBad([100 + r.index]);
-      notify(r.error === "crypto_unavailable" ? "پرداخت با ارز دیجیتال فعلاً فعال نیست؛ از درگاه بانکی استفاده کن."
+      notify(r.error === "crypto_unavailable" ? "پرداخت با ارز دیجیتال فعلاً فعال نیست؛ کارت به کارت را انتخاب کن." : r.error === "rate_unavailable" ? "نرخ تتر همین الان در دسترس نیست؛ چند دقیقه دیگر دوباره امتحان کن." : r.error === "card_unavailable" ? "پرداخت کارت به کارت هنوز راه‌اندازی نشده؛ به پشتیبانی پیام بده."
         : r.error === "bad_item" ? "یکی از اقلام سبد دیگر موجود نیست. حذفش کن و دوباره امتحان کن." : r.error === "number_unavailable" ? "شماره این کشور همین الان تمام شد. از صفحه شماره مجازی کشور دیگری انتخاب کن." : r.error === "out_of_stock" ? "موجودی یکی از اقلام سبد همین الان تمام شد. حذفش کن یا کمی بعد دوباره امتحان کن." : r.error === "unauthorized" ? "اول وارد حسابت شو" : "ثبت سفارش انجام نشد. دوباره امتحان کن.");
       return;
     }
@@ -197,16 +181,6 @@ export default function CheckoutPage() {
                             </p>
                           ) : <small className="muted">{ownAsk(p).hint}</small>;
                         })()}
-                        {(l.seats ?? 1) > 1 && (
-                          <div className={`co-team ${bad.includes(100 + i) ? "bad" : ""}`} id={`co-mb-${i}`}>
-                            <b>ایمیل بقیه اعضای گروه</b>
-                            {Array.from({ length: l.seats! - 1 }, (_, k) => (
-                              <input key={k} type="email" className="ltr" placeholder={`member${k + 2}@gmail.com`} aria-label={`ایمیل نفر ${fa(k + 2)}`}
-                                value={members[i]?.[k] ?? ""} onChange={(e) => { const next = [...(members[i] ?? [])]; next[k] = e.target.value; setMembers({ ...members, [i]: next }); setBad(bad.filter((x) => x !== 100 + i)); }} />
-                            ))}
-                            <small className="muted">هر نفر یک اشتراک جدا روی ایمیل خودش می‌گیرد.</small>
-                          </div>
-                        )}
                       </div>
                     ) : l.type === "username" ? (
                       <div className="fld">
@@ -216,7 +190,7 @@ export default function CheckoutPage() {
                         <small className="muted">می‌توانی آیدی خودت یا دوستت را بزنی. کد ورود و رمز نمی‌خواهیم.</small>
                       </div>
                     ) : (
-                      <p className="muted co-note"><b>{receiveOf(p, l.type).title}</b>، {whenOf(p, l.type)}. {receiveOf(p, l.type).detail}؛ در صفحه سفارش و پیامک. چیزی لازم نیست وارد کنی.</p>
+                      <p className="muted co-note"><b>{receiveOf(p, l.type).title}</b>، {whenOf(p, l.type)}. {receiveOf(p, l.type).detail}؛ در صفحه سفارش. چیزی لازم نیست وارد کنی.</p>
                     )}
                     {(() => { const w = warrantyOf(p, l.plan); return <p className={`co-war w-${w.level}`}><Icon id="shield" /><span><b>{w.label}</b> {w.level === "none" || w.level === "short" ? w.note : ""}</span></p>; })()}
                   </div>
@@ -257,16 +231,16 @@ export default function CheckoutPage() {
           <section className="co-step on">
             <header><span className="co-n">{n(hasIp ? 3 : 2)}</span><h2>روش پرداخت</h2></header>
             <div className="opts v co-pay">
-              <button className={`opt ${method === "card" ? "on" : ""}`} type="button" aria-pressed={method === "card"} onClick={() => setMethod("card")}><span className="opt-logo ic"><Icon id="lock" /></span><b>کارت بانکی</b><small>همه کارت‌های عضو شتاب</small></button>
-              <button className={`opt ${method === "crypto" ? "on" : ""}`} type="button" aria-pressed={method === "crypto"} onClick={() => setMethod("crypto")}>
+              <button className={`opt ${method === "card" ? "on" : ""}`} type="button" aria-pressed={method === "card"} onClick={() => setMethod("card")}><span className="opt-logo ic"><Icon id="lock" /></span><b>کارت به کارت</b><small>واریز به کارت اک‌دراپ و ثبت شماره پیگیری؛ بعد از تأیید، سفارش تحویل می‌شود</small></button>
+              {payOptions.crypto && <button className={`opt ${method === "crypto" ? "on" : ""}`} type="button" aria-pressed={method === "crypto"} onClick={() => setMethod("crypto")}>
                 <span className="opt-logo ic usdt">₮</span><b>ارز دیجیتال</b><small>تتر، بیت‌کوین و بیشتر{method === "crypto" && usdt ? <> • <span className="num">{fa(Math.ceil((due / usdt) * 100) / 100)}</span> تتر (هر تتر <span className="num">{money(usdt)}</span> تومان)</> : null}</small>
-              </button>
+              </button>}
             </div>
           </section>
           {!signedIn && ready && (
             <section className={`co-step on ${wantPay ? "co-ask" : ""}`} id="co-account">
               <header><span className="co-n">{n(hasIp ? 4 : 3)}</span><h2>شماره موبایل</h2></header>
-              <p className="muted co-why">کد سفارش و {rows.some(({ l }) => l.type === "code" || l.type === "number") ? "کد تحویلی" : "خبر فعال‌سازی"} به همین شماره پیامک می‌شود.</p>
+              <p className="muted co-why">با شماره موبایل و رمز عبور وارد شو یا حساب بساز؛ سفارش‌ها و تحویل‌ها در حسابت می‌ماند.</p>
               <LoginFlow compact onDone={() => { setInFlow(false); notify("وارد شدی"); }} />
             </section>
           )}
@@ -302,20 +276,16 @@ export default function CheckoutPage() {
             <div><dt>جمع</dt><dd className="num">{money(subtotal + packSave)}</dd></div>
             {packSave > 0 && <div className="disc"><dt>تخفیف پک</dt><dd className="num">−{money(packSave)}</dd></div>}
             {discount > 0 && <div className="disc"><dt>تخفیف ({applied})</dt><dd className="num">−{money(discount)}</dd></div>}
-            {balance > 0 && (
-              <div className="disc co-credit"><dt><label><input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} /> اعتبار اک‌دراپ <small className="muted">(<span className="num">{money(balance)}</span>)</small></label></dt><dd className="num">{credit > 0 ? `−${money(credit)}` : "—"}</dd></div>
-            )}
             <div className="tot"><dt>قابل پرداخت</dt><dd><b className="num">{money(due)}</b> <small>تومان</small></dd></div>
           </dl>
           <label className="co-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span><Link className="link" href="/terms">قوانین</Link> و <Link className="link" href="/guarantee">گارانتی هر محصول</Link> را خواندم و می‌پذیرم.</span></label>
           <button className="btn btn-paper btn-block co-btn" onClick={pay} disabled={paying}>
-            {paying ? "در حال اتصال به درگاه…" : due === 0 && credit > 0 ? <>پرداخت با اعتبار اک‌دراپ</> : method === "crypto" ? <>پرداخت با ارز دیجیتال</> : <>پرداخت <span className="num">{money(due)}</span> تومان</>}
+            {paying ? "در حال ثبت سفارش…" : method === "crypto" ? <>پرداخت با ارز دیجیتال</> : <>ثبت سفارش و کارت به کارت <span className="num">{money(due)}</span> تومان</>}
           </button>
           <div className="co-bar" aria-hidden="true">
             <div><small>قابل پرداخت</small><b className="num">{money(due)} <small>تومان</small></b></div>
             <button className="btn btn-paper" onClick={pay} disabled={paying} tabIndex={-1}>{paying ? "…" : "پرداخت"}</button>
           </div>
-          {demo.gateway && <small className="muted fine">درگاه آزمایشی فعال است؛ پولی کم نمی‌شود.</small>}
         </aside>
       </div>
     </div>

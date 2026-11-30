@@ -1,6 +1,5 @@
 import { TICKET_MAX_BODY, TOPICS, type Ticket, type TicketStatus, type TicketTopic } from "@/lib/tickets";
 import { db } from "./db";
-import { sendTicketSms } from "./sms";
 
 const ms = (d: Date) => new Date(d).getTime();
 const MAX_OPEN = 5;
@@ -68,7 +67,6 @@ export async function addMessage(id: number, author: "user" | "admin", bodyIn: u
   if (!t) return { error: "not_found" as const };
   await sql`insert into ticket_messages (ticket_id, author, body) values (${id}, ${author}, ${body})`;
   await sql`update tickets set status = ${author === "admin" ? "answered" : "open"}, updated_at = now() where id = ${id}`;
-  if (author === "admin") await sendTicketSms(t.mobile, id);
   return { ok: true as const };
 }
 

@@ -2,12 +2,11 @@
 // Set INSIGHT_API_KEY in the environment (never in code). INSIGHT_TEST_MODE=1 sends test orders (TEST- codes, nothing charged).
 // Docs: https://api.insightxpro.store/docs
 import { ALL_PRODUCTS } from "@/lib/catalog";
-import { GIFT_ID } from "@/lib/gift";
 import { crSupplyLine } from "./cryptorefills";
-import { qdCanSupply, qdSupplyLine } from "./quickdigi";
-import { cbCanSupply, cbSupplyLine } from "./canboso";
+import { qdSupplyLine } from "./quickdigi";
+import { cbSupplyLine } from "./canboso";
 import { db, dbUrl } from "./db";
-import { siteUrl } from "./pay";
+import { siteUrl } from "./crypto";
 
 const BASE = (process.env.INSIGHT_API_BASE || "https://api.insightxpro.store").replace(/\/$/, "");
 export const supplierConfigured = () => !!process.env.INSIGHT_API_KEY;
@@ -48,13 +47,6 @@ export async function supplierProducts(): Promise<SupplierProduct[]> {
 }
 
 const g = globalThis as unknown as { __ix_stock?: { at: number; list: SupplierProduct[] } };
-
-/** Supplier stock, cached for a minute. null when the API can't be reached (callers then don't block a sale). */
-async function cachedStock(): Promise<SupplierProduct[] | null> {
-  const c = g.__ix_stock;
-  if (c && Date.now() - c.at < 60_000) return c.list;
-  try { return await supplierProducts(); } catch (e) { console.error(e); return null; }
-}
 
 export async function supplierBalance(): Promise<number> {
   const j = await call<{ balance_usdt: number | string }>("/api/v1/balance");
@@ -104,36 +96,9 @@ export async function setSupplierMap(productId: string, plan: string, supplierId
     on conflict (product_id, plan) do update set supplier_id = excluded.supplier_id`;
 }
 
-/** Index of the first code line that can't be delivered right now (our own stock is empty and the supplier is out), or -1. */
-export async function firstOutOfStock(lines: { id: string; plan: string; type: string; seats?: number }[]): Promise<number> {
-  const sql = dbUrl() ? await db() : null;
-  let stock: SupplierProduct[] | null | undefined;
-  for (const [i, l] of lines.entries()) {
-    if (l.type !== "code") continue;
-    const prod = ALL_PRODUCTS.find((x) => x.id === l.id);
-    const qd = prod?.qd?.[l.plan];
-    const cb = prod?.cb?.[l.plan];
-    const sid = qd || cb || !supplierConfigured() ? null : await supplierIdOf(l.id, l.plan);
-    if (!qd && !cb && !sid) continue;
-    const need = Math.max(1, l.seats ?? 1);
-    if (sql) {
-      const [r] = await sql`select count(*)::int as n from gift_codes where product_id = ${l.id} and plan = ${l.plan} and line_id is null`;
-      if (Number(r?.n ?? 0) >= need) continue;
-    }
-    if (qd) { if (!(await qdCanSupply(qd, need))) return i; continue; }
-    if (cb) { if (!(await cbCanSupply(cb, need))) return i; continue; }
-    if (stock === undefined) stock = await cachedStock();
-    if (!stock) return -1;
-    const sp = stock.find((x) => x.id === sid);
-    if (!sp || !sp.available || (!sp.unlimited && sp.stock < need)) return i;
-  }
-  return -1;
-}
-
 /** Fetches codes for one paid order line from the supplier, if that product/plan is mapped. Returns null when not mapped. */
 export async function supplyLine(lineId: number, productId: string, plan: string, quantity: number): Promise<string[] | null> {
-  // AccDrop gift cards: the "code" is our own gift code (lib/server/gifts.ts).
-  if (productId === GIFT_ID) return (await import("./gifts")).issueGift(lineId);
+  // Gift cards bought from Cryptorefills.
   const p = ALL_PRODUCTS.find((x) => x.id === productId);
   if (p?.cr?.[plan]) return crSupplyLine(lineId, p, plan, quantity, siteUrl());
   if (p?.qd?.[plan]) return qdSupplyLine(lineId, p, plan, quantity);

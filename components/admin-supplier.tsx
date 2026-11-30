@@ -9,7 +9,7 @@ import { useStore } from "./store";
 type SP = { id: number; name: string; description: string; howToUse: string; cost: number; stock: number; available: boolean; unlimited: boolean };
 type Ours = { productId: string; plan: string; name: string; label: string; price: number };
 type Fivesim = { configured: boolean; currency: string; perUsd: number; markup: number; min: number; balance?: number | null; error?: string; sample?: { country: string; name: string; price: number; count: number }[] };
-type Data = { fivesim?: Fivesim; configured: boolean; rate: { rate: number; source: string }; ours: Ours[]; map: { productId: string; plan: string; supplierId: number }[]; products: SP[]; balance: number | null; test?: boolean; error?: string;
+type Data = { fivesim?: Fivesim; configured: boolean; rate: { rate: number; source: string; at: number }; ours: Ours[]; map: { productId: string; plan: string; supplierId: number }[]; products: SP[]; balance: number | null; test?: boolean; error?: string;
   cr?: { configured: boolean; wallet: { address: string; usdt: number; bnb: number } | { error: string } | null };
   qd?: { configured: boolean; balance: { available: number; reserved: number } | { error: string } | null };
   cb?: { configured: boolean; balance: { balance: number; currency: string } | { error: string } | null } };
@@ -41,6 +41,7 @@ export function AdminSupplier() {
   return (
     <>
       <header className="dash-h"><h1>تأمین‌کننده</h1><p className="muted">کاتالوگ اینسایت استور با قیمت تمام‌شده به تومان (تتر امروز {money(rate)} تومان). محصولی که وصل شود، بعد از پرداخت مشتری خودکار از کیف پول تأمین‌کننده خریده و کدش تحویل می‌شود؛ اول از انبار کدهای خودمان برداشته می‌شود.</p></header>
+      <RateCard r={d.rate} onDone={load} />
       <SyncCard />
       <FivesimCard f={d.fivesim} rate={rate} />
       <div className="dash-sec">
@@ -64,7 +65,7 @@ export function AdminSupplier() {
         {!d.cb?.configured ? (
           <p className="muted">وصل نیست. در Vercel کلید API (که با <span className="en">tgb_</span> شروع می‌شود) را با نام <span className="en sel">CANBOSO_API_KEY</span> بگذار و دوباره دیپلوی کن. کیف پول را از ربات Binance کانبوسو با USDT شارژ کن.</p>
         ) : d.cb.balance && "balance" in d.cb.balance ? (
-          <p className="muted">موجودی کیف پول: <b className="num">{fa(d.cb.balance.balance.toFixed(2))}</b> {d.cb.balance.currency === "USD" ? "دلار" : d.cb.balance.currency} ≈ {money(round(d.cb.balance.balance * rate))} تومان{d.cb.balance.balance < 15 && <b className="bad"> (کم است)</b>}. محصولات وصل‌شده در کد مشخص‌اند (فیلد <span className="en">cb</span>). موجودی کانبوسو از هر محصول چند عدد است؛ وقتی تمام شود، پرداخت آن محصول بسته می‌شود.</p>
+          <p className="muted">موجودی کیف پول: <b className="num">{fa(d.cb.balance.balance.toFixed(2))}</b> {d.cb.balance.currency === "USD" ? "دلار" : d.cb.balance.currency} ≈ {money(round(d.cb.balance.balance * rate))} تومان{d.cb.balance.balance < 15 && <b className="bad"> (کم است)</b>}. محصولات وصل‌شده در کد مشخص‌اند (فیلد <span className="en">cb</span>). موجودی کانبوسو از هر محصول چند عدد است؛ وقتی تمام شود، محصول همچنان فروخته می‌شود و سفارشش را دستی تحویل می‌دهی.</p>
         ) : <p className="adm-split warn">خطا در خواندن کیف پول: <span className="en">{d.cb.balance && "error" in d.cb.balance ? d.cb.balance.error : ""}</span></p>}
       </div>
       {!d.configured ? (
@@ -116,6 +117,34 @@ export function AdminSupplier() {
 }
 
 /** 5sim virtual numbers: whether the key is set, wallet balance and today's sample prices. */
+const SOURCE: Record<string, string> = { wallex: "زنده از والکس", nobitex: "زنده از نوبیتکس", "nobitex-ob": "زنده از نوبیتکس", manual: "دستی", default: "پیش‌فرض" };
+
+/** Today's Tether rate and where it came from, with a manual rate for when Wallex and Nobitex can't be reached. */
+function RateCard({ r, onDone }: { r: { rate: number; source: string; at: number }; onDone: () => void }) {
+  const { notify } = useStore();
+  const [v, setV] = useState("");
+  const live = r.source !== "manual" && r.source !== "default";
+  const old = live && Date.now() - r.at > 30 * 60_000;
+  const save = async (rate: number) => {
+    const res = await api("/api/admin/supplier", { body: { rate } });
+    if (res.error) { notify("نرخ را به تومان وارد کن، مثل ۱۱۵۰۰۰"); return; }
+    notify(rate ? "نرخ دستی ثبت شد" : "نرخ دستی برداشته شد"); setV(""); onDone();
+  };
+  return (
+    <div className="dash-sec">
+      <b>نرخ تتر</b>
+      <p className="muted"><b className="num">{money(r.rate)}</b> تومان • {SOURCE[r.source] ?? r.source}{old && " (آخرین نرخ زنده؛ صرافی‌ها الان در دسترس نیستند)"}
+        {r.source === "default" && <b className="bad"> صرافی‌ها در دسترس نیستند؛ نرخ دستی را وارد کن.</b>}</p>
+      <p className="muted">اگر والکس و نوبیتکس از سرور در دسترس نباشند، قیمت‌ها با جدیدترین نرخ بین «آخرین نرخ زنده» و «نرخ دستی» حساب می‌شوند. خرید هیچ‌وقت بسته نمی‌شود.</p>
+      <form className="adm-form adm-row" onSubmit={(e) => { e.preventDefault(); save(Number(v.replace(/[۰-۹]/g, (x) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(x))).replace(/\D/g, ""))); }}>
+        <div className="fld"><label htmlFor="ad-rate">نرخ دستی (تومان)</label><input id="ad-rate" className="ltr" inputMode="numeric" placeholder="115000" value={v} onChange={(e) => setV(e.target.value)} /></div>
+        <button className="btn btn-paper">ثبت نرخ دستی</button>
+        {r.source === "manual" && <button type="button" className="btn btn-ghost" onClick={() => save(0)}>حذف نرخ دستی</button>}
+      </form>
+    </div>
+  );
+}
+
 function FivesimCard({ f, rate }: { f?: Fivesim; rate: number }) {
   if (!f) return null;
   const toman = (n: number) => round((n / f.perUsd) * rate);

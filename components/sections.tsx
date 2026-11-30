@@ -3,7 +3,7 @@
 import type React from "react";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { CATEGORIES, DELIVERY, PRODUCTS, liveDrops, dropOf, listed, tiersLabel, variantsOf, minPrice, optionLabel, productById, type Category, type Product, deliveryOf } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY, PRODUCTS, listed, tiersLabel, variantsOf, minPrice, optionLabel, productById, type Category, type Product, deliveryOf } from "@/lib/catalog";
 import { duration, fa, money, pad2 } from "@/lib/format";
 import { BrandLogo, Dots, Eyebrow, Glyph, Icon, Wordmark } from "./brand";
 import Link from "next/link";
@@ -49,7 +49,7 @@ export function Header() {
       <div className="wrap">
         <a href="/" aria-label="اک‌دراپ، صفحه اصلی"><Wordmark /></a>
         <nav aria-label="منوی اصلی">
-          <MegaMenu /><Link href="/finder" className="hd-fd">ابزاریاب<i aria-hidden /></Link><Link href="/packs">کمبو پک</Link><Link href="/gift">کارت هدیه</Link><Link href="/group">خرید گروهی</Link>{liveDrops().length > 0 && <Link href="/#drop">دراپ‌ها</Link>}<Link href="/guarantee">گارانتی</Link><Link href="/account/orders">پیگیری سفارش</Link><Link href="/contact">پشتیبانی</Link>
+          <MegaMenu /><Link href="/finder" className="hd-fd">ابزاریاب<i aria-hidden /></Link><Link href="/packs">کمبو پک</Link><Link href="/guarantee">گارانتی</Link><Link href="/account/orders">پیگیری سفارش</Link><Link href="/contact">پشتیبانی</Link>
         </nav>
         <div className="sp" />
         <div className="tools">
@@ -66,25 +66,22 @@ export function Header() {
 
 /** One product card: brand mark, name, what it is for, starting price. */
 export function ToolCard({ p }: { p: Product }) {
-  const d = dropOf(p.id);
   const tiers = tiersLabel(p);
   const [tool, tier] = splitName(p.name);
   return (
     <Link className="tile" href={productHref(p)} style={{ "--b": themeOf(p.id).c } as React.CSSProperties}>
       <span className="tile-top">
         <span className="tile-logo"><BrandLogo id={p.id} size={26} /></span>
-        {d ? <span className="tile-drop">{fa(Math.round((1 - d.price / d.was) * 100))}٪ تخفیف</span>
-          : p.badge ? <span className="tile-drop tile-badge">{p.badge}</span> : null}
+        {p.badge ? <span className="tile-drop tile-badge">{p.badge}</span> : null}
       </span>
       <b className="en tile-tool">{tiers ? tool : <>{tool}{tier && <small> {tier}</small>}</>}</b>
       <span className="tile-use">{tiers ? <span className="en tile-tiers">{tiers}</span> : p.use}</span>
-      {p.group?.length ? <span className="tile-grp">خرید گروهی</span> : null}
       <span className="tile-meta">
         <span>{whenShort(p)}</span>
         <span className={`w-${cardWarranty(p).level}`}>{cardWarranty(p).text}</span>
       </span>
       <span className="tile-foot">
-        <span>از <b className="num">{money(Math.min(d?.price ?? Infinity, ...variantsOf(p).map(minPrice)))}</b> تومان</span>
+        <span>از <b className="num">{money(Math.min(...variantsOf(p).map(minPrice)))}</b> تومان</span>
         <Icon id="arrow" className="arrow" style={{ width: 16, height: 16 }} />
       </span>
     </Link>
@@ -101,7 +98,7 @@ function orbitIds() {
   return { featured: ids.slice(0, 6), inner, outer: ids.slice(inner.length) };
 }
 
-const fromPrice = (p: Product) => Math.min(dropOf(p.id)?.price ?? Infinity, minPrice(p));
+const fromPrice = (p: Product) => minPrice(p);
 
 /** Every tool on two slow, counter-rotating rings; the selected one sits in the centre. */
 function Orbit({ active, onPick, onHover }: { active: string; onPick: (id: string) => void; onHover: (v: boolean) => void }) {
@@ -258,7 +255,7 @@ export function Steps() {
   const steps: [string, string][] = [
     ["انتخاب کن", "نسخه، مدت یا مبلغ؛ گارانتی‌اش را همان‌جا می‌بینی"],
     ["با تومان بپرداز", "کارت بانکی یا تتر، بدون کارت ارزی"],
-    ["تحویل بگیر", "کد، اکانت یا شماره در صفحه سفارش و پیامک"],
+    ["تحویل بگیر", "کد، اکانت یا شماره در صفحه سفارش"],
   ];
   return (
     <section className="steps3">
@@ -285,92 +282,6 @@ export function Collection() {
           <p className="muted">اسمش را بنویس، دسته را انتخاب کن، یا بگو برای چه کاری می‌خواهی‌اش.</p>
         </div>
         <Suspense fallback={<div className="sb-wait" />}><ServiceBrowser /></Suspense>
-      </div>
-    </section>
-  );
-}
-
-function useCountdownToMidnight() {
-  const [left, setLeft] = useState<[number, number, number] | null>(null);
-  useEffect(() => {
-    const tick = () => {
-      const n = new Date(), e = new Date(n);
-      e.setHours(24, 0, 0, 0);
-      const s = Math.floor((+e - +n) / 1000);
-      setLeft([Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]);
-    };
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, []);
-  return left;
-}
-
-export function DropSection() {
-  const DROPS = liveDrops();
-  const { notify } = useStore();
-  const left = useCountdownToMidnight();
-  const track = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
-  const go = (i: number) => {
-    const el = track.current, n = DROPS.length;
-    if (!el) return;
-    const k = (i + n) % n;
-    const card = el.children[k] as HTMLElement | undefined;
-    card?.scrollIntoView({ inline: "center", block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  };
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setAt(Number((e.target as HTMLElement).dataset.i)); }), { root: el, threshold: 0.6 });
-    Array.from(el.children).forEach((c) => io.observe(c));
-    return () => io.disconnect();
-  }, []);
-  if (!DROPS.length) return null;
-  return (
-    <section className="drop" id="drop">
-      <div className="wrap">
-        <div className="drops-h reveal">
-          <div>
-            <Eyebrow>دراپ‌های این هفته</Eyebrow>
-            <h2>قیمت ویژه، <b>ظرفیت محدود.</b></h2>
-          </div>
-          <div className="drops-clock" aria-label="زمان باقی‌مانده">
-            <small>تا پایان امشب</small>
-            <div>{(["ساعت", "دقیقه", "ثانیه"] as const).map((u, i) => <span key={u}><b className="num">{left ? pad2(left[i]) : "--"}</b><i>{u}</i></span>)}</div>
-          </div>
-        </div>
-        <div className="drops" ref={track} aria-roledescription="اسلایدر" aria-label="دراپ‌ها">
-          {DROPS.map((d, i) => {
-            const p = productById(d.productId);
-            return (
-              <article key={d.number} className={`dropc ${i === at ? "on" : ""}`} data-i={i} style={{ "--b": themeOf(p.id).c } as React.CSSProperties} aria-label={`دراپ ${fa(d.number)}: ${p.name}`}>
-                <div className="dropc-top"><span className="mono"><BrandLogo id={p.id} size={26} /></span><span className="tag">№{fa(String(d.number).padStart(2, "0"))}</span></div>
-                <h3 className="en">{p.name}</h3>
-                <div className="sub">{optionLabel(p, d.plan)} · {deliveryOf(p, d.type).title}</div>
-                <div className="price"><b className="num">{money(d.price)}</b><small>تومان</small><s className="num">{money(d.was)}</s><em className="num">{fa(Math.round((1 - d.price / d.was) * 100))}٪</em></div>
-                <div className="stock"><span>فقط <b>{fa(d.left)}</b> از {fa(d.of)} باقی مانده</span></div>
-                <div className="meter"><i style={{ width: `${(d.left / d.of) * 100}%` }} /></div>
-                <Link className="btn btn-paper btn-block" href={`${productHref(p)}?plan=${d.plan}&type=${d.type}`}>بگیرش <Icon id="arrow" className="arrow" /></Link>
-              </article>
-            );
-          })}
-        </div>
-        <div className="drops-nav">
-          <button type="button" onClick={() => go(at - 1)} aria-label="قبلی">‹</button>
-          <div className="drops-dots">{DROPS.map((d, i) => <button key={d.number} className={i === at ? "on" : ""} onClick={() => go(i)} aria-label={`دراپ ${fa(i + 1)}`} />)}</div>
-          <button type="button" onClick={() => go(at + 1)} aria-label="بعدی">›</button>
-        </div>
-        <div className="next reveal">
-          <div>
-            <b style={{ fontWeight: 500 }}>دراپ‌های بعدی · پنجشنبه، ساعت ۲۰:۰۰</b>
-            <div className="muted" style={{ fontSize: 13, fontWeight: 300 }}>زودتر از همه خبردار شو.</div>
-          </div>
-          <form onSubmit={(e) => { e.preventDefault(); e.currentTarget.reset(); notify("ثبت شد. خبرت می‌کنیم."); }}>
-            <input type="tel" inputMode="numeric" placeholder="شماره موبایل" aria-label="شماره موبایل" required />
-            <button>ثبت</button>
-          </form>
-        </div>
       </div>
     </section>
   );
@@ -415,7 +326,7 @@ const TIERS = [
 
 const FAQ: [string, string][] = [
   ["بعد از پرداخت چه چیزی می‌گیرم؟", "بسته به محصول: کد رسمی که روی اکانت خودت وارد می‌کنی، اکانت آماده با ایمیل و رمز، لینک فعال‌سازی، کلید API یا شماره مجازی. روی صفحه هر محصول، کنار دکمه خرید، دقیق نوشته شده."],
-  ["چقدر طول می‌کشد؟", "بیشتر محصولات خودکارند و همان لحظه بعد از پرداخت در صفحه سفارش و پیامک تحویل می‌شوند، حتی نیمه‌شب. چند مورد چند دقیقه طول می‌کشد؛ زمانش روی صفحه محصول هست."],
+  ["چقدر طول می‌کشد؟", "بیشتر محصولات خودکارند و همان لحظه بعد از پرداخت در صفحه سفارش تحویل می‌شوند، حتی نیمه‌شب. چند مورد چند دقیقه طول می‌کشد؛ زمانش روی صفحه محصول هست."],
   ["گارانتی چطور است؟", "اگر چیزی که تحویل گرفتی کار نکرد، جایگزین می‌کنیم یا کل مبلغ برمی‌گردد. بعد از آن، هر محصول مدت خودش را دارد (مثلاً ۲۵ روز یا یک سال). چند محصول ارزان گارانتی کوتاه دارند یا بدون گارانتی‌اند؛ این‌ها قبل از پرداخت با رنگ زرد مشخص شده‌اند."],
   ["از داخل ایران کار می‌کند؟", "بیشتر سرویس‌های خارجی کاربران ایران را محدود کرده‌اند و برای استفاده به اینترنت بدون محدودیت نیاز داری. راهنمای فعال‌سازی هر محصول کنار تحویلی‌اش در صفحه سفارش است."],
 ];
@@ -459,6 +370,8 @@ function useSupportOnline() {
   return on;
 }
 
+/** Social pages, shown only once they exist (NEXT_PUBLIC_TELEGRAM_URL, NEXT_PUBLIC_INSTAGRAM_URL). */
+const SOCIAL = { telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "", instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "" };
 const TelegramIcon = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.5 13.1 1.8 11.6c-1-.3-1-1 .2-1.5L20.5 3c.9-.3 1.6.2 1.4 1.3Z" /></svg>
 );
@@ -485,12 +398,6 @@ export function Footer() {
           </div>
           <div className="ft-cta-a">
             <button className="btn ft-chat" onClick={openChat}><Icon id="chat" />چت با پشتیبانی</button>
-            <form className="ft-news" onSubmit={(e) => { e.preventDefault(); e.currentTarget.reset(); notify("ثبت شد؛ دراپ‌های بعدی را پیامک می‌کنیم."); }}>
-              <label className="sr" htmlFor="ft-news-m">شماره موبایل برای خبر دراپ‌ها</label>
-              <input id="ft-news-m" type="tel" inputMode="numeric" placeholder="موبایل برای خبر دراپ‌ها" required pattern="0?9[0-9]{9}" />
-              <button>عضویت</button>
-            </form>
-            <small className="ft-news-n">فقط تخفیف‌ها و دراپ‌ها؛ هر وقت خواستی لغو کن.</small>
           </div>
         </div>
 
@@ -506,20 +413,19 @@ export function Footer() {
             <Wordmark className="ft-wm" />
             <p>اکانت، اشتراک، گیفت‌کارت و شماره مجازی خارجی، با تومان. تحویل خودکار، گارانتی شفاف برای هر محصول و پشتیبانی فارسی.</p>
             <div className="ft-social">
-              <a href="#" aria-label="تلگرام"><TelegramIcon /></a>
-              <a href="#" aria-label="اینستاگرام"><InstagramIcon /></a>
+              {SOCIAL.telegram && <a href={SOCIAL.telegram} aria-label="تلگرام" rel="noopener"><TelegramIcon /></a>}
+              {SOCIAL.instagram && <a href={SOCIAL.instagram} aria-label="اینستاگرام" rel="noopener"><InstagramIcon /></a>}
               <a href="mailto:hello@accdrop.ir" className="en ft-mail">hello@accdrop.ir</a>
             </div>
-            <div className="ft-badges" aria-label="نمادها"><span>نماد اعتماد<br />الکترونیکی</span><span>ساماندهی<br />کسب‌وکار</span></div>
           </div>
           <nav aria-label="دسته‌ها"><h5>دسته‌ها</h5><ul>{(Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[]).filter((c) => c !== "all" && listed().some((p) => p.category === c)).map((c) => <li key={c}><Link href={`/services?c=${c}`}>{CATEGORIES[c]}</Link></li>)}</ul></nav>
           <nav aria-label="پرفروش‌ها"><h5>پرفروش‌ها</h5><ul>{popular.map((p) => <li key={p.id}><Link href={productHref(p)} className="en"><BrandLogo id={p.id} size={14} />{p.name}</Link></li>)}</ul></nav>
-          <nav aria-label="راهنما"><h5>راهنما</h5><ul><li><Link href="/account/orders">پیگیری سفارش</Link></li><li><Link href="/guarantee">گارانتی همه محصولات</Link></li><li><Link href="/packs">کمبو پک‌ها</Link></li><li><Link href="/group">خرید گروهی</Link></li><li><Link href="/#concierge">سؤالات پرتکرار</Link></li><li><Link href="/account/tickets">تیکت پشتیبانی</Link></li><li><Link href="/terms">قوانین و مقررات</Link></li></ul></nav>
-          <nav aria-label="اک‌دراپ"><h5>اک‌دراپ</h5><ul><li><Link href="/blog">بلاگ</Link></li>{liveDrops().length > 0 && <li><Link href="/#drop">دراپ‌ها</Link></li>}<li><Link href="/reseller">نمایندگی فروش</Link></li><li><Link href="/contact">تماس با ما</Link></li></ul></nav>
+          <nav aria-label="راهنما"><h5>راهنما</h5><ul><li><Link href="/account/orders">پیگیری سفارش</Link></li><li><Link href="/guarantee">گارانتی همه محصولات</Link></li><li><Link href="/packs">کمبو پک‌ها</Link></li><li><Link href="/#concierge">سؤالات پرتکرار</Link></li><li><Link href="/account/tickets">تیکت پشتیبانی</Link></li><li><Link href="/terms">قوانین و مقررات</Link></li></ul></nav>
+          <nav aria-label="اک‌دراپ"><h5>اک‌دراپ</h5><ul><li><Link href="/blog">بلاگ</Link></li><li><Link href="/reseller">نمایندگی فروش</Link></li><li><Link href="/contact">تماس با ما</Link></li></ul></nav>
         </div>
 
         <div className="ft-pay">
-          <span>روش‌های پرداخت:</span><i>کارت‌های عضو شتاب</i><i>درگاه زرین‌پال</i><i className="en">USDT · BTC · TRX</i>
+          <span>روش‌های پرداخت:</span><i>کارت به کارت</i><i className="en">USDT · BTC · TRX</i>
           <button type="button" className="ft-top" onClick={toTop}>بازگشت به بالا<Icon id="arrow" /></button>
         </div>
       </div>

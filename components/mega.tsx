@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CATEGORIES, currentDrop, listed, minPrice, productById, tiersLabel, type Category } from "@/lib/catalog";
+import { CATEGORIES, listed, minPrice, productById, tiersLabel, type Category } from "@/lib/catalog";
 import { productHref } from "@/lib/content";
 import { liveTasks } from "@/lib/finder";
 import { TaskGlyph } from "./finder";
@@ -45,7 +45,6 @@ export function MegaMenu() {
   const enter = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(true), 90); };
   const leave = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 180); };
   const items = inCat(cat);
-  const drop = currentDrop(), dp = drop ? productById(drop.productId) : undefined;
 
   const panel = (
     <div id="mm-panel" className={`mm-p ${open ? "on" : ""}`} style={{ top }} onMouseEnter={enter} onMouseLeave={leave} aria-hidden={!open} inert={!open}>
@@ -75,14 +74,6 @@ export function MegaMenu() {
           </div>
         </div>
         <aside className="mm-side">
-          {drop && dp && (
-            <Link href={productHref(dp)} className="mm-drop" onClick={() => setOpen(false)}>
-              <small>دراپ این هفته</small>
-              <b className="en">{dp.name}</b>
-              <span><b className="num">{money(drop.price)}</b> تومان <s className="num">{money(drop.was)}</s></span>
-            </Link>
-          )}
-          <Link href="/group" className="mm-group" onClick={() => setOpen(false)}><Icon id="user" /><span><b>خرید گروهی</b><small>با دوستانت بخر، تا ۱۲٪ ارزان‌تر</small></span></Link>
           <div className="mm-needs">
             <Link href="/finder" className="mm-fd-h" onClick={() => setOpen(false)}><small>ابزاریاب: برای چه کاری؟</small><Icon id="arrow" className="arrow" /></Link>
             <div>{liveTasks().slice(0, 8).map((t) => (
@@ -154,10 +145,7 @@ export function MobileMenu({ open, onClose, onSearch, onChat }: { open: boolean;
         <div className="dr-links">
           <Link href="/account/orders">سفارش‌های من و پیگیری</Link>
           <Link href="/packs">کمبو پک‌ها</Link>
-          <Link href="/group">خرید گروهی</Link>
-          {currentDrop() && <Link href="/#drop">دراپ‌ها</Link>}
           <Link href="/blog">بلاگ</Link>
-          <Link href="/gift">کارت هدیه</Link>
           <Link href="/guarantee">گارانتی و بازگشت وجه</Link>
           <Link href="/reseller">نمایندگی فروش</Link>
           <button onClick={() => { onClose(); onChat(); }}>چت با پشتیبانی</button>

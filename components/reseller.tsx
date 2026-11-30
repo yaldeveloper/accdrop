@@ -38,7 +38,7 @@ export function ResellerForm() {
       <div className="rs-form rs-done">
         <span className="chip s1"><i />{{ approved: "تأیید شده", pending: "در حال بررسی", rejected: "تأیید نشد" }[reseller.status]}</span>
         <h3>درخواستت ثبت شد</h3>
-        <p className="muted">ثبت در {faDate(reseller.createdAt)}. معمولاً ظرف یک روز کاری بررسی می‌کنیم و نتیجه را پیامک می‌کنیم.</p>
+        <p className="muted">ثبت در {faDate(reseller.createdAt)}. معمولاً ظرف یک روز کاری بررسی می‌کنیم و نتیجه را همین‌جا می‌بینی.</p>
         <Link className="btn btn-paper" href="/account/reseller">رفتن به پنل نمایندگی <Icon id="arrow" className="arrow" /></Link>
       </div>
     );
@@ -92,7 +92,7 @@ export function ResellerPanel() {
       <div className="rs-pending">
         <span className="chip s1"><i />در حال بررسی</span>
         <h2>{reseller.business}</h2>
-        <p className="muted">درخواستت در {faDate(reseller.createdAt)} ثبت شد. معمولاً ظرف یک روز کاری بررسی می‌کنیم و نتیجه را پیامک می‌کنیم.</p>
+        <p className="muted">درخواستت در {faDate(reseller.createdAt)} ثبت شد. معمولاً ظرف یک روز کاری بررسی می‌کنیم و نتیجه را همین‌جا می‌بینی.</p>
         <dl className="rs-dl"><div><dt>کانال فروش</dt><dd>{reseller.kind}</dd></div><div><dt>حجم فروش</dt><dd>{reseller.volume}</dd></div>{reseller.link && <div><dt>لینک</dt><dd className="en">{reseller.link}</dd></div>}</dl>
       </div>
     );

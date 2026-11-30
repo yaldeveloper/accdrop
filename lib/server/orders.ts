@@ -3,21 +3,18 @@ import { DELIVERY, STATIC_IP, maxUnits, linePrice, productById, PRODUCTS, sellab
 import { livePlan } from "@/lib/numbers";
 import { comboById, pricedLines } from "@/lib/combos";
 import { loadCatalog } from "./catalog";
-import { normalizeUsername, validEmail, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
+import { normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
 import { db } from "./db";
-import { gatewayConfigured, startPayment, verifyPayment } from "./pay";
+import { cardInfo } from "./card";
 import { cryptoConfigured, startCrypto } from "./crypto";
-import { cancelBnpl, confirmBnpl } from "./bnpl";
-import { onSplitPaid } from "./splits";
 import { type LegalInfo, type PayMethod } from "@/lib/billing";
-import { sendOrderSms } from "./sms";
-import { firstOutOfStock, supplyLine } from "./supplier";
+import { supplyLine } from "./supplier";
 import { cancelNumber, finishNumber, fivesimConfigured, livePrice, publicNumber, refreshNumber, supplyNumber, type NumRecord } from "./fivesim";
 
 type Sql = Awaited<ReturnType<typeof db>>;
 const ms = (d: Date | null) => (d ? new Date(d).getTime() : null);
 
-export type LineInput = { id: string; plan: string; type: DeliveryType; email?: string; username?: string; seats?: number; ip?: string; members?: string[]; combo?: string };
+export type LineInput = { id: string; plan: string; type: DeliveryType; email?: string; username?: string; seats?: number; ip?: string; combo?: string };
 
 /** Validates the cart and prices it from the catalog. Prices sent by the browser are ignored.
  * `live` holds the server's current price of each live virtual number plan (from 5sim). */
@@ -32,16 +29,11 @@ export function priceLines(input: LineInput[], live: Record<string, number> = {}
     if (!(seats >= 1 && seats <= maxUnits(p))) return { error: "bad_item", index: i };
     const ip = l.ip ? String(l.ip) : undefined;
     if (ip && (!p.ip || !STATIC_IP.countries[ip])) return { error: "bad_item", index: i };
-    let members: string[] | undefined;
-    if (seats > 1 && DELIVERY[l.type].input === "email") {
-      members = (Array.isArray(l.members) ? l.members : []).map((m) => String(m).trim().toLowerCase()).slice(0, seats - 1);
-      if (members.length !== seats - 1 || !members.every(validEmail)) return { error: "bad_members", index: i };
-    }
     const need = DELIVERY[l.type].input;
     if (need === "email" && !validOwn(p, l.email ?? "")) return { error: "bad_email", index: i };
     if (need === "username" && !validUsername(l.username ?? "")) return { error: "bad_username", index: i };
     lines.push({
-      id: p.id, plan: l.plan, type: l.type, seats, ip, members,
+      id: p.id, plan: l.plan, type: l.type, seats, ip,
       price: linePrice({ id: p.id, plan: l.plan, type: l.type, seats, ip, unit: live[l.plan] }),
       email: need === "email" ? l.email!.trim().toLowerCase() : undefined, // or the product's own field, e.g. a Claude Organization ID
       username: need === "username" ? normalizeUsername(l.username!) : undefined,
@@ -61,17 +53,13 @@ export async function discountRate(code: string): Promise<number> {
   return d ? Number(d.rate) : 0;
 }
 
-export async function createOrder(mobile: string, input: LineInput[], discountCode: string,
-  opts: { split?: { code: string; unit: number }; invoice?: LegalInfo | null } = {}) {
+export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null } = {}) {
   await loadCatalog();
   const priced = priceLines(input, await livePrices(input));
   if ("error" in priced) return priced;
-  const out = await firstOutOfStock(priced.lines);
-  if (out >= 0) return { error: "out_of_stock", index: out };
-  // A «دنگ» share is one seat at the group's locked per-person price.
-  if (opts.split) priced.lines[0].price = opts.split.unit;
+  // Every product stays on sale: a line the supplier can't cover right now is delivered by hand after payment.
   const sql = await db();
-  const code = opts.split ? "" : discountCode.trim().toUpperCase();
+  const code = discountCode.trim().toUpperCase();
   const rate = await discountRate(code);
   const subtotal = priced.lines.reduce((s, l) => s + l.price, 0);
   // Discount codes don't stack on combo packs: those lines already carry the pack discount.
@@ -82,17 +70,17 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
     for (let tries = 0; ; tries++) {
       orderCode = `AD-${randomInt(100000, 1000000)}`;
       const r = await tx`
-        insert into orders (code, mobile, status, subtotal, discount, total, discount_code, split, invoice)
+        insert into orders (code, mobile, status, subtotal, discount, total, discount_code, invoice)
         values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total}, ${rate ? code : null},
-          ${opts.split?.code ?? null}, ${opts.invoice ? sql.json(opts.invoice) : null})
+          ${opts.invoice ? sql.json(opts.invoice) : null})
         on conflict do nothing returning code`;
       if (r.length) break;
       if (tries > 5) throw new Error("could not allocate order code");
     }
     for (const [i, l] of priced.lines.entries()) {
-      await tx`insert into order_lines (order_code, idx, product_id, plan, delivery, price, email, username, seats, ip, members, combo)
+      await tx`insert into order_lines (order_code, idx, product_id, plan, delivery, price, email, username, seats, ip, combo)
         values (${orderCode}, ${i}, ${l.id}, ${l.plan}, ${l.type}, ${l.price}, ${l.email ?? null}, ${l.username ?? null},
-          ${l.seats ?? 1}, ${l.ip ?? null}, ${l.members?.length ? l.members.join(",") : null}, ${l.combo ?? null})`;
+          ${l.seats ?? 1}, ${l.ip ?? null}, ${l.combo ?? null})`;
     }
     const email = priced.lines.find((l) => l.email)?.email;
     if (email) await tx`update users set email = ${email} where mobile = ${mobile} and email = ''`;
@@ -113,56 +101,61 @@ async function livePrices(input: LineInput[]): Promise<Record<string, number>> {
 }
 
 export type { PayMethod };
-// Installments (SnappPay) are switched off for new orders; old "bnpl" orders still settle and refund through ./bnpl.
 export const asMethod = (m: unknown): PayMethod => (m === "crypto" ? m : "card");
 
-/** Sends the customer to the gateway (or marks a free order paid). */
+/** Where the customer pays: the card-to-card page, or the NOWPayments invoice. A free order is marked paid at once. */
 export async function payOrder(code: string, mobile: string, method: PayMethod = "card"): Promise<{ url: string } | { error: string }> {
   const sql = await db();
-  const [o] = await sql`select status, total, subtotal, discount from orders where code = ${code} and mobile = ${mobile}`;
+  const [o] = await sql`select status, total from orders where code = ${code} and mobile = ${mobile}`;
   if (!o) return { error: "not_found" };
   if (o.status !== "pending" && o.status !== "canceled") return { url: `/orders/${code}` };
   if (Number(o.total) === 0) { await markPaid(code, "FREE"); return { url: `/orders/${code}` }; }
-  if (method === "crypto" && !cryptoConfigured() && gatewayConfigured()) return { error: "crypto_unavailable" };
-  const p = method === "crypto" ? await startCrypto(code, Number(o.total)) : await startPayment(code, Number(o.total), mobile);
-  await sql`update orders set authority = ${p.authority}, status = 'pending', pay_method = ${method} where code = ${code}`;
-  return { url: p.url };
+  if (method === "crypto") {
+    if (!cryptoConfigured()) return { error: "crypto_unavailable" };
+    const p = await startCrypto(code, Number(o.total));
+    await sql`update orders set authority = ${p.authority}, status = 'pending', pay_method = 'crypto' where code = ${code}`;
+    return { url: p.url };
+  }
+  if (!cardInfo()) return { error: "card_unavailable" };
+  await sql`update orders set authority = ${"C2C-" + code}, status = 'pending', pay_method = 'card' where code = ${code}`;
+  return { url: `/orders/${code}/pay` };
 }
 
-/** SnappPay callback: state=OK → verify + settle → paid. Returns the order code to show. */
-export async function completeBnpl(transactionId: string, state: string): Promise<string | null> {
+export type TransferInput = { last4: string; ref: string; time: string };
+/** Card-to-card: the customer reports the transfer (last 4 digits of their card, tracking number, time). An admin checks
+ *  the bank account and confirms it; nothing is delivered before that. */
+export async function submitTransfer(code: string, mobile: string, t: Partial<TransferInput>) {
+  // Persian and Arabic digits are accepted as typed.
+  const en = (v: unknown) => String(v ?? "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  const last4 = en(t.last4).replace(/\D/g, "");
+  const ref = en(t.ref).replace(/[^\dA-Za-z-]/g, "").slice(0, 40);
+  const time = en(t.time).trim().slice(0, 40);
+  if (!/^\d{4}$/.test(last4)) return { error: "bad_last4" as const };
+  if (ref.length < 4) return { error: "bad_ref" as const };
   const sql = await db();
-  const [o] = await sql`select code, status, pay_token from orders where authority = ${"SP-" + transactionId}`;
-  if (!o) return null;
-  if (o.status !== "pending") return o.code;
-  const cancel = () => sql`update orders set status = 'canceled' where code = ${o.code} and status = 'pending'`;
-  if (state.toUpperCase() !== "OK" || !o.pay_token) { await cancel(); return o.code; }
-  if (!(await confirmBnpl(o.pay_token))) { await cancel(); return o.code; }
-  await markPaid(o.code, transactionId, "snapppay");
-  return o.code;
+  const r = await sql`update orders set status = 'review',
+      transfer = ${sql.json({ last4, ref, time, at: new Date().toISOString() })}
+    where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status in ('pending', 'canceled') returning code`;
+  return r.length ? { ok: true as const } : { error: "not_pending" as const };
 }
 
-/** Gateway callback: verify, then mark paid and fulfil. Returns the order code to show. */
-export async function completePayment(authority: string, okStatus: boolean): Promise<string | null> {
+/** Admin: the money arrived (mark paid and deliver) or it did not (back to waiting for payment, with a note). */
+export async function reviewTransfer(code: string, ok: boolean, reason = "") {
   const sql = await db();
-  const [o] = await sql`select code, status, total from orders where authority = ${authority}`;
-  if (!o) return null;
-  if (o.status !== "pending") return o.code;
-  if (!okStatus) { await sql`update orders set status = 'canceled' where code = ${o.code} and status = 'pending'`; return o.code; }
-  // The test gateway stands in for both card and crypto while neither is configured.
-  const v = authority.startsWith("TEST-") && !gatewayConfigured() ? { ok: true, refId: "TEST", cardPan: undefined } : await verifyPayment(authority, Number(o.total));
-  if (!v.ok) { await sql`update orders set status = 'canceled' where code = ${o.code} and status = 'pending'`; return o.code; }
-  await markPaid(o.code, v.refId ?? "", v.cardPan);
-  return o.code;
+  const [o] = await sql`select status, transfer from orders where code = ${code} and pay_method = 'card'`;
+  if (!o || o.status !== "review") return false;
+  if (ok) { await markPaid(code, `C2C-${o.transfer?.ref ?? ""}`, o.transfer?.last4 ? `****${o.transfer.last4}` : undefined); return true; }
+  await sql`update orders set status = 'pending', transfer = ${sql.json({ ...(o.transfer ?? {}), rejected: reason.slice(0, 300) || "واریز پیدا نشد", rejectedAt: new Date().toISOString() })}
+    where code = ${code} and status = 'review'`;
+  return true;
 }
 
 async function markPaid(code: string, refId: string, cardPan?: string) {
   const sql = await db();
   const r = await sql`update orders set status = 'paid', paid_at = now(), ref_id = ${refId}, card_pan = ${cardPan ?? null}
-    where code = ${code} and status in ('pending', 'canceled') returning discount_code, mobile, split`;
+    where code = ${code} and status in ('pending', 'canceled', 'review') returning discount_code`;
   if (!r.length) return;
   if (r[0].discount_code) await sql`update discounts set uses = uses + 1 where code = ${r[0].discount_code}`;
-  if (r[0].split) await onSplitPaid(r[0].split);
   await fulfilInstant(sql, code);
 }
 
@@ -171,7 +164,6 @@ export async function fulfilInstant(sql: Sql, onlyOrder?: string) {
   const waiting = await sql`
     select l.id, l.product_id, l.plan, l.order_code, l.seats from order_lines l join orders o on o.code = l.order_code
     where o.status in ('paid', 'activating') and l.delivery = 'code' and l.secret is null
-      and (o.split is null or exists (select 1 from splits s where s.code = o.split and s.status in ('full', 'closed')))
       ${onlyOrder ? sql`and o.code = ${onlyOrder}` : sql``}
     order by o.paid_at, l.idx`;
   const touched = new Set<string>(onlyOrder ? [onlyOrder] : []);
@@ -211,8 +203,7 @@ async function completeIfDelivered(sql: Sql, code: string) {
   const done = lines.every((l) => (l.delivery === "code" || l.delivery === "number") && l.secret
     && (!livePlan(l.plan) || ((l.num as NumRecord | null)?.codes ?? []).length > 0));
   if (!done) return;
-  const r = await sql`update orders set status = 'active', activated_at = now() where code = ${code} and status in ('paid', 'activating') returning mobile`;
-  if (r.length) await sendOrderSms(r[0].mobile, code);
+  await sql`update orders set status = 'active', activated_at = now() where code = ${code} and status in ('paid', 'activating')`;
 }
 
 export async function loadOrders(where: { mobile?: string; code?: string; status?: string; q?: string; limit?: number }): Promise<Order[]> {
@@ -227,21 +218,17 @@ export async function loadOrders(where: { mobile?: string; code?: string; status
     order by created_at desc limit ${where.limit ?? 200}`;
   if (!rows.length) return [];
   const lines = await sql`select * from order_lines where order_code in ${sql(rows.map((r) => r.code))} order by idx`;
-  const splitCodes = [...new Set(rows.map((r) => r.split).filter(Boolean))] as string[];
-  const splits = splitCodes.length ? await sql`
-    select s.code, s.seats, s.status, (select count(*)::int from orders x where x.split = s.code and x.status in ('paid', 'activating', 'active')) as paid
-    from splits s where s.code in ${sql(splitCodes)}` : [];
   return rows.map((o) => ({
     code: o.code, mobile: o.mobile, status: o.status as OrderStatus,
     createdAt: ms(o.created_at)!, paidAt: ms(o.paid_at), activatedAt: ms(o.activated_at),
     subtotal: Number(o.subtotal), discount: Number(o.discount), total: Number(o.total),
     refId: o.ref_id ?? undefined, adminNote: o.admin_note, payMethod: o.pay_method,
-    split: o.split ? (({ code, seats, status, paid }) => ({ code, seats: Number(seats), status, paid: Number(paid) }))(splits.find((x) => x.code === o.split) ?? { code: o.split, seats: 0, status: "open", paid: 0 }) : null,
+    transfer: o.transfer ?? null,
     invoice: o.invoice ?? null, taxId: o.tax_id || undefined,
     lines: lines.filter((l) => l.order_code === o.code).map((l) => ({
       lineId: l.id, id: l.product_id, plan: l.plan, type: l.delivery as DeliveryType, price: Number(l.price),
       email: l.email ?? undefined, username: l.username ?? undefined,
-      seats: Number(l.seats ?? 1), ip: l.ip ?? undefined, members: l.members ? String(l.members).split(",") : undefined, secret: l.secret ?? undefined, deliveredAt: ms(l.delivered_at),
+      seats: Number(l.seats ?? 1), ip: l.ip ?? undefined, secret: l.secret ?? undefined, deliveredAt: ms(l.delivered_at),
       supplyRef: l.supply_ref ?? undefined, combo: l.combo ?? undefined,
       number: livePlan(l.plan) ? publicNumber(l.num as NumRecord | null) ?? { status: "BUYING", codes: [], tries: 0 } : undefined,
     })),
@@ -286,7 +273,7 @@ export async function numberAction(code: string, mobile: string | null, lineId: 
 // ----- Admin actions -----
 export async function adminUpdateOrder(code: string, patch: { status?: OrderStatus; note?: string; secrets?: Record<string, string>; taxId?: string }) {
   const sql = await db();
-  const [o] = await sql`select status, mobile, pay_method, pay_token from orders where code = ${code}`;
+  const [o] = await sql`select status from orders where code = ${code}`;
   if (!o) return false;
   for (const [lineId, secret] of Object.entries(patch.secrets ?? {})) {
     const s = secret.trim();
@@ -295,13 +282,13 @@ export async function adminUpdateOrder(code: string, patch: { status?: OrderStat
   }
   if (patch.note !== undefined) await sql`update orders set admin_note = ${patch.note} where code = ${code}`;
   if (patch.taxId !== undefined) await sql`update orders set tax_id = ${String(patch.taxId).trim().slice(0, 40)} where code = ${code}`;
-  // Refunding an installment purchase also cancels it at SnappPay, so the customer's remaining parts are dropped.
-  if (patch.status === "refunded" && o.status !== "refunded" && o.pay_method === "bnpl") await cancelBnpl(o.pay_token ?? "");
-  if (patch.status && patch.status !== o.status) {
+  // Only paid orders move on to delivery or a refund; only unpaid ones can be canceled.
+  const paid = ["paid", "activating", "active"].includes(o.status);
+  const allowed = patch.status === "canceled" ? ["pending", "review"].includes(o.status) : paid;
+  if (patch.status && patch.status !== o.status && allowed) {
     if (patch.status === "active") {
       await sql`update orders set status = 'active', activated_at = coalesce(activated_at, now()) where code = ${code}`;
       await sql`update order_lines set delivered_at = coalesce(delivered_at, now()) where order_code = ${code}`;
-      await sendOrderSms(o.mobile, code);
     } else {
       await sql`update orders set status = ${patch.status} where code = ${code}`;
     }

@@ -49,7 +49,7 @@ export function MyTickets() {
       <header className="dash-h tk-h"><div><h1>تیکت‌ها</h1><p className="muted">سؤال یا مشکلی داری؟ اینجا بنویس؛ معمولاً تا یک ساعت جواب می‌دهیم.</p></div>
         <Link className="btn btn-paper" href="/account/tickets/new">تیکت جدید</Link></header>
       {!tickets ? <div className="dash-wait" /> : tickets.length ? <TicketRows tickets={tickets} base="/account/tickets" /> : (
-        <div className="dash-empty"><b>هنوز تیکتی نداری</b><p className="muted">هر وقت سؤالی داشتی، یک تیکت باز کن. جواب را همین‌جا و با پیامک می‌گیری.</p></div>
+        <div className="dash-empty"><b>هنوز تیکتی نداری</b><p className="muted">هر وقت سؤالی داشتی، یک تیکت باز کن. جواب را همین‌جا می‌گیری.</p></div>
       )}
     </>
   );
@@ -172,7 +172,6 @@ export function TicketThread({ id, admin = false }: { id: number; admin?: boolea
             {t.status !== "closed" && <button type="button" className="btn btn-ghost" onClick={() => setStatus("closed")}>{admin ? "بستن تیکت" : "مشکلم حل شد"}</button>}
             {admin && t.status === "closed" && <button type="button" className="btn btn-ghost" onClick={() => setStatus("open")}>باز کردن دوباره</button>}
           </div>
-          {admin && <small className="muted">با ارسال پاسخ، به مشتری پیامک می‌رود.</small>}
         </form>
       )}
     </>

@@ -15,24 +15,27 @@ npm run build && npm start
 ```
 
 ## Structure
-- `app/` — layout (RTL, metadata, favicon) and the home page
-- `components/brand.tsx` — wordmark, «پ» glyph, the three-dot signature, icons
-- `components/sections.tsx` — Hero, Collection, Drop, Shield, Club, Voices, Concierge, Footer
-- `components/sheet.tsx` — product → cart → checkout → confirmation flow
-- `components/store.tsx` — cart / sheet / search state (cart is kept in localStorage)
-- `lib/catalog.ts` — products, plans, current drop (**sample data**)
-- `public/brand/` — logo SVGs
+- `app/` — pages (RTL) and API routes; `proxy.ts` blocks cross-site writes; `next.config.ts` sets security headers
+- `lib/catalog/` — the catalogue: `types.ts`, `pricing.ts` (USDT → Toman) and one file per supplier in `products/`
+  (`insight`, `cryptorefills`, `quickdigi`, `canboso`, `direct` for what the admin delivers). Prices are in USDT and follow
+  the live Tether rate; admin edits from the panel are layered on top.
+- `lib/server/` — Postgres (`db.ts`, tables created on first request), accounts (`auth.ts`), rate limits (`limit.ts`),
+  card-to-card (`card.ts`), crypto + live Tether rate (`crypto.ts`), orders and fulfilment (`orders.ts`), suppliers.
+- `/admin` — orders (card-to-card review first), code stock, products, suppliers, users, discounts. Admins are the mobiles
+  in `ADMIN_MOBILES` and sign in with `ADMIN_PASSWORD_HASH` (`npm run hash-password`).
 
-## Backend
-- `lib/server/` — Postgres (`db.ts`, tables are created on first request), login codes and sessions (`auth.ts`),
-  Kavenegar SMS (`sms.ts`), Zarinpal (`pay.ts`), orders, gift-code stock and fulfilment (`orders.ts`).
-- `app/api/` — auth, orders, payment callback, discount check, reseller; `app/api/admin/` for the panel.
-- `/admin` — orders, gift-code stock, resellers, users, discount codes. Open to the mobiles in `ADMIN_MOBILES`.
-- Prices are always computed on the server from `lib/catalog.ts`; what the browser sends is ignored.
-- Settings are in `.env.example`. Without SMS or gateway keys the site runs in demo mode
-  (login code 12345, built-in test gateway), so it can be tried end to end with just `DATABASE_URL`.
+## Payments and accounts
+- **Card-to-card**: the customer transfers the exact amount to the shop's card (`lib/server/card.ts`, or `CARD_NUMBER`), then enters the last 4 digits of their card
+  and the tracking number. The order waits in «در انتظار تأیید پرداخت» until an admin confirms the money arrived; only then
+  is it marked paid and delivered (automatically for supplier products).
+- **Crypto** (optional): NOWPayments, shown only when its keys are set.
+- **Accounts**: mobile + password (scrypt). No SMS. A customer who forgets their password gets a temporary one from
+  support (admin › users › «رمز موقت») and changes it in their profile.
+- **Prices**: the Tether rate comes live from Wallex or Nobitex and is saved in the database. When they can't be reached,
+  the newest of the last live rate and the manual rate on /admin/supplier is used. Checkout never closes.
+- **Always on sale**: a product whose supplier is out of stock (or not connected) can still be bought; after payment the
+  line waits in the admin's open orders to be delivered by hand.
 
-## Not wired yet
-- Editing prices from the admin panel (prices still live in `lib/catalog.ts`)
-- Virtual-number supplier API (numbers are entered by an admin for now)
-- Telegram / Instagram links and eNamad badge
+## Before going live
+Set every value in `.env.example`'s "Required" and "Admin" sections. There is no demo mode: without `AUTH_SECRET` the
+server refuses to start, and without `ADMIN_PASSWORD_HASH` nobody can open /admin to confirm transfers.

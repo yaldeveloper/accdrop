@@ -1,12 +1,8 @@
-// Shared (browser + server): installments, legal buyer details for official invoices, and «دنگ» (split payment) types.
+// Shared (browser + server): payment methods and legal buyer details for official invoices.
 
-/** Pay-later (SnappPay): switched off on the site; kept so existing installment orders still display. */
-export const INSTALLMENTS = { parts: 4, min: 500_000, provider: "اسنپ‌پی" } as const;
-export const installment = (total: number) => Math.ceil(total / INSTALLMENTS.parts / 1000) * 1000;
-export const canInstall = (total: number) => total >= INSTALLMENTS.min;
-
-export type PayMethod = "card" | "crypto" | "bnpl";
-export const PAY_TITLE: Record<PayMethod, string> = { card: "درگاه بانکی", crypto: "ارز دیجیتال", bnpl: "اقساطی (اسنپ‌پی)" };
+/** card = card-to-card transfer confirmed by an admin; crypto = NOWPayments. */
+export type PayMethod = "card" | "crypto";
+export const PAY_TITLE: Record<PayMethod, string> = { card: "کارت به کارت", crypto: "ارز دیجیتال" };
 
 // ----- Official invoice («فاکتور رسمی») -----
 export type LegalKind = "company" | "person";
@@ -62,16 +58,3 @@ export const LEGAL_ERRORS: Record<keyof LegalInfo, string> = {
   nationalId: "شناسه ملی / کد ملی درست نیست", economicCode: "کد اقتصادی ۱۱ تا ۱۴ رقم است",
   regNo: "", postal: "کد پستی ۱۰ رقم است", address: "نشانی را کامل بنویس", phone: "تلفن را با کد شهر بنویس",
 };
-
-// ----- «دنگ» (split payment) -----
-export type SplitStatus = "open" | "full" | "closed" | "canceled";
-export type SplitView = {
-  code: string; productId: string; plan: string; type: string; seats: number; unit: number;
-  status: SplitStatus; expired: boolean; expiresAt: number; createdAt: number;
-  owner: string; isOwner: boolean; paid: number;
-  members: { name: string; paid: boolean; me: boolean; owner: boolean }[];
-  /** The viewer's own order in this group, if any. */
-  mine: { code: string; status: string } | null;
-};
-/** Hours a group stays open for new members. */
-export const SPLIT_HOURS = 72;

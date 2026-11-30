@@ -4,7 +4,6 @@ import Link from "next/link";
 import { DELIVERY, extrasLabel, isSub, optionLabel, productById, deliveryOf } from "@/lib/catalog";
 import { STAGES, STATUS_TITLE, isPaid, passWindow, stageOf, type Order } from "@/lib/account";
 import { fa, faDate, money } from "@/lib/format";
-import { INSTALLMENTS } from "@/lib/billing";
 import { BrandLogo, Icon } from "./brand";
 import { NumberBox } from "./numbers";
 import { receiveOf, warrantyOf } from "@/lib/facts";
@@ -32,7 +31,7 @@ export function OrderTimeline({ order, now }: { order: Order; now?: number }) {
   const items = [
     { t: STAGES[0], d: faDate(order.paidAt ?? order.createdAt) },
     { t: STAGES[1], d: s === 1 ? (eta ? <>معمولاً کمتر از <span className="num">{fa(eta)}</span> دقیقه</> : "در حال تحویل") : s > 1 ? "انجام شد" : "در صف" },
-    { t: STAGES[2], d: s === 2 && order.activatedAt ? faDate(order.activatedAt) : "پیامک می‌کنیم" },
+    { t: STAGES[2], d: s === 2 && order.activatedAt ? faDate(order.activatedAt) : "همین‌جا نمایش داده می‌شود" },
   ];
   return (
     <ol className="tl">
@@ -62,9 +61,6 @@ export function OrderRow({ order, now }: { order: Order; now: number }) {
 export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: number; onPay?: () => void; paying?: boolean }) {
   const s = stageOf(order);
   const paid = isPaid(order);
-  const sp = order.split;
-  /** A paid «دنگ» share waits for the rest of the group before activation. */
-  const waiting = paid && sp && sp.status === "open";
   return (
     <div className="od">
       <div className="od-h">
@@ -78,21 +74,14 @@ export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: 
       <div className="od-g">
         <div className="od-card">
           <h2>وضعیت</h2>
-          {waiting ? <>
-            <div className="od-split">
-              <b>منتظر بقیه گروه</b>
-              <div className="dg-bar"><i style={{ width: `${Math.min(100, (sp.paid / Math.max(1, sp.seats)) * 100)}%` }} /></div>
-              <small className="muted"><span className="num">{fa(sp.paid)}</span> از <span className="num">{fa(sp.seats)}</span> نفر سهمشان را داده‌اند. وقتی گروه کامل شود، اشتراکت فعال می‌شود و پیامک می‌گیری.</small>
-            </div>
-            <Link className="btn btn-paper" href={`/dong/${sp.code}`}>صفحه دنگ و لینک دعوت <Icon id="arrow" className="arrow" /></Link>
-          </> : paid ? <>
-            {sp && <p className="od-tip"><Link className="link" href={`/dong/${sp.code}`}>سهم تو از دنگ <span className="en">{sp.code}</span></Link></p>}
+          {paid ? <>
             <OrderTimeline order={order} now={now} />
-            {s < 2 ? <p className="muted od-tip">{order.lines.some((l) => l.number) ? "شماره را در اپ وارد کن؛ کد تأیید در همین صفحه، کنار شماره نمایش داده می‌شود." : "لازم نیست این صفحه باز بماند؛ وقتی تحویل شد همین‌جا نمایش داده می‌شود و پیامک می‌گیری."}</p>
+            {s < 2 ? <p className="muted od-tip">{order.lines.some((l) => l.number) ? "شماره را در اپ وارد کن؛ کد تأیید در همین صفحه، کنار شماره نمایش داده می‌شود." : "لازم نیست این صفحه باز بماند؛ وقتی تحویل شد همین‌جا نمایش داده می‌شود."}</p>
               : <p className="od-tip ok">همه‌چیز تحویل شد. راهنمای استفاده کنار هر مورد نوشته شده؛ مشکلی بود، تیکت بزن.</p>}
-          </> : order.status === "refunded" ? <p className="muted od-tip">مبلغ این سفارش به کارتت برگشت داده شد.</p> : <>
-            <p className="od-tip">{order.status === "pending" ? "این سفارش هنوز پرداخت نشده." : "پرداخت انجام نشد. اگر از حسابت کم شده، بانک تا ۷۲ ساعت برمی‌گرداند."}</p>
-            {onPay && <button className="btn btn-paper" onClick={onPay} disabled={paying}>{paying ? "در حال اتصال به درگاه…" : <>پرداخت <span className="num">{money(order.total)}</span> تومان</>}</button>}
+          </> : order.status === "refunded" ? <p className="muted od-tip">مبلغ این سفارش به کارتت برگشت داده شد.</p>
+          : order.status === "review" ? <p className="od-tip">واریزت ثبت شد و در حال بررسی است. معمولاً کمتر از یک ساعت (در ساعت کاری پشتیبانی) طول می‌کشد؛ بعد از تأیید، سفارش خودکار تحویل می‌شود.</p> : <>
+            <p className="od-tip">{order.transfer?.rejected ? <>واریز قبلی تأیید نشد: {order.transfer.rejected}. اگر واریز کرده‌ای، اطلاعاتش را دوباره و دقیق ثبت کن یا تیکت بزن.</> : order.status === "pending" ? "این سفارش هنوز پرداخت نشده." : "پرداخت انجام نشد."}</p>
+            {onPay && <button className="btn btn-paper" onClick={onPay} disabled={paying}>{paying ? "صبر کن…" : <>پرداخت <span className="num">{money(order.total)}</span> تومان</>}</button>}
           </>}
         </div>
         <div className="od-card">
@@ -109,7 +98,6 @@ export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: 
                     <small>{optionLabel(p, l.plan)} • {deliveryOf(p, l.type).title}</small>
                     {extrasLabel(l) && <small className="od-x">{extrasLabel(l)}</small>}
                     {l.combo && <small className="od-x">{comboById(l.combo)?.name ?? "کمبو پک"}</small>}
-                    {l.members?.length ? <small className="ltr-i">بقیه اعضا: <span className="en">{l.members.join("، ")}</span></small> : null}
                     {l.type === "own" && l.email && <small className="ltr-i">فعال‌سازی روی {p.ask ? `${p.ask.short} ` : ""}<span className="en">{l.email}</span></small>}
                     {l.type === "username" && l.username && <small className="ltr-i">ارسال به <span className="en">{l.username}</span></small>}
                     {s === 2 && isSub(p) && <small className="ok">فعال تا {faDate(w.end, false)}</small>}
@@ -117,7 +105,7 @@ export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: 
                     {l.secret && <small className="od-secret"><span>{l.type === "code" || l.type === "ready" ? receiveOf(p, l.type).title : l.type === "number" ? "شماره" : l.ip ? "مشخصات آی‌پی ثابت" : "اطلاعات تحویل"}</span><b className="en">{l.secret}</b></small>}
                     {l.secret && l.type === "code" && p.howTo && <small className="muted">{p.howTo}</small>}
                     {paid && <WarrantyLine order={order} line={l} />}
-                    {paid && !l.secret && (l.type === "code" || l.type === "number" || l.type === "ready") && <small className="muted">به‌محض آماده شدن همین‌جا نمایش داده می‌شود و پیامک می‌گیری.</small>}
+                    {paid && !l.secret && (l.type === "code" || l.type === "number" || l.type === "ready") && <small className="muted">به‌محض آماده شدن همین‌جا نمایش داده می‌شود.</small>}
                     </>}
                   </div>
                   <span className="num">{money(l.price)}</span>
@@ -128,10 +116,8 @@ export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: 
           <dl className="co-totals">
             <div><dt>جمع</dt><dd className="num">{money(order.subtotal)}</dd></div>
             {order.discount > 0 && <div className="disc"><dt>تخفیف</dt><dd className="num">−{money(order.discount)}</dd></div>}
-            {order.subtotal - order.discount > order.total && <div className="disc"><dt>اعتبار اک‌دراپ</dt><dd className="num">−{money(order.subtotal - order.discount - order.total)}</dd></div>}
             <div className="tot"><dt>{paid ? "پرداخت شده" : "مبلغ سفارش"}</dt><dd><b className="num">{money(order.total)}</b> <small>تومان</small></dd></div>
           </dl>
-          {paid && order.payMethod === "bnpl" && <p className="muted od-tip">پرداخت اقساطی با {INSTALLMENTS.provider}؛ قسط‌های بعدی را در اپ {INSTALLMENTS.provider} می‌بینی.</p>}
         </div>
       </div>
       <div className="od-actions">
