@@ -2,7 +2,7 @@
 
 /** How a purchase reaches the customer. */
 export type DeliveryType = "own" | "ready" | "shared" | "username" | "code";
-export type Category = "ai" | "work" | "music" | "telegram";
+export type Category = "ai" | "work" | "music" | "stream" | "telegram";
 /** What the customer picks: a subscription length, a gift-card amount, a region or a quantity. */
 export type ProductKind = "sub" | "gift" | "account" | "qty";
 /** Key of one purchasable option: months ("1", "12"), dollars ("10"), a region ("us"), a quantity ("500"). */
@@ -58,6 +58,8 @@ export type Product = {
   qd?: Record<string, { id: string; cost: number }>;
   /** KP AI product per option: its numeric id and our cost in USD. Paid lines are bought and delivered automatically. */
   kp?: Record<string, { id: number; cost: number }>;
+  /** irMarket product per option: its numeric id and our cost in USD. Paid lines are bought and delivered automatically. */
+  irm?: Record<string, { id: number; cost: number }>;
   /** Canboso product per option: its product id and our cost in USD. Paid lines are bought and delivered automatically. */
   cb?: Record<string, { id: string; cost: number }>;
   /** Replaces «اشتراک رسمی» / «رسمی و قانونی» on the product page when the item is not from the maker itself. */
@@ -75,6 +77,7 @@ export const CATEGORIES: Record<"all" | Category, string> = {
   ai: "هوش مصنوعی",
   work: "کار، طراحی و یادگیری",
   music: "موزیک",
+  stream: "استریم",
   telegram: "تلگرام",
 };
 

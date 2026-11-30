@@ -6,6 +6,7 @@ import { crSupplyLine } from "./cryptorefills";
 import { qdSupplyLine } from "./quickdigi";
 import { cbSupplyLine } from "./canboso";
 import { kpSupplyLine } from "./kp";
+import { irmSupplyLine } from "./irmarket";
 import { db, dbUrl } from "./db";
 import { siteUrl } from "./crypto";
 
@@ -105,6 +106,7 @@ export async function supplyLine(lineId: number, productId: string, plan: string
   if (p?.qd?.[plan]) return qdSupplyLine(lineId, p, plan, quantity);
   if (p?.cb?.[plan]) return cbSupplyLine(lineId, p, plan, quantity);
   if (p?.kp?.[plan]) return kpSupplyLine(lineId, p, plan, quantity);
+  if (p?.irm?.[plan]) return irmSupplyLine(lineId, p, plan, quantity);
   if (!supplierConfigured()) return null;
   const sid = await supplierIdOf(productId, plan);
   if (!sid) return null;

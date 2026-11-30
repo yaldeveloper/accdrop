@@ -4,6 +4,7 @@ import { duration, fa } from "../format";
 import { DELIVERY, type DeliveryType, type Months, type Product, type ProductKind } from "./types";
 import { BASE_RATE, planAt } from "./pricing";
 import { KP } from "./products/kp";
+import { IRMARKET } from "./products/irmarket";
 import { DIRECT } from "./products/direct";
 
 export * from "./types";
@@ -13,7 +14,7 @@ export * from "./pricing";
 // for now everything is sold from KP AI (plus Telegram Premium, which the admin delivers).
 /** Every product in catalogue order, including ones hidden from the panel (old orders still need to show them).
  *  PRODUCTS holds only the visible ones. */
-export const ALL_PRODUCTS: Product[] = [...KP, ...DIRECT];
+export const ALL_PRODUCTS: Product[] = [...KP, ...IRMARKET, ...DIRECT];
 // Price every USDT option at the build-time rate; the server reprices at the live rate on every catalogue load.
 for (const p of ALL_PRODUCTS) for (const [k, v] of Object.entries(p.usdt ?? {})) p.plans[k] = planAt(p.plans[k], v, BASE_RATE);
 
