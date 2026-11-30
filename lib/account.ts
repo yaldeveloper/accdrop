@@ -15,7 +15,7 @@ export type OrderLine = Selection & {
  *  canceled = payment failed or abandoned. */
 export type OrderStatus = "pending" | "review" | "paid" | "activating" | "active" | "canceled" | "refunded";
 /** What a customer reported about a card-to-card transfer, and the admin's note when it could not be found. */
-export type Transfer = { last4: string; ref: string; time: string; at: string; rejected?: string; rejectedAt?: string };
+export type Transfer = { ref?: string; receipt?: boolean; at: string; rejected?: string; rejectedAt?: string; last4?: string; time?: string };
 export type Order = {
   code: string; createdAt: number; lines: OrderLine[]; subtotal: number; discount: number; total: number; mobile: string;
   status: OrderStatus; paidAt?: number | null; activatedAt?: number | null; refId?: string; adminNote?: string;

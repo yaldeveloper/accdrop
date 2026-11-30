@@ -170,7 +170,8 @@ export function AdminOrder({ code }: { code: string }) {
       </header>
       {o.transfer && (
         <div className={`adm-split ${o.status === "review" ? "warn" : ""}`}>
-          <b>کارت به کارت: <span className="num">{money(o.total)}</span> تومان از کارت <span className="en sel" dir="ltr">****{o.transfer.last4}</span> • پیگیری <span className="en sel">{o.transfer.ref}</span>{o.transfer.time ? <> • ساعت <span className="en">{o.transfer.time}</span></> : null}</b>
+          <b>کارت به کارت: <span className="num">{money(o.total)}</span> تومان{o.transfer.last4 ? <> از کارت <span className="en sel" dir="ltr">****{o.transfer.last4}</span></> : null}{o.transfer.ref ? <> • پیگیری <span className="en sel">{o.transfer.ref}</span></> : null}{o.transfer.time ? <> • ساعت <span className="en">{o.transfer.time}</span></> : null}</b>
+          {o.transfer.receipt && <a href={`/api/admin/receipt/${encodeURIComponent(o.code)}`} target="_blank" rel="noreferrer" className="adm-receipt"><img src={`/api/admin/receipt/${encodeURIComponent(o.code)}`} alt={`رسید ${o.code}`} loading="lazy" /><small>باز کردن رسید در اندازه کامل</small></a>}
           <small>ثبت مشتری {faDate(new Date(o.transfer.at).getTime())}{o.transfer.rejected ? ` • رد قبلی: ${o.transfer.rejected}` : ""}</small>
           {o.status === "review" && <>
             <small>قبل از تأیید، واریز دقیقاً همین مبلغ را در حساب بانکی ببین. با تأیید، سفارش پرداخت‌شده می‌شود و تحویل خودکار شروع می‌شود.</small>

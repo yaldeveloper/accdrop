@@ -219,6 +219,12 @@ alter table order_lines add column if not exists combo text;
 alter table users add column if not exists password_hash text;
 -- Card-to-card payments: what the customer reported (card digits, tracking number, time) and the admin's decision.
 alter table orders add column if not exists transfer jsonb;
+create table if not exists order_receipts (
+  order_code text primary key references orders(code) on delete cascade,
+  mime text not null,
+  data bytea not null,
+  created_at timestamptz not null default now()
+);
 create index if not exists orders_review on orders(status) where status = 'review';
 create table if not exists rate_limits (
   key text primary key,
