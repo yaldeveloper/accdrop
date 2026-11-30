@@ -2595,3 +2595,21 @@ footer.ft .legal{margin-top:-2vw;padding:0 0 calc(28px + env(safe-area-inset-bot
 .c2c-alt{background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;justify-self:start;padding:0}
 .adm-receipt{display:grid;gap:6px;justify-items:start}
 .adm-receipt img{max-width:260px;max-height:340px;border-radius:10px;border:1px solid var(--hair-2)}
+
+.c2c-main{max-width:560px;margin-inline:auto}
+.c2c-pane{display:grid;gap:18px}
+.c2c-steps{display:flex;gap:10px;list-style:none;padding:0;margin:0 auto 22px;max-width:560px}
+.c2c-steps li{flex:1;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;border:1px solid var(--hair-2);color:var(--mute,#8b95a1);font-size:14px}
+.c2c-steps li span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid currentColor;font-size:13px}
+.c2c-steps li.on{color:var(--paper);border-color:var(--paper)}
+.c2c-steps li.on span{background:var(--paper);color:var(--ink-1);border-color:var(--paper)}
+.c2c-steps li.done{color:#7be0a4;border-color:#2f6b4b}
+.c2c-bank{position:relative;display:grid;gap:34px;padding:22px 24px;border-radius:22px;color:#fff;overflow:hidden;aspect-ratio:1.586;align-content:space-between;
+  background:radial-gradient(120% 90% at 100% 0%,#5aa2ff 0%,transparent 55%),radial-gradient(90% 80% at 0% 100%,#7a4dff 0%,transparent 60%),linear-gradient(135deg,#1f5bff,#0a2fd1);box-shadow:0 18px 40px -18px #1f5bff}
+.c2c-bank::after{content:"";position:absolute;inset:auto -30% -55% auto;width:80%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.08)}
+.c2c-bank-top{display:flex;justify-content:space-between;align-items:center}
+.c2c-bank-name{font-weight:600;font-size:17px;letter-spacing:.02em}
+.c2c-chip{width:42px;height:32px;border-radius:7px;background:linear-gradient(135deg,#f6e3a1,#c9a24b);display:block}
+.c2c-bank-num{background:none;border:0;color:#fff;font-size:clamp(20px,5.4vw,27px);letter-spacing:.1em;padding:0;cursor:pointer;text-align:left;font-family:"Inter Variable",Inter,sans-serif;position:relative;z-index:1}
+.c2c-bank-bot{display:flex;justify-content:space-between;align-items:end;font-weight:600;position:relative;z-index:1}
+.c2c-bank-bot small{opacity:.75;font-weight:400}
