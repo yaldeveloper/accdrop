@@ -19,7 +19,7 @@ export const CAT_TONE: Record<Category, string> = {
 };
 export const CAT_LINE: Record<Category, string> = {
   ai: "ChatGPT، Gemini و Cursor", work: "CapCut، Figma، Grammarly، Duolingo",
-  apple: "اپل و گوگل‌پلی", music: "اسپاتیفای، اپل موزیک، ساندکلاد", telegram: "تلگرام پرمیوم",
+  apple: "گوگل‌پلی", music: "اسپاتیفای، اپل موزیک، ساندکلاد", telegram: "تلگرام پرمیوم",
 };
 export const inCat = (c: Category) => listed().filter((p) => p.category === c);
 

@@ -16,8 +16,6 @@ export const THEME: Record<string, Theme> = {
   notion: { c: "#EDEBE7", c2: "#9B9A97", motif: "doc" },
   linkedin: { c: "#2E8BE6", c2: "#E8B64C", motif: "work" },
   duolingo: { c: "#58CC02", c2: "#FFC800", motif: "lang" },
-  appleid: { c: "#C9CDD2", c2: "#6E7378", motif: "appleid" },
-  applegift: { c: "#FF5A8A", c2: "#7A6BFF", motif: "gift" },
   tgpremium: { c: "#2AABEE", c2: "#8B6CFF", motif: "tg" },
   spotify: { c: "#1ED760", c2: "#0E7A3A", motif: "gift" },
   "apple-music": { c: "#FA2D48", c2: "#A23CFF", motif: "gift" },

@@ -72,7 +72,7 @@ export const CATEGORIES: Record<"all" | Category, string> = {
   all: "همه",
   ai: "هوش مصنوعی",
   work: "کار، طراحی و یادگیری",
-  apple: "اپل و گیفت‌کارت",
+  apple: "گیفت‌کارت",
   music: "موزیک",
   telegram: "تلگرام",
 };

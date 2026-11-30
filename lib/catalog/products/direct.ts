@@ -1,4 +1,4 @@
-// Delivered by the admin from their own sources: ChatGPT Go / Pro / Business, Apple ID, Telegram Premium and music
+// Delivered by the admin from their own sources: ChatGPT Go / Pro / Business, Telegram Premium and music
 // subscriptions (Spotify, Apple Music, SoundCloud), activated on the customer's own account.
 import type { Product } from "../types";
 
@@ -6,24 +6,6 @@ export const DIRECT: Product[] = [
   // Sold the way Iranian shops offer it: what it is for and how long the warranty lasts, ready (made in 2018, instant
   // from our stock, single or wholesale) or made to order with a new personal email. Priced just under competitors
   // (Nov 2026: ready 380–440k, made to order 420–480k).
-  { id: "appleid", name: "Apple ID", maker: "Apple", category: "apple", kind: "account", monogram: "AP", etaMinutes: 0, badge: "عمده",
-    axis: "نوع و گارانتی", labels: { life: "iCloud مادام‌العمر", icloud: "iCloud ۳۰ روزه", store: "App Store ۳۰ روزه" },
-    description: "اپل آیدی آماده یا سفارشی با گارانتی، تکی یا عمده برای موبایل‌فروشی‌ها", use: "App Store و iCloud",
-    plans: {
-      life: { code: 429000, ready: 469000 },
-      icloud: { code: 409000, ready: 429000 },
-      store: { code: 369000, ready: 409000 },
-    },
-    types: {
-      code: { title: "آماده (ساخت ۲۰۱۸)", detail: "تحویل فوری و خودکار؛ تکی یا عمده" },
-      ready: { title: "سفارشی", detail: "با ایمیل شخصی تازه، معمولاً تا چند ساعت",
-        explain: "یک اپل آیدی تازه با ایمیل شخصی جدید فقط برای تو می‌سازیم. ایمیل، رمزها، سؤال‌های امنیتی و تاریخ تولد را در حساب کاربری‌ات تحویل می‌گیری و اکانت کاملاً مال خودت است." },
-    },
-    bulk: [[5, 8], [10, 12], [25, 18], [50, 25]],
-    deliver: "بلافاصله بعد از پرداخت، ایمیل و رمز اپل آیدی، رمز ایمیل، سؤال‌های امنیتی و تاریخ تولد در حساب کاربری‌ات نمایش داده می‌شود. در خرید عمده هر اکانت در یک خط جداست.",
-    howTo: "اکانت‌های App Store را فقط در Settings › Media & Purchases وارد کن، نه در iCloud بالای تنظیمات. اکانت‌های iCloud را می‌توانی در iCloud هم وارد کنی. بعد از ورود، رمز را عوض کن.",
-    warranty: "گارانتی ۳۰ روزه یا مادام‌العمر",
-    includes: ["آماده ۲۰۱۸ یا سفارشی با ایمیل شخصی", "سؤال‌های امنیتی و تاریخ تولد", "اکانت آماده: تکی یا عمده تا ۱۰۰ عدد"] },
   // Telegram Premium: gifted by the admin to the customer's @username (Fragment, paid in TON). Prices follow Fragment's
   // gift prices (about 12 / 16 / 29 USD) plus our margin.
   { id: "tgpremium", name: "Telegram Premium", maker: "Telegram", category: "telegram", monogram: "TG", badge: "پرطرفدار", etaMinutes: 30, warranty: "گارانتی تا پایان اشتراک",

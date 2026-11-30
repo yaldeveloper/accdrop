@@ -19,7 +19,6 @@ export function receiveOf(p: Product, t: DeliveryType): Receive {
     case "username": return { title: "فعال‌سازی روی آیدی تلگرام", detail: "فقط یوزرنیم؛ کد ورود و رمز نمی‌خواهیم" };
     case "code": {
       if (kindOf(p) === "gift") return { title: "کد گیفت‌کارت", detail: "کد رسمی که روی اکانت خودت وارد می‌کنی" };
-      if (p.id === "appleid") return { title: "اپل آیدی آماده", detail: "ایمیل، رمزها، سؤال‌های امنیتی و تاریخ تولد" };
       if (/-api$/.test(p.id) || p.family === "claude-api") return { title: has(d, "کلید") ? "کلید API" : "کد اعتبار API", detail: "برای استفاده در کد یا ابزارهای برنامه‌نویسی" };
       if (has(d, "لینک فعال‌سازی")) return { title: "لینک فعال‌سازی", detail: "با یک کلیک روی اکانت خودت فعال می‌شود" };
       if (has(d, "کد بازخرید", "کد اعتبار", "کد فعال‌سازی")) return { title: "کد فعال‌سازی", detail: `روی اکانت ${p.maker} خودت وارد می‌کنی` };
@@ -31,7 +30,6 @@ export function receiveOf(p: Product, t: DeliveryType): Receive {
 
 /** When it arrives, in words: «فوری»، «حدود ۵ دقیقه»… */
 export function whenOf(p: Product, t?: DeliveryType): string {
-  if (p.id === "appleid" && t === "ready") return "معمولاً تا چند ساعت";
   if (p.etaMinutes === 0) return "فوری، همان لحظه";
   if (p.etaMinutes <= 15) return `خودکار، حدود ${fa(p.etaMinutes)} دقیقه`;
   if (p.etaMinutes < 60) return `حدود ${fa(p.etaMinutes)} دقیقه`;
