@@ -8,7 +8,7 @@ import { CATEGORIES, PRODUCTS } from "@/lib/catalog";
 import { fa } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "همه سرویس‌ها: هوش مصنوعی، طراحی، تلگرام، اپل و شماره مجازی",
+  title: "همه سرویس‌ها: هوش مصنوعی، طراحی، اپل، گیفت‌کارت و API",
   description: `خرید ${fa(PRODUCTS.length)} سرویس دیجیتال با تومان: ${Object.values(CATEGORIES).slice(1).join("، ")}. جست‌وجو بر اساس نام یا کاری که می‌خواهی انجام بدهی.`,
   alternates: { canonical: "/services" },
 };

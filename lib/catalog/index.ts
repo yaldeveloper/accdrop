@@ -1,7 +1,6 @@
 // Product catalogue. Each supplier's products live in ./products/<supplier>.ts with their selling price in USDT; Toman prices
 // follow the live Tether rate (lib/server/catalog.ts). Admin edits from the panel are layered on top by lib/catalog-sync.ts.
 import { duration, fa } from "../format";
-import { livePlan, livePlanLabel } from "../numbers";
 import { DELIVERY, type DeliveryType, type Months, type Product, type ProductKind } from "./types";
 import { BASE_RATE, planAt } from "./pricing";
 import { INSIGHT } from "./products/insight";
@@ -26,15 +25,17 @@ export const validOwn = (p: Product, v: string) => new RegExp(ownAsk(p).pattern,
 export const kindOf = (p: Product): ProductKind => p.kind ?? "sub";
 export const isSub = (p: Product) => kindOf(p) === "sub";
 /** Display name of an option key: «یک ماهه», «۱۰ دلار», «آمریکا». */
-export const optionLabel = (p: Product, key: string) => (livePlan(key) ? livePlanLabel(key) : p.labels?.[key] ?? duration(key));
+export const optionLabel = (p: Product, key: string) => p.labels?.[key] ?? duration(key);
 export const axisOf = (p: Product) => p.axis ?? "مدت اشتراک";
 /** «فوری» or «حدود ۱۰ دقیقه». */
 export const etaText = (p: Product) => (p.etaMinutes === 0 ? "خودکار" : p.etaMinutes >= 120 ? `حدود ${fa(Math.round(p.etaMinutes / 60))} ساعت` : `حدود ${fa(p.etaMinutes)} دقیقه`);
 /** Short noun for what is bought: «اشتراک», «گیفت‌کارت»… */
-export const nounOf = (p: Product) => ({ sub: "اشتراک", gift: "گیفت‌کارت", account: "اکانت", qty: "استارز", number: "شماره" })[kindOf(p)];
+export const nounOf = (p: Product) => ({ sub: "اشتراک", gift: "گیفت‌کارت", account: "اکانت", qty: "استارز" })[kindOf(p)];
 
 export const PRODUCTS: Product[] = ALL_PRODUCTS.filter((p) => !p.hidden);
-export const productById = (id: string) => ALL_PRODUCTS.find((p) => p.id === id) ?? PRODUCTS.find((p) => p.id === id)!;
+/** A product by id. A product removed from the catalogue (still named in old orders) comes back as a hidden stub. */
+export const productById = (id: string): Product =>
+  ALL_PRODUCTS.find((p) => p.id === id) ?? { id, name: id, maker: "", category: "work", monogram: "?", etaMinutes: 0, description: "", use: "", plans: {}, includes: [], hidden: true };
 export const planKeys = (p: Product) => Object.keys(p.plans) as Months[];
 /** Whether an option is out of stock at its supplier right now (lib/server/sync.ts). */
 export const isOut = (p: Product, plan: string, type: string) => !!p.out?.includes(`${plan}|${type}`);
@@ -52,14 +53,10 @@ export const deliveryTypes = (p: Product) =>
 /** seats: wholesale quantity (1 = a single unit). ip: country of the static IP add-on. */
 export type Selection = {
   id: string; plan: Months; type: DeliveryType; seats?: number; ip?: string;
-  /** Live virtual number (plan `5s:…`): the Toman price shown when it was picked. The server re-prices it from 5sim. */
-  unit?: number;
-  /** Combo pack this line was added with (lib/combos.ts); priced with the pack discount while the whole pack is in the cart. */
-  combo?: string;
 };
-/** A cart line whose option exists: a plan of the product, or a live 5sim number. */
+/** A cart line whose option exists and is on sale. */
 export const sellable = (p: Product, sel: Selection) =>
-  kindOf(p) === "number" ? sel.type === "number" && !!livePlan(sel.plan) : !!p.plans[sel.plan]?.[sel.type] && !isOut(p, sel.plan, sel.type);
+  !!p.plans[sel.plan]?.[sel.type] && !isOut(p, sel.plan, sel.type);
 
 /** Dedicated foreign static IP, sold as an add-on to some subscriptions. Price per month of the plan. */
 export const STATIC_IP = {
@@ -99,7 +96,6 @@ export function extrasLabel(sel: Selection) {
 }
 
 export function priceOf(sel: Selection): { price: number; was?: number } {
-  if (livePlan(sel.plan)) return { price: Math.max(0, Math.round(Number(sel.unit) || 0)) };
   return { price: productById(sel.id).plans[sel.plan]?.[sel.type] ?? 0 };
 }
 
@@ -119,13 +115,12 @@ export function deliveryExplain(p: Product, t: DeliveryType) {
     case "code": return p.deliver ?? (kindOf(p) === "gift"
       ? "بلافاصله بعد از پرداخت، کد گیفت‌کارت در حساب کاربری‌ات نمایش داده می‌شود. کد را در App Store وارد می‌کنی و تمام."
       : `بلافاصله بعد از پرداخت، کد رسمی در حساب کاربری‌ات نمایش داده می‌شود و آن را روی اکانت ${p.maker} خودت فعال می‌کنی.`);
-    case "number": return "بعد از پرداخت، شماره در حساب کاربری‌ات نمایش داده می‌شود. در تلگرام یا واتس‌اپ واردش می‌کنی و کد تأیید همان‌جا می‌آید.";
   }
 }
 
 /** One-line promise used on product pages. */
 export const guaranteeOf = (p: Product) => p.warranty ??
-  ({ sub: "تا روز آخر اشتراک", gift: "کد سالم یا بازگشت وجه", account: "تحویل سالم یا جایگزینی", qty: "دریافت کامل یا بازگشت وجه", number: "کد نیامد؟ بازگشت وجه" })[kindOf(p)];
+  ({ sub: "تا روز آخر اشتراک", gift: "کد سالم یا بازگشت وجه", account: "تحویل سالم یا جایگزینی", qty: "دریافت کامل یا بازگشت وجه" })[kindOf(p)];
 
 
 /** When the USDT prices were last reviewed against supplier costs (shown on product pages). */
@@ -155,3 +150,6 @@ export const tiersLabel = (p: Product) => {
   return v.length > 1 ? v.map((x) => x.tier ?? splitTier(x.name)).join(" · ") : "";
 };
 const splitTier = (name: string) => name.split(" ").slice(-1)[0];
+
+/** Cart lines with their current price. */
+export const pricedLines = <T extends Selection>(lines: T[]): (T & { price: number })[] => lines.map((l) => ({ ...l, price: linePrice(l) }));

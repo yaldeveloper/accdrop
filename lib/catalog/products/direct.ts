@@ -1,5 +1,4 @@
-// Delivered by the admin from their own sources (or, for virtual numbers, bought live from 5sim): Claude, ChatGPT Go / Pro /
-// Business, Apple ID and the virtual number entry.
+// Delivered by the admin from their own sources: Claude, ChatGPT Go / Pro / Business and Apple ID.
 import type { Product } from "../types";
 
 export const DIRECT: Product[] = [
@@ -30,19 +29,12 @@ export const DIRECT: Product[] = [
     howTo: "اکانت‌های App Store را فقط در Settings › Media & Purchases وارد کن، نه در iCloud بالای تنظیمات. اکانت‌های iCloud را می‌توانی در iCloud هم وارد کنی. بعد از ورود، رمز را عوض کن.",
     warranty: "گارانتی ۳۰ روزه یا مادام‌العمر",
     includes: ["آماده ۲۰۱۸ یا سفارشی با ایمیل شخصی", "سؤال‌های امنیتی و تاریخ تولد", "اکانت آماده: تکی یا عمده تا ۱۰۰ عدد"] },
-  // Live 5sim numbers (lib/server/fivesim.ts): countries and prices come from 5sim; the plan below is only the
-  // «از …» price shown in listings and is never sold (see priceLines).
-  { id: "vnumber", name: "Virtual Number", maker: "AccDrop", category: "number", kind: "number", monogram: "VN", etaMinutes: 0,
-    axis: "کشور شماره", labels: { from: "بیش از ۱۰۰ کشور" },
-    description: "شماره مجازی برای تلگرام، واتس‌اپ و بیش از ۱۰ سرویس دیگر", use: "ثبت‌نام بدون سیم‌کارت",
-    plans: { from: { number: 40000 } },
-    includes: ["شماره اختصاصی از بیش از ۱۰۰ کشور", "کد تأیید در همان صفحه سفارش", "کد نیامد؟ شماره جدید یا بازگشت وجه"] },
   // ----- Variants (one page each, grouped on the product page by `family`) -----
   // ChatGPT Go, Business and Pro come from QuickDigi. Go is bought automatically. Options at or above 15 USDT can't be
   // bought through the API, so the admin buys them in the QuickDigi Telegram bot (same Wallet) and enters the delivery:
   // ChatGPT Pro P_11164, ChatGPT Business P_10216 (customer email), Cursor Ultra P_11143,
-  // Google AI Ultra P_11105/6/7/8 (1/3/6/12M), Ultra Basic P_11103/4 (3/12M), Ultra Private P_11119 (all customer email),
-  // Notion Business P_10209 (customer email), ChatGPT Plus on own account: CDK P_11142, ElevenLabs 3M/7M P_10322/P_10321.
+  // Google AI Ultra P_11105/6/7/8 (1/3/6/12M, customer email), ChatGPT Plus on own account: CDK P_11142,
+  // ElevenLabs 3M/7M P_10322/P_10321.
   { id: "chatgpt-go", family: "chatgpt", tier: "Go", name: "ChatGPT Go", maker: "OpenAI", category: "ai", monogram: "GO", etaMinutes: 5, warranty: "۳ روز گارانتی",
     description: "نسخه اقتصادی ChatGPT، سه ماه، اکانت آماده", use: "برای استفاده روزمره، ارزان",
     plans: { "3": { code: 0 } }, usdt: { "3": 5.9 }, qd: { "3": { id: "P_11190", cost: 3.97 } },

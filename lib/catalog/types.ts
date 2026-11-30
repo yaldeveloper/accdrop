@@ -1,10 +1,10 @@
 // Catalogue types and the fixed lists every product uses (categories, delivery methods).
 
 /** How a purchase reaches the customer. */
-export type DeliveryType = "own" | "ready" | "shared" | "username" | "code" | "number";
-export type Category = "ai" | "code" | "api" | "create" | "work" | "apple" | "music" | "game" | "telegram" | "number";
-/** What the customer picks: a subscription length, a gift-card amount, a region, a quantity or a country. */
-export type ProductKind = "sub" | "gift" | "account" | "qty" | "number";
+export type DeliveryType = "own" | "ready" | "shared" | "username" | "code";
+export type Category = "ai" | "code" | "api" | "create" | "work" | "apple" | "game";
+/** What the customer picks: a subscription length, a gift-card amount, a region or a quantity. */
+export type ProductKind = "sub" | "gift" | "account" | "qty";
 /** Key of one purchasable option: months ("1", "12"), dollars ("10"), a region ("us"), a quantity ("500"). */
 export type Months = string;
 
@@ -76,10 +76,7 @@ export const CATEGORIES: Record<"all" | Category, string> = {
   create: "طراحی و ویدئو",
   work: "کار و آموزش",
   apple: "اپل و گیفت‌کارت",
-  music: "موزیک",
   game: "گیم",
-  telegram: "تلگرام",
-  number: "شماره مجازی",
 };
 
 /** `input` = what we ask the customer for at checkout. */
@@ -89,5 +86,4 @@ export const DELIVERY: Record<DeliveryType, { title: string; detail: string; inp
   shared: { title: "اکانت آماده اشتراکی", detail: "اکانت مشترک با چند نفر؛ ارزان‌تر", input: null },
   username: { title: "روی آیدی تلگرام", detail: "فقط یوزرنیم لازم است؛ ورود و رمز نمی‌خواهیم", input: "username" },
   code: { title: "تحویل خودکار", detail: "بعد از تأیید پرداخت، در صفحه سفارش", input: null },
-  number: { title: "شماره آماده", detail: "شماره و کد تأیید در حساب کاربری", input: null },
 };

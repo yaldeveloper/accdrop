@@ -49,7 +49,7 @@ export function Header() {
       <div className="wrap">
         <a href="/" aria-label="اک‌دراپ، صفحه اصلی"><Wordmark /></a>
         <nav aria-label="منوی اصلی">
-          <MegaMenu /><Link href="/finder" className="hd-fd">ابزاریاب<i aria-hidden /></Link><Link href="/packs">کمبو پک</Link><Link href="/guarantee">گارانتی</Link><Link href="/account/orders">پیگیری سفارش</Link><Link href="/contact">پشتیبانی</Link>
+          <MegaMenu /><Link href="/finder" className="hd-fd">ابزاریاب<i aria-hidden /></Link><Link href="/guarantee">گارانتی</Link><Link href="/account/orders">پیگیری سفارش</Link><Link href="/contact">پشتیبانی</Link>
         </nav>
         <div className="sp" />
         <div className="tools">
@@ -147,7 +147,7 @@ export function Hero() {
         <div className="hero2-copy">
           <Eyebrow>{`${fa(listed().length)} سرویس، تحویل خودکار`}</Eyebrow>
           <h1>هر سرویس خارجی،<br /><b>با تومان.</b></h1>
-          <p className="lead">اکانت هوش مصنوعی، گیفت‌کارت، اپل آیدی، شماره مجازی و API. با کارت بانکی بپرداز و همان لحظه در صفحه سفارش تحویل بگیر. گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
+          <p className="lead">اکانت هوش مصنوعی، گیفت‌کارت، اپل آیدی و API. با کارت بانکی بپرداز و همان لحظه در صفحه سفارش تحویل بگیر. گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
           <HeroSearch />
           <HeroCats />
           <div className="pick" aria-label="پرطرفدارها">
@@ -325,7 +325,7 @@ const TIERS = [
 ];
 
 const FAQ: [string, string][] = [
-  ["بعد از پرداخت چه چیزی می‌گیرم؟", "بسته به محصول: کد رسمی که روی اکانت خودت وارد می‌کنی، اکانت آماده با ایمیل و رمز، لینک فعال‌سازی، کلید API یا شماره مجازی. روی صفحه هر محصول، کنار دکمه خرید، دقیق نوشته شده."],
+  ["بعد از پرداخت چه چیزی می‌گیرم؟", "بسته به محصول: کد رسمی که روی اکانت خودت وارد می‌کنی، اکانت آماده با ایمیل و رمز، لینک فعال‌سازی یا کلید API. روی صفحه هر محصول، کنار دکمه خرید، دقیق نوشته شده."],
   ["چقدر طول می‌کشد؟", "بیشتر محصولات خودکارند و همان لحظه بعد از پرداخت در صفحه سفارش تحویل می‌شوند، حتی نیمه‌شب. چند مورد چند دقیقه طول می‌کشد؛ زمانش روی صفحه محصول هست."],
   ["گارانتی چطور است؟", "اگر چیزی که تحویل گرفتی کار نکرد، جایگزین می‌کنیم یا کل مبلغ برمی‌گردد. بعد از آن، هر محصول مدت خودش را دارد (مثلاً ۲۵ روز یا یک سال). چند محصول ارزان گارانتی کوتاه دارند یا بدون گارانتی‌اند؛ این‌ها قبل از پرداخت با رنگ زرد مشخص شده‌اند."],
   ["از داخل ایران کار می‌کند؟", "بیشتر سرویس‌های خارجی کاربران ایران را محدود کرده‌اند و برای استفاده به اینترنت بدون محدودیت نیاز داری. راهنمای فعال‌سازی هر محصول کنار تحویلی‌اش در صفحه سفارش است."],
@@ -411,7 +411,7 @@ export function Footer() {
         <div className="ft-g">
           <div className="ft-brand">
             <Wordmark className="ft-wm" />
-            <p>اکانت، اشتراک، گیفت‌کارت و شماره مجازی خارجی، با تومان. تحویل خودکار، گارانتی شفاف برای هر محصول و پشتیبانی فارسی.</p>
+            <p>اکانت، اشتراک و گیفت‌کارت خارجی، با تومان. تحویل خودکار، گارانتی شفاف برای هر محصول و پشتیبانی فارسی.</p>
             <div className="ft-social">
               {SOCIAL.telegram && <a href={SOCIAL.telegram} aria-label="تلگرام" rel="noopener"><TelegramIcon /></a>}
               {SOCIAL.instagram && <a href={SOCIAL.instagram} aria-label="اینستاگرام" rel="noopener"><InstagramIcon /></a>}
@@ -420,7 +420,7 @@ export function Footer() {
           </div>
           <nav aria-label="دسته‌ها"><h5>دسته‌ها</h5><ul>{(Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[]).filter((c) => c !== "all" && listed().some((p) => p.category === c)).map((c) => <li key={c}><Link href={`/services?c=${c}`}>{CATEGORIES[c]}</Link></li>)}</ul></nav>
           <nav aria-label="پرفروش‌ها"><h5>پرفروش‌ها</h5><ul>{popular.map((p) => <li key={p.id}><Link href={productHref(p)} className="en"><BrandLogo id={p.id} size={14} />{p.name}</Link></li>)}</ul></nav>
-          <nav aria-label="راهنما"><h5>راهنما</h5><ul><li><Link href="/account/orders">پیگیری سفارش</Link></li><li><Link href="/guarantee">گارانتی همه محصولات</Link></li><li><Link href="/packs">کمبو پک‌ها</Link></li><li><Link href="/#concierge">سؤالات پرتکرار</Link></li><li><Link href="/account/tickets">تیکت پشتیبانی</Link></li><li><Link href="/terms">قوانین و مقررات</Link></li></ul></nav>
+          <nav aria-label="راهنما"><h5>راهنما</h5><ul><li><Link href="/account/orders">پیگیری سفارش</Link></li><li><Link href="/guarantee">گارانتی همه محصولات</Link></li><li><Link href="/#concierge">سؤالات پرتکرار</Link></li><li><Link href="/account/tickets">تیکت پشتیبانی</Link></li><li><Link href="/terms">قوانین و مقررات</Link></li></ul></nav>
           <nav aria-label="اک‌دراپ"><h5>اک‌دراپ</h5><ul><li><Link href="/blog">بلاگ</Link></li><li><Link href="/reseller">نمایندگی فروش</Link></li><li><Link href="/contact">تماس با ما</Link></li></ul></nav>
         </div>
 
