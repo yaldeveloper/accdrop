@@ -1,6 +1,6 @@
 import { ALL_PRODUCTS, optionLabel } from "@/lib/catalog";
 import { loadCatalog } from "@/lib/server/catalog";
-import { usdtRate } from "@/lib/server/crypto";
+import { setManualRate, usdtRate } from "@/lib/server/crypto";
 import { crConfigured, crWallet } from "@/lib/server/cryptorefills";
 import { body, fail, json, route, withAdmin } from "@/lib/server/http";
 import { fivesimBalance, fivesimConfigured, fivesimSettings, liveOffers } from "@/lib/server/fivesim";
@@ -27,7 +27,12 @@ export const GET = route(async () => withAdmin(async () => {
 }));
 
 export const POST = route(async (req: Request) => withAdmin(async () => {
-  const b = await body<{ productId: string; plan: string; supplierId: number | null }>(req);
+  const b = await body<{ productId: string; plan: string; supplierId: number | null; rate?: number }>(req);
+  // Manual Tether rate (Toman), used while the exchanges can't be reached. 0 clears it.
+  if (b.rate !== undefined) {
+    if (!(await setManualRate(Math.round(Number(b.rate) || 0)))) return fail("bad_rate");
+    return json({ rate: await usdtRate() });
+  }
   await loadCatalog();
   const p = ALL_PRODUCTS.find((x) => x.id === b.productId);
   if (!p || !b.plan || !p.plans[b.plan]?.code) return fail("bad_item");

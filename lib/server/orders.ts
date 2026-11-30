@@ -6,9 +6,9 @@ import { loadCatalog } from "./catalog";
 import { normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
 import { db } from "./db";
 import { cardInfo } from "./card";
-import { cryptoConfigured, rateIsFresh, startCrypto } from "./crypto";
+import { cryptoConfigured, startCrypto } from "./crypto";
 import { type LegalInfo, type PayMethod } from "@/lib/billing";
-import { firstOutOfStock, supplyLine } from "./supplier";
+import { supplyLine } from "./supplier";
 import { cancelNumber, finishNumber, fivesimConfigured, livePrice, publicNumber, refreshNumber, supplyNumber, type NumRecord } from "./fivesim";
 
 type Sql = Awaited<ReturnType<typeof db>>;
@@ -54,13 +54,10 @@ export async function discountRate(code: string): Promise<number> {
 }
 
 export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null } = {}) {
-  // Prices follow the live Tether rate: refuse to price an order while no recent rate is known.
-  if (!(await rateIsFresh())) return { error: "rate_unavailable" };
   await loadCatalog();
   const priced = priceLines(input, await livePrices(input));
   if ("error" in priced) return priced;
-  const out = await firstOutOfStock(priced.lines);
-  if (out >= 0) return { error: "out_of_stock", index: out };
+  // Every product stays on sale: a line the supplier can't cover right now is delivered by hand after payment.
   const sql = await db();
   const code = discountCode.trim().toUpperCase();
   const rate = await discountRate(code);

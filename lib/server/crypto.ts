@@ -8,10 +8,15 @@ export const cryptoConfigured = () => !!process.env.NOWPAYMENTS_API_KEY && !!pro
 export const siteUrl = () => (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
 type Rate = { at: number; rate: number; source: string };
-const g = globalThis as unknown as { __acc_usdt?: Rate; __acc_usdt_try?: number };
-/** Orders are refused when the newest live rate is older than this, so nothing is sold at a stale price. */
+const g = globalThis as unknown as { __acc_usdt?: Rate; __acc_usdt_try?: number; __acc_manual?: Rate | null; __acc_manual_at?: number };
+/** A live rate older than this loses to a newer manual rate set on /admin/supplier. */
 const FRESH_MS = 6 * 3600_000;
 const sane = (n: number) => Number.isFinite(n) && n > 10_000 && n < 10_000_000;
+/** Last resort when no live or manual rate was ever known: CRYPTO_RATE_TOMAN, or a built-in value. */
+const fallback = (): Rate => {
+  const n = Number(process.env.CRYPTO_RATE_TOMAN);
+  return { at: 0, rate: sane(n) ? Math.round(n) : 270_000, source: "default" };
+};
 
 async function getJson(url: string) {
   const ctl = new AbortController();
@@ -29,42 +34,65 @@ const SOURCES: [string, () => Promise<number>][] = [
   ["nobitex-ob", async () => Number((await getJson("https://api.nobitex.ir/v3/orderbook/USDTIRT"))?.lastTradePrice) / 10],
 ];
 
-async function saved(): Promise<Rate | null> {
+async function saved(key: string): Promise<Rate | null> {
   if (!dbUrl()) return null;
   try {
     const sql = await db();
-    const [r] = await sql`select value from settings where key = 'usdt_rate'`;
+    const [r] = await sql`select value from settings where key = ${key}`;
     const v = r?.value as Rate | undefined;
     return v && sane(v.rate) ? v : null;
   } catch { return null; }
 }
 
-/** Live Toman price of one Tether from Wallex or Nobitex, cached 5 minutes and saved in the database. When both are
- *  unreachable the last saved rate is used (see rateIsFresh). */
-export async function usdtRate(): Promise<{ rate: number; source: string; at: number }> {
-  const c = g.__acc_usdt ?? (g.__acc_usdt = (await saved()) ?? undefined);
-  if (c && Date.now() - c.at < 5 * 60_000) return c;
-  // Unreachable exchanges are retried at most once a minute, not on every request.
-  if (c && Date.now() - (g.__acc_usdt_try ?? 0) < 60_000) return c;
-  g.__acc_usdt_try = Date.now();
-  for (const [source, get] of SOURCES) {
-    const rate = Math.round(await get().catch(() => NaN));
-    if (!sane(rate)) continue;
-    // A jump of more than 30% against the last rate is more likely a broken feed than the market: try the next source.
-    if (c && Math.abs(rate - c.rate) / c.rate > 0.3 && Date.now() - c.at < FRESH_MS) { console.error(`[rate] ${source} says ${rate}, last ${c.rate}; ignored`); continue; }
-    g.__acc_usdt = { at: Date.now(), rate, source };
-    if (dbUrl()) await db().then((sql) => sql`insert into settings (key, value) values ('usdt_rate', ${sql.json(g.__acc_usdt!)})
-      on conflict (key) do update set value = excluded.value, updated_at = now()`).catch(() => {});
-    return g.__acc_usdt;
-  }
-  if (!c) console.error("[rate] no live USDT rate from Wallex or Nobitex");
-  return c ?? { rate: 0, source: "none", at: 0 };
+/** The rate the admin typed on /admin/supplier, if any (read from the database at most once a minute). */
+async function manual(): Promise<Rate | null> {
+  if (g.__acc_manual !== undefined && Date.now() - (g.__acc_manual_at ?? 0) < 60_000) return g.__acc_manual;
+  g.__acc_manual = await saved("usdt_manual");
+  g.__acc_manual_at = Date.now();
+  return g.__acc_manual;
 }
 
-/** Whether a live rate from the last few hours is known. Checkout is closed while it is not. */
-export async function rateIsFresh() {
-  const r = await usdtRate();
-  return r.rate > 0 && Date.now() - r.at < FRESH_MS;
+/** Admin: sets the Tether rate by hand, used while Wallex and Nobitex can't be reached. 0 clears it. */
+export async function setManualRate(rate: number) {
+  const sql = await db();
+  if (!rate) {
+    await sql`delete from settings where key = 'usdt_manual'`;
+    g.__acc_manual = null;
+  } else {
+    if (!sane(rate)) return false;
+    g.__acc_manual = { at: Date.now(), rate: Math.round(rate), source: "manual" };
+    await sql`insert into settings (key, value) values ('usdt_manual', ${sql.json(g.__acc_manual)})
+      on conflict (key) do update set value = excluded.value, updated_at = now()`;
+  }
+  g.__acc_manual_at = Date.now();
+  return true;
+}
+
+/** Toman price of one Tether. Live from Wallex or Nobitex (cached 5 minutes and saved in the database). When neither can
+ *  be reached, the newest of the last live rate and the admin's manual rate is used, so the shop never stops selling. */
+export async function usdtRate(): Promise<Rate> {
+  const c = g.__acc_usdt ?? (g.__acc_usdt = (await saved("usdt_rate")) ?? undefined);
+  const live = await (async () => {
+    if (c && Date.now() - c.at < 5 * 60_000) return c;
+    // Unreachable exchanges are retried at most once a minute, not on every request.
+    if (Date.now() - (g.__acc_usdt_try ?? 0) < 60_000) return c;
+    g.__acc_usdt_try = Date.now();
+    for (const [source, get] of SOURCES) {
+      const rate = Math.round(await get().catch(() => NaN));
+      if (!sane(rate)) continue;
+      // A jump of more than 30% against the last rate is more likely a broken feed than the market: try the next source.
+      if (c && Math.abs(rate - c.rate) / c.rate > 0.3 && Date.now() - c.at < FRESH_MS) { console.error(`[rate] ${source} says ${rate}, last ${c.rate}; ignored`); continue; }
+      g.__acc_usdt = { at: Date.now(), rate, source };
+      if (dbUrl()) await db().then((sql) => sql`insert into settings (key, value) values ('usdt_rate', ${sql.json(g.__acc_usdt!)})
+        on conflict (key) do update set value = excluded.value, updated_at = now()`).catch(() => {});
+      return g.__acc_usdt;
+    }
+    return c;
+  })();
+  if (live && Date.now() - live.at < FRESH_MS) return live;
+  const m = await manual();
+  const best = [live, m].filter((x): x is Rate => !!x).sort((a, b) => b.at - a.at)[0];
+  return best ?? fallback();
 }
 
 /** Order total in Tether (2 decimals, rounded up). */

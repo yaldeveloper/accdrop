@@ -1,5 +1,5 @@
-// Card-to-card payments: the card customers transfer to. Set in the environment, never in code:
-//   CARD_NUMBER  16 digits (spaces or dashes are fine)   CARD_HOLDER  name on the card   CARD_BANK  bank name (optional)
+// Card-to-card payments: the card customers transfer to. The shop's own card is the default; the environment can
+// replace it:  CARD_NUMBER  16 digits (spaces or dashes are fine)   CARD_HOLDER  name on the card   CARD_BANK  bank name
 // A number that is not 16 digits or fails the card checksum (Luhn) switches card payments off, so a typo never reaches
 // a customer.
 
@@ -15,9 +15,13 @@ const luhn = (d: string) => {
   return sum % 10 === 0;
 };
 
+const DEFAULT = { number: "6219861805968541", holder: "دانیال درودی", bank: "بانک سامان" };
+
 let warned = false;
 export function cardInfo(): CardInfo | null {
-  const number = (process.env.CARD_NUMBER ?? "").replace(/[\s-]/g, "");
+  const env = (process.env.CARD_NUMBER ?? "").replace(/[\s-]/g, "");
+  if (!env) return DEFAULT;
+  const number = env;
   if (!/^\d{16}$/.test(number) || !luhn(number)) {
     if (number && !warned) { warned = true; console.error("[card] CARD_NUMBER is not a valid 16-digit card number; card payments are off"); }
     return null;

@@ -25,15 +25,17 @@ npm run build && npm start
   in `ADMIN_MOBILES` and sign in with `ADMIN_PASSWORD_HASH` (`npm run hash-password`).
 
 ## Payments and accounts
-- **Card-to-card**: the customer transfers the exact amount to `CARD_NUMBER`, then enters the last 4 digits of their card
+- **Card-to-card**: the customer transfers the exact amount to the shop's card (`lib/server/card.ts`, or `CARD_NUMBER`), then enters the last 4 digits of their card
   and the tracking number. The order waits in «در انتظار تأیید پرداخت» until an admin confirms the money arrived; only then
   is it marked paid and delivered (automatically for supplier products).
 - **Crypto** (optional): NOWPayments, shown only when its keys are set.
 - **Accounts**: mobile + password (scrypt). No SMS. A customer who forgets their password gets a temporary one from
   support (admin › users › «رمز موقت») and changes it in their profile.
-- **Prices**: the Tether rate comes live from Wallex or Nobitex and is saved in the database. With no rate from the last
-  6 hours, checkout is closed rather than selling at a wrong price, so host where those APIs are reachable.
+- **Prices**: the Tether rate comes live from Wallex or Nobitex and is saved in the database. When they can't be reached,
+  the newest of the last live rate and the manual rate on /admin/supplier is used. Checkout never closes.
+- **Always on sale**: a product whose supplier is out of stock (or not connected) can still be bought; after payment the
+  line waits in the admin's open orders to be delivered by hand.
 
 ## Before going live
-Set every value in `.env.example`'s "Required" and "Admin" sections plus `CARD_NUMBER`. There is no demo mode: without a
-valid card number card payments are off, and without `AUTH_SECRET` the server refuses to start.
+Set every value in `.env.example`'s "Required" and "Admin" sections. There is no demo mode: without `AUTH_SECRET` the
+server refuses to start, and without `ADMIN_PASSWORD_HASH` nobody can open /admin to confirm transfers.
