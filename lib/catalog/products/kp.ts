@@ -17,13 +17,13 @@ const kp = (id: number, cost: number) => ({ id, cost });
 
 const list: Product[] = [
   // ----- ChatGPT -----
-  { id: "chatgpt", tier: "Plus", name: "ChatGPT Plus", maker: "OpenAI", category: "ai", monogram: "GPT", badge: "پرفروش", etaMinutes: 60, warranty: "گارانتی فعال‌سازی",
+  { id: "chatgpt", tier: "Plus اقتصادی", name: "ChatGPT Plus", maker: "OpenAI", category: "ai", monogram: "GPT", badge: "پرفروش", etaMinutes: 60, warranty: "گارانتی فعال‌سازی",
     description: "ChatGPT Plus یک‌ماهه، اکانت آماده با قیمت اقتصادی", use: "برای نوشتن، فکر کردن و ساخت",
     plans: { "1": { code: 0 } }, usdt: { "1": 10.9 }, kp: { "1": kp(678, 7.8) },
     deliver: "اطلاعات ورود یک اکانت Plus " + WAIT, howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.",
     includes: ["مدل‌های Plus با سقف بالاتر", "اکانت آماده، تحویل خودکار", "ارزان‌ترین راه داشتن Plus"] },
-  { id: "chatgpt-plus-full", family: "chatgpt", tier: "Plus تضمینی", name: "ChatGPT Plus گارانتی کامل", maker: "OpenAI", category: "ai", monogram: "GPT", etaMinutes: 120, warranty: "گارانتی کامل یک ماه",
-    description: "ChatGPT Plus یک‌ماهه با گارانتی کامل", use: "Plus با اطمینان بیشتر",
+  { id: "chatgpt-plus-full", family: "chatgpt", tier: "Plus گارانتی کامل", name: "ChatGPT Plus گارانتی کامل", maker: "OpenAI", category: "ai", monogram: "GPT", etaMinutes: 120, warranty: "گارانتی کامل یک ماه",
+    description: "ChatGPT Plus یک‌ماهه با گارانتی کامل", use: "همان اکانت آماده، با گارانتی کامل یک‌ماهه",
     plans: { "1": { code: 0 } }, usdt: { "1": 17.9 }, kp: { "1": kp(679, 13.23) },
     deliver: "اطلاعات ورود یک اکانت Plus با گارانتی کامل " + WAIT, howTo: "با اطلاعات تحویلی وارد شو، رمز را عوض کن و 2FA بگذار.",
     includes: ["Plus با گارانتی کامل یک ماه", "اکانت آماده، تحویل خودکار", "مناسب کار جدی"] },
@@ -147,8 +147,8 @@ const list: Product[] = [
 
 /** What a customer gets for the automatic option of each product, in words that match what KP really hands out. */
 const GOT: Record<string, [string, string]> = {
-  chatgpt: ["اکانت آماده", "ایمیل و رمز یک اکانت Plus در صفحه سفارش"],
-  "chatgpt-plus-full": ["اکانت آماده با گارانتی کامل", "ایمیل و رمز یک اکانت Plus در صفحه سفارش"],
+  chatgpt: ["اکانت آماده", "ایمیل و رمز یک اکانت Plus در صفحه سفارش؛ گارانتی فقط تا فعال‌سازی"],
+  "chatgpt-plus-full": ["اکانت آماده با گارانتی کامل", "ایمیل و رمز یک اکانت Plus در صفحه سفارش؛ اگر وسط ماه مشکل پیدا کرد جایگزین می‌شود"],
   "chatgpt-plus-renew": ["کد تمدید روی اکانت خودت", "کد را روی اکانت ChatGPT خودت وارد می‌کنی"],
   "chatgpt-go": ["کد فعال‌سازی", "کد را روی اکانت ChatGPT خودت وارد می‌کنی"],
   gemini: ["لینک فعال‌سازی", "لینک را روی اکانت گوگل خودت فعال می‌کنی"],

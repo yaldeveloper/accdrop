@@ -2639,3 +2639,6 @@ footer.ft .legal{margin-top:-2vw;padding:0 0 calc(28px + env(safe-area-inset-bot
 .bx-cta{height:52px}
 .bx-assure{margin-top:6px}
 .bx .add-link{padding:2px 0}
+
+.vp-c.on{grid-template-areas:"r t p" ". u u" ". d d"}
+.vp-c.on .vp-u{display:block}
