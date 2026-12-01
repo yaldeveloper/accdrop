@@ -14,10 +14,10 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://accdrop.ir"),
-  title: { default: "اک‌دراپ | خرید اکانت ChatGPT، هوش مصنوعی و نرم‌افزارهای حرفه‌ای", template: "%s | اک‌دراپ" },
-  description: "خرید ChatGPT Plus، Gemini، اسپاتیفای، نتفلیکس، CapCut، LinkedIn Premium و سرویس‌های دیجیتال دیگر با تومان؛ کد رسمی یا اکانت آماده با تحویل فوری و ضمانت بازگشت وجه.",
+  title: { default: "اک‌دراپ | خرید اشتراک ChatGPT، Gemini و ابزارهای حرفه‌ای با تومان", template: "%s | اک‌دراپ" },
+  description: "خرید ChatGPT Plus، Gemini، اسپاتیفای، نتفلیکس، CapCut، LinkedIn Premium و سرویس‌های دیجیتال دیگر با تومان؛ بدون کارت ارزی؛ تحویل در صفحه سفارش، گارانتی مشخص برای هر محصول و پشتیبانی فارسی.",
   alternates: { canonical: "/" },
-  openGraph: { title: "اک‌دراپ", description: "اشتراک و سرویس‌های دیجیتال، به ساده‌ترین شکل", locale: "fa_IR", siteName: "AccDrop" },
+  openGraph: { title: "اک‌دراپ", description: "اشتراک سرویس‌های خارجی، بدون کارت ارزی", locale: "fa_IR", siteName: "AccDrop" },
 };
 
 export const viewport: Viewport = { themeColor: "#111418", viewportFit: "cover" };

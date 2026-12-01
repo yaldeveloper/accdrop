@@ -21,7 +21,7 @@ export default async function ServicesPage() {
         <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><span>همه سرویس‌ها</span></nav>
         <header className="sv-h">
           <Eyebrow>همه سرویس‌ها</Eyebrow>
-          <h1>هر سرویسی که لازم داری،<br /><b>در یک جا.</b></h1>
+          <h1>سرویس مورد نیازت را پیدا کن،<br /><b>با گارانتی روشن.</b></h1>
         </header>
       </div>
       <section className="light sv-body">
