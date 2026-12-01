@@ -2618,3 +2618,24 @@ footer.ft .legal{margin-top:-2vw;padding:0 0 calc(28px + env(safe-area-inset-bot
 .bx-assure,.co-trust{display:flex;line-height:1.7;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--gray-d);margin:10px 0 0;text-align:center}
 .bx-assure svg,.co-trust svg{width:15px;height:15px;flex:none}
 .co-trust{margin:0 0 12px}
+
+/* Compact buy box: the whole choice, price and button fit one screen. */
+.bx{gap:12px;padding:20px}
+.bx-t{font-size:16px}
+.bx-g legend{margin-bottom:6px}
+.vp-list{gap:6px}
+.vp-c{padding:10px 14px;grid-template-areas:"r t p" ". d d"}
+.vp-c:not(.on) .vp-u,.vp-c:not(.on) .vp-d,.vp-u,.vp-x{display:none}
+.vp-c.on .vp-d{display:block;text-align:start;margin-top:2px}
+.vp-t b{font-size:15px}
+.bx-facts li{padding:8px 12px;grid-template-columns:18px minmax(0,1fr);gap:8px}
+.bx-facts span{grid-template-columns:auto 1fr;align-items:baseline;column-gap:8px}
+.bx-facts span small{grid-column:1}
+.bx-facts span b{grid-column:2}
+.bx-facts em{display:none;grid-column:1/-1}
+.bx-facts li.w-short em,.bx-facts li.w-none em{display:block}
+.bx-sum{padding-top:12px}
+.bx-row b{font-size:24px}
+.bx-cta{height:52px}
+.bx-assure{margin-top:6px}
+.bx .add-link{padding:2px 0}

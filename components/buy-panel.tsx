@@ -126,7 +126,7 @@ export function BuyPanel({ product: p }: { product: Product }) {
           );
         })}
       </fieldset> : (
-        months.length === 1 ? <p className="bx-one"><span>{optionLabel(p, sel.plan)}</span><small>{p.description}</small></p> : null
+        months.length === 1 && variants.length <= 1 ? <p className="bx-one"><span>{optionLabel(p, sel.plan)}</span><small>{p.description}</small></p> : null
       )}
 
       {bulk ? (
