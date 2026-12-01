@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!p) return {};
   const c = contentOf(p);
   const kw = keywordOf(p);
-  const tail = { sub: deliveryTypes(p).includes("username") ? "فعال‌سازی روی آیدی شما" : deliveryTypes(p).includes("code") ? "تحویل فوری و خودکار" : "فعال‌سازی روی ایمیل شما", gift: "کد قانونی از منبع رسمی", account: "اکانت اختصاصی", qty: "تحویل روی آیدی شما" }[kindOf(p)];
+  const tail = { sub: deliveryTypes(p).includes("username") ? "فعال‌سازی روی آیدی شما" : deliveryTypes(p).includes("code") ? "تحویل در صفحه سفارش" : "فعال‌سازی روی ایمیل شما", gift: "کد قانونی از منبع رسمی", account: "اکانت اختصاصی", qty: "تحویل روی آیدی شما" }[kindOf(p)];
   const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`} | ${tail}`;
   const description = `${kw} با پرداخت تومانی، از ${money(minPrice(p))} تومان. ${receiveOf(p, deliveryTypes(p)[0]).title}، تحویل ${whenOf(p)}؛ ${warrantyOf(p).label} و پشتیبانی فارسی.`;
   return {
@@ -54,7 +54,7 @@ function stepsFor(p: Product, t: DeliveryType): [string, string][] {
     case "shared": return [pay, ["آماده‌سازی", "اطلاعات ورود یک اکانت مشترک برایت آماده می‌شود."], [`تحویل، ${etaText(p)}`, "اطلاعات ورود را در حساب کاربری می‌بینی. رمز را عوض نکن."]];
     case "ready": return [pay, ["ساخت اکانت", "یک اکانت تازه فقط برای تو ساخته می‌شود."], [`تحویل، ${etaText(p)}`, "اطلاعات ورود را در حساب کاربری می‌بینی."]];
     case "username": return [pay, ["یوزرنیم تلگرام", "آیدی خودت یا کسی که می‌خواهی هدیه بگیرد را وارد کن."], [`ارسال، ${etaText(p)}`, "روی همان آیدی فعال می‌شود."]];
-    case "code": return [pay, ["دریافت فوری", "کد یا اطلاعات ورود در صفحه سفارش نمایش داده می‌شود."],
+    case "code": return [pay, ["دریافت", "بعد از تأیید پرداخت، کد یا اطلاعات ورود در صفحه سفارش نمایش داده می‌شود."],
       [kindOf(p) === "gift" ? "وارد کردن کد" : "فعال‌سازی", p.howTo ?? `کد را روی اکانت ${p.maker} خودت وارد کن.`]];
   }
 }
@@ -84,7 +84,7 @@ function faqFor(p: Product): [string, string][] {
   }
   const own = deliveryTypes(p).includes("own"), ready = deliveryTypes(p).includes("ready");
   return [
-    [`بعد از پرداخت، ${p.name} چقدر طول می‌کشد تا فعال شود؟`, p.etaMinutes === 0 ? "بلافاصله و خودکار، حتی نیمه‌شب. همان لحظه بعد از پرداخت، تحویلی در صفحه سفارش و حساب کاربری‌ات نمایش داده می‌شود." : `معمولاً حدود ${fa(p.etaMinutes)} دقیقه. وضعیت سفارش را لحظه‌به‌لحظه در حساب کاربری‌ات می‌بینی و وقتی فعال شد در حساب کاربری‌ات می‌بینی. ساعت کاری فعال‌سازی ۹ صبح تا ۱۲ شب است؛ سفارش‌های بعد از آن صبح روز بعد انجام می‌شوند.`],
+    [`بعد از پرداخت، ${p.name} چقدر طول می‌کشد تا فعال شود؟`, p.etaMinutes === 0 ? "بعد از تأیید پرداخت، تحویل در صفحه سفارش و حساب کاربری‌ات نمایش داده می‌شود." : `معمولاً حدود ${fa(p.etaMinutes)} دقیقه. وضعیت سفارش را لحظه‌به‌لحظه در حساب کاربری‌ات می‌بینی و وقتی فعال شد در حساب کاربری‌ات می‌بینی. ساعت کاری فعال‌سازی ۹ صبح تا ۱۲ شب است؛ سفارش‌های بعد از آن صبح روز بعد انجام می‌شوند.`],
     ...(p.howTo ? [["بعد از تحویل چطور فعالش کنم؟", p.howTo] as [string, string]] : []),
     ...(own ? [[`برای فعال‌سازی روی ایمیل خودم چه چیزی لازم است؟`, p.ask?.password ? `ایمیل و رمز اکانت ${p.maker} خودت. این محصول فقط با ورود به اکانت فعال می‌شود؛ رمز فقط برای فعال‌سازی استفاده می‌شود و بعد از آن بهتر است عوضش کنی.` : `فقط ایمیلی که با آن در ${p.maker} ثبت‌نام کرده‌ای. هیچ‌وقت رمز عبورت را نمی‌خواهیم. اگر هنوز اکانت نداری، اول با همان ایمیل در سایت ${p.maker} ثبت‌نام کن.`] as [string, string]] : []),
     ...(ready ? [["«اکانت آماده» یعنی چه؟", "یک اکانت تازه که فقط مال توست و با کسی به اشتراک گذاشته نمی‌شود. ایمیل و رمزش را در حساب کاربری تحویل می‌گیری و می‌توانی رمز را عوض کنی."] as [string, string]] : []),
@@ -172,7 +172,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <Toc items={[
         ...(seo ? [["about", "معرفی"], ["features", "امکانات"]] as [string, string][] : []),
-        ["prices", "قیمت‌ها"], ["delivery", "نحوه تحویل"],
+        ...(months.length * types.length > 1 ? [["prices", "قیمت‌ها"]] as [string, string][] : []), ["delivery", "نحوه تحویل"],
         ...(seo?.freeVsPaid.length ? [["free-vs-paid", "رایگان یا پولی"]] as [string, string][] : []),
         ["guarantee", "ضمانت"], ["reviews", "نظرات"], ["faq", "سؤالات"],
       ]} />
@@ -224,12 +224,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </section>
         )}
 
+        {months.length * types.length > 1 && (
         <section className="p2-sec" id="prices">
           <div className="wrap p2-two">
             <div className="p2-h">
               <span className="p2-k">قیمت</span>
               <h2>قیمت {keywordOf(p)}</h2>
-              <p>قیمت‌ها به تومان و نهایی‌اند؛ بدون کارمزد و هزینه پنهان. پرداخت با همه کارت‌های بانکی عضو شتاب.</p>
+              <p>قیمت‌ها به تومان و نهایی‌اند؛ بدون کارمزد و هزینه پنهان. پرداخت کارت به کارت یا ارز دیجیتال.</p>
               <p className="p2-upd"><Icon id="clock" />به‌روزرسانی قیمت: <time dateTime={PRICES_UPDATED.iso}>{PRICES_UPDATED.fa}</time></p>
             </div>
             <div className="p2-tbl-w">
@@ -258,6 +259,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           </div>
         </section>
+        )}
 
         <section className="p2-sec" id="delivery">
           <div className="wrap p2-two">
@@ -300,24 +302,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <ul className="p2-promise">
               {promisesFor(p).map(([b, d]) => <li key={b}><b>{b}</b><span>{d}</span></li>)}
             </ul>
-          </div>
-        </section>
-
-        <section className="p2-sec" id="compare">
-          <div className="wrap p2-two">
-            <div className="p2-h"><span className="p2-k">مقایسه</span><h2>خرید مستقیم یا اک‌دراپ؟</h2><p>همان {nounOf(p)} رسمی <span className="en">{p.maker === "AccDrop" ? "" : p.maker}</span>، بدون دردسر کارت ارزی.</p></div>
-            <div className="cmp" role="table" aria-label="مقایسه">
-              <div className="cmp-r cmp-h" role="row"><span role="columnheader" /><span role="columnheader">خرید مستقیم</span><span role="columnheader">اک‌دراپ</span></div>
-              {([
-                ["پرداخت", "کارت ارزی بین‌المللی", "کارت بانکی، به تومان"],
-                ["قیمت", "دلاری، با کارمزد و نوسان", "تومانی و نهایی"],
-                ["شروع", "حساب و آدرس خارجی لازم است", etaText(p)],
-                ["ضمانت", "ندارد", guaranteeOf(p)],
-                ["پشتیبانی", "ایمیلی، انگلیسی", "فارسی و انسانی"],
-              ] as const).map(([k, a, b]) => (
-                <div className="cmp-r" role="row" key={k}><span role="cell" className="muted">{k}</span><span role="cell" className="muted">{a}</span><span role="cell"><Icon id="check" />{b}</span></div>
-              ))}
-            </div>
           </div>
         </section>
 
