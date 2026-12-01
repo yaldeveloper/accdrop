@@ -145,9 +145,9 @@ export function Hero() {
     <section className="hero2">
       <div className="wrap hero2-g">
         <div className="hero2-copy">
-          <Eyebrow>{`${fa(listed().length)} سرویس، تحویل خودکار`}</Eyebrow>
-          <h1>هر سرویس خارجی،<br /><b>با تومان.</b></h1>
-          <p className="lead">ChatGPT، Gemini، Perplexity و ده‌ها سرویس دیگر را با تومان بخر؛ کارت به کارت و بدون کارت ارزی. بعد از تأیید پرداخت، کد یا اکانت در صفحه سفارش آماده است و گارانتی هر محصول قبل از خرید روی صفحه‌اش نوشته شده.</p>
+          <Eyebrow>{`${fa(listed().length)} سرویس، پرداخت با تومان`}</Eyebrow>
+          <h1>اشتراک خارجی،<br /><b>بدون کارت ارزی.</b></h1>
+          <p className="lead">ChatGPT، Gemini، Perplexity و ده‌ها سرویس دیگر را کارت به کارت و با تومان بخر. بعد از تأیید پرداخت، کد یا اکانت در صفحه سفارش آماده است.</p>
           <HeroSearch />
           <div className="hero-cta"><a className="btn btn-paper" href="#collection">دیدن همه سرویس‌ها <Icon id="arrow" className="arrow" /></a><Link className="link" href="/guarantee">گارانتی چطور است؟</Link></div>
           <HeroCats />
@@ -393,7 +393,7 @@ export function Footer() {
         <div className="ft-cta">
           <div className="ft-cta-t">
             <span className={`ft-live ${online ? "on" : online === false ? "off" : ""}`}>
-              <i />{online === false ? "پشتیبانی از ۹ صبح" : "پشتیبانی آنلاین است"}
+              <i />{online === false ? "پاسخ‌گویی از ساعت ۹ صبح" : "پشتیبانی آنلاین است"}
             </span>
             <b>سؤالی داری؟<br /><em>یک آدم جواب می‌دهد.</em></b>
             <small>هر روز ۹ صبح تا ۱۲ شب، در چت آنلاین یا تیکت.</small>
@@ -404,7 +404,7 @@ export function Footer() {
         </div>
 
         <ul className="ft-trust">
-          <li><Icon id="clock" /><span><b>تحویل خودکار</b><small>حتی نیمه‌شب، در صفحه سفارش</small></span></li>
+          <li><Icon id="clock" /><span><b>تحویل در صفحه سفارش</b><small>بعد از تأیید پرداخت، بدون پیام دادن</small></span></li>
           <li><Icon id="shield" /><span><b>گارانتی شفاف</b><small>مدتش قبل از خرید معلوم است</small></span></li>
           <li><Icon id="lock" /><span><b>پرداخت تومانی</b><small>کارت بانکی یا ارز دیجیتال</small></span></li>
           <li><Icon id="chat" /><span><b>پشتیبانی فارسی</b><small>یک آدم واقعی، نه ربات</small></span></li>

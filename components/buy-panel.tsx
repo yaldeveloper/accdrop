@@ -173,7 +173,7 @@ export function BuyPanel({ product: p }: { product: Product }) {
 
       {unavailable ? <button ref={cta} className="btn btn-paper btn-block bx-cta" disabled>فعلاً ناموجود</button> : <>
       <button ref={cta} className="btn btn-paper btn-block bx-cta" onClick={buy}>خرید با <span className="num">{money(price)}</span> تومان <Icon id="arrow" className="arrow" /></button>
-      <p className="bx-trust"><Icon id="shield" /> پرداخت کارت به کارت یا ارز دیجیتال • اگر کار نکرد، جایگزین یا بازگشت وجه</p>
+      <p className="bx-assure"><Icon id="shield" /> کارت به کارت یا ارز دیجیتال • گارانتی جایگزین یا بازگشت وجه</p>
       <button className="add-link" onClick={add}>افزودن به سبد خرید</button></>}
 
       <p className="bx-help2">قبل از خرید سؤال داری؟ <button type="button" className="link" onClick={openChat}>از پشتیبانی بپرس</button></p>

@@ -2615,6 +2615,6 @@ footer.ft .legal{margin-top:-2vw;padding:0 0 calc(28px + env(safe-area-inset-bot
 .c2c-bank-bot small{opacity:.75;font-weight:400}
 
 .hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:22px}
-.bx-trust,.co-trust{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--gray-d);margin:10px 0 0;text-align:center}
-.bx-trust svg,.co-trust svg{width:15px;height:15px;flex:none}
+.bx-assure,.co-trust{display:flex;line-height:1.7;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:var(--gray-d);margin:10px 0 0;text-align:center}
+.bx-assure svg,.co-trust svg{width:15px;height:15px;flex:none}
 .co-trust{margin:0 0 12px}
