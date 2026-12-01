@@ -273,12 +273,13 @@ export default function CheckoutPage() {
             <div className="tot"><dt>قابل پرداخت</dt><dd><b className="num">{money(due)}</b> <small>تومان</small></dd></div>
           </dl>
           <label className="co-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span><Link className="link" href="/terms">قوانین</Link> و <Link className="link" href="/guarantee">گارانتی هر محصول</Link> را خواندم و می‌پذیرم.</span></label>
+          <p className="co-trust"><Icon id="shield" /> مبلغ را بعد از ثبت سفارش می‌دهی. اگر تحویل کار نکرد، جایگزین یا بازگشت وجه.</p>
           <button className="btn btn-paper btn-block co-btn" onClick={pay} disabled={paying}>
             {paying ? "در حال ثبت سفارش…" : method === "crypto" ? <>پرداخت با ارز دیجیتال</> : <>ثبت سفارش و کارت به کارت <span className="num">{money(due)}</span> تومان</>}
           </button>
           <div className="co-bar" aria-hidden="true">
             <div><small>قابل پرداخت</small><b className="num">{money(due)} <small>تومان</small></b></div>
-            <button className="btn btn-paper" onClick={pay} disabled={paying} tabIndex={-1}>{paying ? "…" : "پرداخت"}</button>
+            <button className="btn btn-paper" onClick={pay} disabled={paying} tabIndex={-1}>{paying ? "…" : "ثبت سفارش"}</button>
           </div>
         </aside>
       </div>

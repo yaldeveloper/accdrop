@@ -172,14 +172,15 @@ export function BuyPanel({ product: p }: { product: Product }) {
       </div>
 
       {unavailable ? <button ref={cta} className="btn btn-paper btn-block bx-cta" disabled>فعلاً ناموجود</button> : <>
-      <button ref={cta} className="btn btn-paper btn-block bx-cta" onClick={buy}>ادامه خرید <Icon id="arrow" className="arrow" /></button>
+      <button ref={cta} className="btn btn-paper btn-block bx-cta" onClick={buy}>خرید با <span className="num">{money(price)}</span> تومان <Icon id="arrow" className="arrow" /></button>
+      <p className="bx-trust"><Icon id="shield" /> پرداخت کارت به کارت یا ارز دیجیتال • اگر کار نکرد، جایگزین یا بازگشت وجه</p>
       <button className="add-link" onClick={add}>افزودن به سبد خرید</button></>}
 
       <p className="bx-help2">قبل از خرید سؤال داری؟ <button type="button" className="link" onClick={openChat}>از پشتیبانی بپرس</button></p>
 
       <div className={`buybar ${ctaVisible ? "" : "on"}`} role="region" aria-label="خرید سریع">
         <div><small>{optionLabel(p, sel.plan)}{seats > 1 && bulk ? ` • ${fa(seats)} عدد` : ""}</small><b className="num">{money(price)} <small>تومان</small></b></div>
-        <button className="btn btn-paper" onClick={buy} disabled={unavailable}>{unavailable ? "ناموجود" : "ادامه خرید"}</button>
+        <button className="btn btn-paper" onClick={buy} disabled={unavailable}>{unavailable ? "ناموجود" : "خرید"}</button>
       </div>
     </div>
   );
