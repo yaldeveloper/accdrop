@@ -187,7 +187,7 @@ function SyncCard() {
       <b>همگام‌سازی خودکار قیمت و موجودی</b>
       <p className="muted">
         هر {fa(s.every)} دقیقه (با اولین بازدید سایت) و هر شب، قیمت و موجودی {fa(s.options.length)} گزینه‌ای که خودکار خریده می‌شوند از تأمین‌کننده‌ها خوانده می‌شود.
-        اگر قیمت تأمین‌کننده عوض شود، قیمت ما با همان درصد سود تغییر می‌کند؛ اگر ناموجود شود، همچنان فروخته می‌شود و سفارشش را دستی تحویل می‌دهی تا دوباره موجود شود.
+        اگر قیمت تأمین‌کننده عوض شود، قیمت ما با همان درصد سود تغییر می‌کند؛ اگر ناموجود شود یا از لیست تأمین‌کننده برداشته شود، در سایت «ناموجود» می‌شود و تا برگشتنش قابل خرید نیست (مگر کد موجود خودت را در انبار داشته باشی).
         {last ? <> آخرین اجرا: <b>{ago(last.finishedAt!)}</b>.</> : " هنوز اجرا نشده."}
         {" "}<button type="button" className="link" disabled={busy} onClick={now}>{busy ? "در حال همگام‌سازی…" : "همگام‌سازی الان"}</button>
       </p>
@@ -200,7 +200,7 @@ function SyncCard() {
       {!s.telegram && <p className="muted">برای گرفتن این هشدارها در تلگرام، <span className="en sel">ALERT_TELEGRAM_TOKEN</span> و <span className="en sel">ALERT_TELEGRAM_CHAT</span> را در تنظیمات سرور بگذار.</p>}
       {errors.length > 0 && <p className="adm-split warn">خطا در آخرین اجرا: <span className="en">{errors.join(" • ")}</span></p>}
       {held.length > 0 && <p className="adm-split warn">تغییر قیمت خیلی بزرگ (بیش از ۶۰٪ گران‌تر یا نصف شده) و خودکار اعمال نشد؛ گران‌شده‌ها تا بررسی تو ناموجودند: {held.map((o) => `${optName(o.productId, o.plan)} (×${fa(o.ratio.toFixed(2))})`).join("، ")}. قیمت جدید را در کد یا پنل محصول بگذار.</p>}
-      {closed.length > 0 && <p className="muted">ناموجود نزد تأمین‌کننده، دستی تحویل بده ({fa(closed.length)}): {closed.map((o) => `${optName(o.productId, o.plan)} از ${SRC[o.src] ?? o.src}${o.note === "missing" ? " (در لیست تأمین‌کننده نیست)" : o.note === "over_15" ? " (بالای ۱۵ تتر)" : o.note === "needs_info" ? " (اطلاعات مشتری می‌خواهد)" : ""}`).join("، ")}</p>}
+      {closed.length > 0 && <p className="muted">ناموجود و غیرقابل خرید در سایت ({fa(closed.length)}): {closed.map((o) => `${optName(o.productId, o.plan)} از ${SRC[o.src] ?? o.src}${o.note === "missing" ? " (در لیست تأمین‌کننده نیست)" : o.note === "over_15" ? " (بالای ۱۵ تتر)" : ""}`).join("، ")}</p>}
       {changes.length > 0 && <p className="muted">تغییرات اخیر: {changes.map((c) => `${optName(c.productId, c.plan)}: ${c.kind === "out" ? "ناموجود شد" : c.kind === "back" ? "دوباره موجود شد" : `هزینه ${fa(c.from ?? 0)} ← ${fa(c.to ?? 0)} تتر${c.kind === "jump" ? " (اعمال نشد)" : ""}`}`).join("، ")}</p>}
       {s.fresh.length > 0 && (
         <details>

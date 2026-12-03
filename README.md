@@ -33,8 +33,9 @@ npm run build && npm start
   support (admin › users › «رمز موقت») and changes it in their profile.
 - **Prices**: the Tether rate comes live from Wallex or Nobitex and is saved in the database. When they can't be reached,
   the newest of the last live rate and the manual rate on /admin/supplier is used. Checkout never closes.
-- **Always on sale**: a product whose supplier is out of stock (or not connected) can still be bought; after payment the
-  line waits in the admin's open orders to be delivered by hand.
+- **Supplier stock**: an option the supplier no longer has (out of stock, removed from its list, or a price jump held for
+  review) shows «ناموجود» and can't be bought, unless the admin has own codes for it in stock. Options that run on the
+  customer's own email are not synced and stay on sale. A supplier that can't be reached keeps its last known state.
 
 ## Before going live
 Set every value in `.env.example`'s "Required" and "Admin" sections. There is no demo mode: without `AUTH_SECRET` the

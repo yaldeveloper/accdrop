@@ -1,6 +1,6 @@
 // Automatic supplier sync: reads every supplier's price list and stock and records, per option we buy automatically,
 // what it costs now and whether it can be delivered. lib/catalog-sync.ts turns that into live selling prices (the margin
-// over cost stays the same) and marks options the supplier can't deliver (still sold, delivered by hand). It also remembers every product the
+// over cost stays the same) and marks options the supplier can't deliver as out (not buyable; an option with our own codes left stays on sale). It also remembers every product the
 // suppliers offer, so the admin panel can list ones the store does not sell yet.
 //
 // Suppliers in use: KP AI and irMarket (Insight, QuickDigi and Canboso stay supported but sell nothing today). Alerts
@@ -76,14 +76,14 @@ async function lists(errors: string[]): Promise<Record<Src, Ext[] | null>> {
       id: p.id, name: p.name, cost: p.currency === "USD" && p.price > 0 ? p.price : null,
       available: p.type === "account" && p.currency === "USD" && p.price > 0 && (p.available === null || p.available > 0), stock: p.available }))) : null,
     // KP: a product delivered by KP's staff has no stock count but still takes orders. One that needs the customer's
-    // details can't be bought automatically.
+    // details is still in stock; it just can't be bought automatically, so the admin delivers it (note «needs_info»).
     kpConfigured() ? guard("kp", async () => (await kpProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.price > 0 ? p.price : null, stock: p.stock,
-      available: p.price > 0 && p.deliverable && !p.needsInfo && (p.stock === null || p.stock > 0),
+      available: p.price > 0 && p.deliverable && (p.stock === null || p.stock > 0),
       note: p.needsInfo ? "needs_info" : !p.instant ? "manual" : undefined }))) : null,
     irmConfigured() ? guard("irm", async () => (await irmProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.price > 0 && p.perUnit ? p.price : null, stock: p.stock,
-      available: p.price > 0 && p.perUnit && p.inStock && !p.needsInput,
+      available: p.price > 0 && p.perUnit && p.inStock,
       note: p.needsInput ? "needs_info" : undefined }))) : null,
   ]);
   return { ix, qd, cb, kp, irm };
