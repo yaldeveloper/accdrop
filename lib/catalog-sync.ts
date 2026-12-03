@@ -29,7 +29,7 @@ export const MAX_RISE = 1.6, MAX_DROP = 0.5;
 
 /** Cost ratio of a supplier option vs the cost its selling price was set for (1 = unchanged or unknown). */
 export function costRatio(code: Product, plan: string, x: SupplyState[string][string]): number {
-  const base = code.qd?.[plan]?.cost ?? code.cb?.[plan]?.cost ?? (x.p === slotPrice(code, plan) ? x.b : undefined);
+  const base = code.kp?.[plan]?.cost ?? code.irm?.[plan]?.cost ?? code.qd?.[plan]?.cost ?? code.cb?.[plan]?.cost ?? (x.p === slotPrice(code, plan) ? x.b : undefined);
   if (!x.c || !base) return 1;
   const r = x.c / base;
   return Math.abs(r - 1) < 0.01 ? 1 : r;
@@ -70,6 +70,9 @@ function supplied(p: Product, s: SupplyState[string] | undefined): Product {
     if (x.o || r > MAX_RISE || r === 1 || r < MAX_DROP) continue;
     if (c.qd?.[k]) c.qd[k].cost = x.c!;
     if (c.cb?.[k]) c.cb[k].cost = x.c!;
+    // The auto-buy refuses a supplier price far above this cost, so it follows the supplier too.
+    if (c.kp?.[k]) c.kp[k].cost = x.c!;
+    if (c.irm?.[k]) c.irm[k].cost = x.c!;
     const u = c.usdt?.[k];
     if (typeof u === "number") c.usdt![k] = Object.keys(c.plans[k]).length > 1 ? { ...Object.fromEntries(Object.keys(c.plans[k]).map((t) => [t, u])), code: round1(u * r) } : round1(u * r);
     else if (u?.code) c.usdt![k] = { ...u, code: round1(u.code * r) };

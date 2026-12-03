@@ -1,25 +1,38 @@
 // Automatic supplier sync: reads every supplier's price list and stock and records, per option we buy automatically,
 // what it costs now and whether it can be delivered. lib/catalog-sync.ts turns that into live selling prices (the margin
-// over cost stays the same) and closes options the supplier can't deliver. It also remembers every product the
+// over cost stays the same) and marks options the supplier can't deliver (still sold, delivered by hand). It also remembers every product the
 // suppliers offer, so the admin panel can list ones the store does not sell yet.
 //
-// Runs from the Vercel cron (/api/cron/sync), from «همگام‌سازی الان» in the admin panel, and on its own after a page
+// Suppliers in use: KP AI and irMarket (Insight, QuickDigi and Canboso stay supported but sell nothing today). Alerts
+// for an option going out, a big price move or a low wallet go to the admin panel and, if set up, Telegram (alerts.ts).
+//
+// Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and on its own after a page
 // is served when the last run is older than SYNC_EVERY_MINUTES (default 20). Runs never overlap.
-import { ALL_PRODUCTS } from "@/lib/catalog";
+import { ALL_PRODUCTS, optionLabel } from "@/lib/catalog";
 import { MAX_DROP, MAX_RISE, codeProduct, costRatio, slotPrice, type SupplyState } from "@/lib/catalog-sync";
+import { alertsConfigured, sendAlerts } from "./alerts";
 import { cbConfigured, cbProducts } from "./canboso";
 import { db, dbUrl } from "./db";
+import { irmBalance, irmConfigured, irmProducts } from "./irmarket";
+import { kpBalance, kpConfigured, kpProducts } from "./kp";
 import { qdConfigured, qdProducts } from "./quickdigi";
 import { supplierConfigured, supplierMap, supplierProducts } from "./supplier";
 
 export const syncEvery = () => Math.max(5, Number(process.env.SYNC_EVERY_MINUTES) || 20);
 
-type Src = "ix" | "qd" | "cb";
+type Src = "ix" | "qd" | "cb" | "kp" | "irm";
+const SOURCES: Src[] = ["ix", "qd", "cb", "kp", "irm"];
+const SRC_NAME: Record<Src, string> = { ix: "Insight", qd: "QuickDigi", cb: "Canboso", kp: "KP AI", irm: "irMarket" };
 type Slot = { productId: string; plan: string; src: Src; extId: string };
 type Ext = { id: string; name: string; cost: number | null; available: boolean; stock: number | null; note?: string };
 
 export type SyncChange = { productId: string; plan: string; kind: "price" | "out" | "back" | "jump"; from?: number; to?: number };
-export type SyncSummary = { at: string; checked: number; out: number; changes: SyncChange[]; errors: string[]; newAtSuppliers: number };
+/** A supplier wallet read during the run (USD). `low` is below KP_LOW_BALANCE / IRM_LOW_BALANCE (default 20). */
+export type SyncWallet = { src: Src; balance: number | null; low: boolean; error?: string };
+export type SyncSummary = { at: string; checked: number; out: number; changes: SyncChange[]; errors: string[]; newAtSuppliers: number;
+  wallets?: SyncWallet[]; alerts?: string[]; alerted?: boolean };
+
+const lowAt = (src: Src) => Number(process.env[src === "kp" ? "KP_LOW_BALANCE" : "IRM_LOW_BALANCE"]) || 20;
 
 /** Options bought automatically, with the supplier that actually fills them (same order as supplyLine). */
 async function slots(): Promise<Slot[]> {
@@ -30,9 +43,11 @@ async function slots(): Promise<Slot[]> {
     if (!c) continue;
     for (const k of Object.keys(c.plans)) {
       if (!("code" in (c.plans[k] ?? {})) || c.cr?.[k]) continue;
-      const qd = c.qd?.[k], cb = c.cb?.[k];
+      const qd = c.qd?.[k], cb = c.cb?.[k], kp = c.kp?.[k], irm = c.irm?.[k];
       if (qd) out.push({ productId: c.id, plan: k, src: "qd", extId: qd.id });
       else if (cb) out.push({ productId: c.id, plan: k, src: "cb", extId: cb.id });
+      else if (kp) out.push({ productId: c.id, plan: k, src: "kp", extId: String(kp.id) });
+      else if (irm) out.push({ productId: c.id, plan: k, src: "irm", extId: String(irm.id) });
       else continue;
       taken.add(`${c.id}|${k}`);
     }
@@ -50,7 +65,7 @@ async function lists(errors: string[]): Promise<Record<Src, Ext[] | null>> {
   const guard = async (src: Src, f: () => Promise<Ext[]>) => {
     try { return await f(); } catch (e) { errors.push(`${src}: ${String((e as Error).message).slice(0, 160)}`); return null; }
   };
-  const [ix, qd, cb] = await Promise.all([
+  const [ix, qd, cb, kp, irm] = await Promise.all([
     supplierConfigured() ? guard("ix", async () => (await supplierProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.cost || null, available: p.available, stock: p.unlimited ? null : p.stock }))) : null,
     qdConfigured() ? guard("qd", async () => (await qdProducts()).map((p) => ({
@@ -60,8 +75,53 @@ async function lists(errors: string[]): Promise<Record<Src, Ext[] | null>> {
     cbConfigured() ? guard("cb", async () => (await cbProducts()).map((p) => ({
       id: p.id, name: p.name, cost: p.currency === "USD" && p.price > 0 ? p.price : null,
       available: p.type === "account" && p.currency === "USD" && p.price > 0 && (p.available === null || p.available > 0), stock: p.available }))) : null,
+    // KP: a product delivered by KP's staff has no stock count but still takes orders. One that needs the customer's
+    // details can't be bought automatically.
+    kpConfigured() ? guard("kp", async () => (await kpProducts()).map((p) => ({
+      id: String(p.id), name: p.name, cost: p.price > 0 ? p.price : null, stock: p.stock,
+      available: p.price > 0 && p.deliverable && !p.needsInfo && (p.stock === null || p.stock > 0),
+      note: p.needsInfo ? "needs_info" : !p.instant ? "manual" : undefined }))) : null,
+    irmConfigured() ? guard("irm", async () => (await irmProducts()).map((p) => ({
+      id: String(p.id), name: p.name, cost: p.price > 0 && p.perUnit ? p.price : null, stock: p.stock,
+      available: p.price > 0 && p.perUnit && p.inStock && !p.needsInput,
+      note: p.needsInput ? "needs_info" : undefined }))) : null,
   ]);
-  return { ix, qd, cb };
+  return { ix, qd, cb, kp, irm };
+}
+
+/** KP and irMarket wallets (the suppliers in use), for the low-balance alert. */
+async function wallets(): Promise<SyncWallet[]> {
+  const read = async (src: Src, f: () => Promise<number>): Promise<SyncWallet> => {
+    try { const b = await f(); return { src, balance: b, low: b < lowAt(src) }; }
+    catch (e) { return { src, balance: null, low: false, error: String((e as Error).message).slice(0, 120) }; }
+  };
+  return Promise.all([
+    ...(kpConfigured() ? [read("kp", async () => (await kpBalance()).balance)] : []),
+    ...(irmConfigured() ? [read("irm", irmBalance)] : []),
+  ]);
+}
+
+const optName = (productId: string, plan: string) => {
+  const p = codeProduct(productId);
+  return p ? `${p.name} (${optionLabel(p, plan)})` : productId;
+};
+const usd = (n?: number) => (n === undefined ? "?" : `$${n.toFixed(2)}`);
+
+/** What the admin should hear about from this run: only things that changed since the previous run. */
+function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], before: SyncWallet[] | undefined): string[] {
+  const src = (c: SyncChange) => SRC_NAME[all.find((s) => s.productId === c.productId && s.plan === c.plan)?.src ?? "kp"];
+  const lines: string[] = [];
+  for (const c of changes) {
+    if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت فروخته می‌شود ولی باید دستی تحویل بدهی.`);
+    else if (c.kind === "back") lines.push(`🟢 دوباره موجود شد: ${optName(c.productId, c.plan)}`);
+    else if (c.kind === "jump") lines.push(`🚨 تغییر قیمت بزرگ نزد ${src(c)}: ${optName(c.productId, c.plan)} ${usd(c.from)} ← ${usd(c.to)}. خودکار اعمال نشد؛ قیمت را در پنل محصول بررسی کن.`);
+    else if (c.from && c.to && Math.abs(c.to / c.from - 1) >= 0.2) lines.push(`📈 قیمت ${optName(c.productId, c.plan)} نزد ${src(c)} ${usd(c.from)} ← ${usd(c.to)} شد؛ قیمت فروش با همان درصد سود به‌روز شد.`);
+  }
+  for (const w of now) {
+    const was = before?.find((x) => x.src === w.src);
+    if (w.low && !was?.low) lines.push(`💰 موجودی کیف پول ${SRC_NAME[w.src]} کم است: ${usd(w.balance ?? 0)}. تا شارژ نشود، سفارش‌ها خودکار خریده نمی‌شوند.`);
+  }
+  return lines;
 }
 
 /** One sync run. Returns null when there is no database or another run started less than `minGap` minutes ago. */
@@ -80,10 +140,13 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
 
   const errors: string[] = [];
   const changes: SyncChange[] = [];
+  const [prevRun] = await sql`select summary from sync_runs where id < ${runId} and finished_at is not null order by id desc limit 1`;
+  let all: Slot[] = [];
   let summary: SyncSummary = { at: new Date().toISOString(), checked: 0, out: 0, changes, errors, newAtSuppliers: 0 };
   try {
-    const all = await slots();
-    const ext = await lists(errors);
+    all = await slots();
+    const [ext, w] = await Promise.all([lists(errors), wallets()]);
+    summary.wallets = w;
     const own = new Map((await sql`select product_id, plan, count(*)::int as n from gift_codes where line_id is null group by 1, 2`)
       .map((r) => [`${r.product_id}|${r.plan}`, Number(r.n)]));
     const prev = new Map((await sql`select product_id, plan, src, ext_id, cost, available, state from supplier_stock`)
@@ -91,7 +154,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
 
     // A list that lacks most of the products we buy from that supplier is treated as a bad answer, not as everything
     // being sold out: the last known state stays.
-    for (const src of ["ix", "qd", "cb"] as Src[]) {
+    for (const src of SOURCES) {
       const list = ext[src];
       const ours = all.filter((s) => s.src === src);
       if (!list || !ours.length) continue;
@@ -144,7 +207,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
     }
 
     // Everything the suppliers sell, to spot new products.
-    for (const src of ["ix", "qd", "cb"] as Src[]) {
+    for (const src of SOURCES) {
       const list = ext[src];
       if (!list?.length) continue;
       const rows = list.map((x) => ({ src, ext_id: x.id, name: x.name.slice(0, 200), cost: x.cost, available: x.available }));
@@ -158,6 +221,10 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
     errors.push(String((e as Error).message).slice(0, 200));
   } finally {
     summary = { ...summary, at: new Date().toISOString() };
+    try {
+      summary.alerts = alertLines(changes, all, summary.wallets ?? [], (prevRun?.summary as SyncSummary | undefined)?.wallets);
+      if (summary.alerts.length) summary.alerted = await sendAlerts(summary.alerts);
+    } catch (e) { console.error("alerts", e); }
     await sql`update sync_runs set finished_at = now(), summary = ${sql.json(summary as never)} where id = ${runId}`.catch(() => {});
     await sql`delete from sync_runs where id < ${runId - 500}`.catch(() => {});
   }
@@ -200,7 +267,7 @@ export async function syncReport() {
     newAtSuppliers(),
   ]);
   return {
-    every: syncEvery(),
+    every: syncEvery(), telegram: alertsConfigured(),
     runs: runs.map((r) => ({ id: r.id, trigger: r.trigger, startedAt: r.started_at, finishedAt: r.finished_at, summary: r.summary as SyncSummary | null })),
     options: rows.map((r) => {
       const code = codeProduct(r.product_id);
