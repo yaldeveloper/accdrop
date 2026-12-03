@@ -58,16 +58,19 @@ export function planSig(p: Product): Record<string, number> {
   return out;
 }
 
-/** Applies the supplier sync to a code product: follows the supplier's cost on auto-bought options. An option the
- *  supplier is out of stays on sale at its last price and is delivered by hand. Supplier options are the «code» type. */
+/** Applies the supplier sync to a code product: follows the supplier's cost on auto-bought options and marks the ones
+ *  it can't deliver (out at the supplier with none of our own codes left, gone from its list, or a price jump we hold)
+ *  as out, so they can't be bought. Supplier options are always the «code» delivery type. */
 function supplied(p: Product, s: SupplyState[string] | undefined): Product {
   if (!s) return p;
   const c = structuredClone(p);
+  const out: string[] = [];
   for (const [k, x] of Object.entries(s)) {
     if (c.plans[k]?.code === undefined) continue;
     const r = costRatio(p, k, x);
-    // Out at the supplier, or a cost jump that looks like a broken feed: keep the last price.
-    if (x.o || r > MAX_RISE || r === 1 || r < MAX_DROP) continue;
+    if (x.o || r > MAX_RISE) { out.push(`${k}|code`); continue; }
+    // A cost jump that looks like a broken feed (or none at all): keep the last price.
+    if (r === 1 || r < MAX_DROP) continue;
     if (c.qd?.[k]) c.qd[k].cost = x.c!;
     if (c.cb?.[k]) c.cb[k].cost = x.c!;
     // The auto-buy refuses a supplier price far above this cost, so it follows the supplier too.
@@ -78,6 +81,7 @@ function supplied(p: Product, s: SupplyState[string] | undefined): Product {
     else if (u?.code) c.usdt![k] = { ...u, code: round1(u.code * r) };
     else c.plans[k].code = Math.ceil((c.plans[k].code! * r) / 10_000) * 10_000;
   }
+  if (out.length) c.out = out;
   return c;
 }
 /** Up to the next 0.1 USDT, so a price never drops below the new cost ratio. */
