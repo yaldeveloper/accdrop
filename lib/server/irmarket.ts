@@ -34,7 +34,19 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export async function irmBalance(): Promise<number> {
   const j = await call<{ balance?: number; balance_usd?: number }>("/api/buyer/balance");
-  return Number(j.balance ?? j.balance_usd ?? 0);
+  return Number(j.balance_usd ?? j.balance ?? 0);
+}
+
+export type IrmProduct = { id: number; name: string; price: number; stock: number | null; inStock: boolean; needsInput: boolean; perUnit: boolean };
+/** Every product irMarket sells us, with our price (USD) and live stock (null = unmetered). */
+export async function irmProducts(): Promise<IrmProduct[]> {
+  const j = await call<{ products?: Record<string, unknown>[] }>("/api/buyer/products");
+  return (j.products ?? []).map((p) => ({
+    id: Number(p.id), name: String(p.name || p.name_fa || p.id), price: Number(p.price_usd) || 0,
+    stock: p.stock === null || p.stock === undefined ? null : Number(p.stock), inStock: p.in_stock === true,
+    needsInput: p.requires_email === true || p.requires_password === true || p.requires_link === true || p.requires_comments === true,
+    perUnit: (p.pricing_unit ?? "unit") === "unit",
+  }));
 }
 
 type IrmOrder = { order_id?: number; status?: string; total_usd?: number; accounts?: string[]; refunded?: boolean };
