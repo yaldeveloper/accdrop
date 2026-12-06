@@ -6,8 +6,9 @@
 // Suppliers in use: KP AI and irMarket (Insight, QuickDigi and Canboso stay supported but sell nothing today). Alerts
 // for an option going out, a big price move or a low wallet go to the admin panel and, if set up, Telegram (alerts.ts).
 //
-// Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and on its own after a page
-// is served when the last run is older than SYNC_EVERY_MINUTES (default 20). Runs never overlap.
+// Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and when a page
+// is served and the last run is older than SYNC_EVERY_MINUTES (default 20): the page asks /api/cron/sync in a request of
+// its own, never inside its render (lib/server/catalog.ts). Runs never overlap.
 import { ALL_PRODUCTS, optionLabel } from "@/lib/catalog";
 import { MAX_DROP, MAX_RISE, codeProduct, costRatio, slotPrice, type SupplyState } from "@/lib/catalog-sync";
 import { alertsConfigured, sendAlerts } from "./alerts";
@@ -112,7 +113,7 @@ function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], befor
   const src = (c: SyncChange) => SRC_NAME[all.find((s) => s.productId === c.productId && s.plan === c.plan)?.src ?? "kp"];
   const lines: string[] = [];
   for (const c of changes) {
-    if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت فروخته می‌شود ولی باید دستی تحویل بدهی.`);
+    if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت «ناموجود» شد تا دوباره موجود شود.`);
     else if (c.kind === "back") lines.push(`🟢 دوباره موجود شد: ${optName(c.productId, c.plan)}`);
     else if (c.kind === "jump") lines.push(`🚨 تغییر قیمت بزرگ نزد ${src(c)}: ${optName(c.productId, c.plan)} ${usd(c.from)} ← ${usd(c.to)}. خودکار اعمال نشد؛ قیمت را در پنل محصول بررسی کن.`);
     else if (c.from && c.to && Math.abs(c.to / c.from - 1) >= 0.2) lines.push(`📈 قیمت ${optName(c.productId, c.plan)} نزد ${src(c)} ${usd(c.from)} ← ${usd(c.to)} شد؛ قیمت فروش با همان درصد سود به‌روز شد.`);

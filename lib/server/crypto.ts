@@ -68,12 +68,18 @@ export async function setManualRate(rate: number) {
   return true;
 }
 
+const LIVE_MS = 5 * 60_000;
+/** Whether the live rate is older than 5 minutes (or was never read), so the next live read would ask the exchanges. */
+export const rateStale = () => !g.__acc_usdt || Date.now() - g.__acc_usdt.at >= LIVE_MS;
+
 /** Toman price of one Tether. Live from Wallex or Nobitex (cached 5 minutes and saved in the database). When neither can
- *  be reached, the newest of the last live rate and the admin's manual rate is used, so the shop never stops selling. */
-export async function usdtRate(): Promise<Rate> {
+ *  be reached, the newest of the last live rate and the admin's manual rate is used, so the shop never stops selling.
+ *  With `network: false` the exchanges are not asked, only the saved rates are read: page renders must use that, because
+ *  an uncached fetch while a static page is being rebuilt makes Next.js fail the whole page (Internal Server Error). */
+export async function usdtRate({ network = true }: { network?: boolean } = {}): Promise<Rate> {
   const c = g.__acc_usdt ?? (g.__acc_usdt = (await saved("usdt_rate")) ?? undefined);
   const live = await (async () => {
-    if (c && Date.now() - c.at < 5 * 60_000) return c;
+    if (!network || (c && Date.now() - c.at < LIVE_MS)) return c;
     // Unreachable exchanges are retried at most once a minute, not on every request.
     if (Date.now() - (g.__acc_usdt_try ?? 0) < 60_000) return c;
     g.__acc_usdt_try = Date.now();
