@@ -16,6 +16,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // deploy/deploy.sh builds into the idle slot (NEXT_DIST_DIR=.next or .next-b) while the live site keeps serving the other one.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {
