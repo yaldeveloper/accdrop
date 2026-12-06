@@ -15,9 +15,9 @@ export const kpConfigured = () => !!process.env.KP_API_KEY;
 const maxOrder = () => Number(process.env.KP_MAX_ORDER) || 60;
 
 type Err = Error & { status?: number; code?: string };
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 25000);
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const headers = new Headers(init.headers);
     headers.set("x-api-key", process.env.KP_API_KEY ?? "");
@@ -38,7 +38,8 @@ export async function kpBalance(): Promise<{ balance: number; credit: number }> 
 export type KpProduct = { id: number; name: string; price: number; stock: number | null; instant: boolean; deliverable: boolean; needsInfo: boolean };
 /** Every product KP sells us, with our price (USD) and live stock (null = no count, e.g. delivered by KP's staff). */
 export async function kpProducts(): Promise<KpProduct[]> {
-  const j = await call<{ products?: Record<string, unknown>[] }>("/api/products");
+  const get = () => call<{ products?: Record<string, unknown>[] }>("/api/products", {}, 50000);
+  const j = await get().catch((e) => { if ((e as Err).status) throw e; return get(); }); // one retry on a timeout or network error
   return (j.products ?? []).map((p) => ({
     id: Number(p.id), name: String(p.name_fa || p.name || p.id), price: Number(p.price) || 0,
     stock: p.stock === null || p.stock === undefined ? null : Number(p.stock), instant: p.instant !== false,

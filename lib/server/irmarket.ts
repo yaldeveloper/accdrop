@@ -14,9 +14,9 @@ export const irmConfigured = () => !!process.env.IRMARKET_API_KEY;
 const maxOrder = () => Number(process.env.IRM_MAX_ORDER) || 60;
 
 type Err = Error & { status?: number; code?: string };
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 25000);
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const headers = new Headers(init.headers);
     headers.set("x-api-key", process.env.IRMARKET_API_KEY ?? "");
@@ -40,7 +40,10 @@ export async function irmBalance(): Promise<number> {
 export type IrmProduct = { id: number; name: string; price: number; stock: number | null; inStock: boolean; needsInput: boolean; perUnit: boolean };
 /** Every product irMarket sells us, with our price (USD) and live stock (null = unmetered). */
 export async function irmProducts(): Promise<IrmProduct[]> {
-  const j = await call<{ products?: Record<string, unknown>[] }>("/api/buyer/products");
+  // The full list is large and irMarket is slow at times (the sync saw «operation was aborted» in about 3 of 10 runs
+  // at 25 s): wait longer and try once more before giving up, because a failed read leaves every irMarket option stale.
+  const get = () => call<{ products?: Record<string, unknown>[] }>("/api/buyer/products", {}, 50000);
+  const j = await get().catch((e) => { if ((e as Err).status) throw e; return get(); });
   return (j.products ?? []).map((p) => ({
     id: Number(p.id), name: String(p.name || p.name_fa || p.id), price: Number(p.price_usd) || 0,
     stock: p.stock === null || p.stock === undefined ? null : Number(p.stock), inStock: p.in_stock === true,

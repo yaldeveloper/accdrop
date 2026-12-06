@@ -7,7 +7,7 @@ APP=${APP:-/opt/accdrop}
 . "$APP/deploy/lib.sh"
 secret=$(envget CRON_SECRET)
 [ -n "$secret" ] || { alert "CRON_SECRET is missing in $APP/.env.local, the stock sync can't run"; exit 1; }
-out=$(curl -sS -m 90 -w '\n%{http_code}' -H "Authorization: Bearer $secret" "http://127.0.0.1:${PORT:-3000}/api/cron/sync" 2>&1); rc=$?
+out=$(curl -sS -m 150 -w '\n%{http_code}' -H "Authorization: Bearer $secret" "http://127.0.0.1:${PORT:-3000}/api/cron/sync" 2>&1); rc=$?
 code=${out##*$'\n'}; body=${out%$'\n'*}
 problem=""
 if [ $rc -ne 0 ] || [ "$code" != "200" ]; then

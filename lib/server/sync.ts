@@ -283,3 +283,57 @@ export async function syncReport() {
     fresh,
   };
 }
+
+/**
+ * Admin audit: our catalogue against what KP AI and irMarket really list (from the last successful reads, supplier_seen).
+ * Per supplier: how many products it lists, how many we sell, how many are gone from its list. Per option we buy: the
+ * supplier's own name for the mapped product (a name that doesn't fit our option means a wrong mapping), its cost against
+ * the cost in code, and whether it is in stock. Plus the supplier products that are in stock but unsold, with the closest
+ * product of ours by name.
+ */
+export async function auditReport() {
+  const sql = await db();
+  const [seen, mapped, stock] = await Promise.all([
+    sql`select src, ext_id, name, cost, available, first_seen, last_seen from supplier_seen`,
+    slots(),
+    sql`select product_id, plan, src, ext_id, cost, available, stock, note from supplier_stock`,
+  ]);
+  const seenBy = new Map(seen.map((r) => [`${r.src}|${r.ext_id}`, r]));
+  const stockBy = new Map(stock.map((r) => [`${r.product_id}|${r.plan}`, r]));
+  const used = new Set(mapped.map((s) => `${s.src}|${s.extId}`));
+  const newest = (src: string) => Math.max(0, ...seen.filter((r) => r.src === src).map((r) => (r.last_seen as Date).getTime()));
+  const goneAfter = (src: string) => newest(src) - 36 * 3600_000; // not seen for a day and a half while the supplier list was read
+  const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9؀-ۿ ]+/g, " ").split(/\s+/).filter((w) => w.length > 2);
+  const ours = ALL_PRODUCTS.map((p) => ({ id: p.id, name: p.name, w: words(`${p.name} ${p.maker}`) }));
+  const closest = (name: string) => {
+    const w = new Set(words(name));
+    let best: { id: string; name: string; score: number } | null = null;
+    for (const o of ours) { const score = o.w.filter((x) => w.has(x)).length; if (score && (!best || score > best.score)) best = { id: o.id, name: o.name, score }; }
+    return best ? { id: best.id, name: best.name } : null;
+  };
+  const suppliers = (["kp", "irm"] as Src[]).map((src) => {
+    const rows = seen.filter((r) => r.src === src);
+    const ourRows = mapped.filter((s) => s.src === src);
+    return {
+      src, name: SRC_NAME[src], listed: rows.length, listedInStock: rows.filter((r) => r.available && (r.last_seen as Date).getTime() > goneAfter(src)).length,
+      soldByUs: ourRows.length, soldButGone: ourRows.filter((s) => { const r = seenBy.get(`${src}|${s.extId}`); return !r || (r.last_seen as Date).getTime() <= goneAfter(src); }).length,
+      soldButOut: ourRows.filter((s) => stockBy.get(`${s.productId}|${s.plan}`)?.available === false).length,
+      lastRead: newest(src) ? new Date(newest(src)).toISOString() : null,
+    };
+  });
+  const options = mapped.filter((s) => s.src === "kp" || s.src === "irm").map((s) => {
+    const code = codeProduct(s.productId)!;
+    const r = seenBy.get(`${s.src}|${s.extId}`);
+    const st = stockBy.get(`${s.productId}|${s.plan}`);
+    const codeCost = (s.src === "kp" ? code.kp?.[s.plan]?.cost : code.irm?.[s.plan]?.cost) ?? null;
+    return {
+      option: optName(s.productId, s.plan), src: s.src, extId: s.extId, supplierName: r?.name ?? null,
+      gone: !r || (r.last_seen as Date).getTime() <= goneAfter(s.src),
+      codeCost, supplierCost: r?.cost === null || r?.cost === undefined ? null : Number(r.cost), inStock: !!r?.available, stock: st?.stock ?? null, note: st?.note ?? null,
+    };
+  });
+  const unsold = seen.filter((r) => (r.src === "kp" || r.src === "irm") && r.available && !used.has(`${r.src}|${r.ext_id}`) && (r.last_seen as Date).getTime() > goneAfter(r.src))
+    .map((r) => ({ src: r.src as string, id: r.ext_id as string, name: r.name as string, cost: r.cost === null ? null : Number(r.cost), closest: closest(r.name as string) }))
+    .sort((a, b) => Number(!!b.closest) - Number(!!a.closest) || a.name.localeCompare(b.name));
+  return { suppliers, options, unsold };
+}
