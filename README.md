@@ -40,3 +40,13 @@ npm run build && npm start
 ## Before going live
 Set every value in `.env.example`'s "Required" and "Admin" sections. There is no demo mode: without `AUTH_SECRET` the
 server refuses to start, and without `ADMIN_PASSWORD_HASH` nobody can open /admin to confirm transfers.
+
+## Server automation (HostVDS)
+`deploy/install-automation.sh` (run once as root on the server) installs two systemd timers:
+- **accdrop-sync**, every 5 minutes: `deploy/sync-tick.sh` calls `/api/cron/sync` (supplier prices and stock, Tether rate),
+  logs one line, and alerts on Telegram (`ALERT_TELEGRAM_TOKEN` / `ALERT_TELEGRAM_CHAT`) when the site or a supplier keeps failing.
+- **accdrop-deploy**, every 2 minutes: `deploy/deploy.sh` deploys a new commit of `main` by itself. It builds into the idle slot
+  (`.next` / `.next-b`, chosen by the `.dist` file) while the site keeps serving, restarts, checks the site answers and goes back
+  to the previous build if not. A commit that fails to build is not retried.
+Logs: `journalctl -u accdrop-sync -u accdrop-deploy -f`. Pages never fetch suppliers or exchange rates themselves (that breaks
+Next.js static rebuilds); `/api/cron/sync` does.

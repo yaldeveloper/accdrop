@@ -142,8 +142,11 @@ export const variantsOf = (p: Product) => {
   const fam = brandOf(p);
   return PRODUCTS.filter((x) => brandOf(x) === fam).sort((a, b) => entryOf(a).monthly - entryOf(b).monthly || minPrice(a) - minPrice(b));
 };
-/** Products shown in listings: one card per family. */
-export const listed = () => PRODUCTS.filter((p) => !p.family || !PRODUCTS.some((x) => x.id === p.family));
+/** Every variant of the product's family is out of stock (so its listing card can't lead to a purchase). */
+export const familySoldOut = (p: Product) => variantsOf(p).every(soldOut);
+/** Products shown in listings: one card per family, families that are fully out of stock last. */
+export const listed = () => PRODUCTS.filter((p) => !p.family || !PRODUCTS.some((x) => x.id === p.family))
+  .sort((a, b) => Number(familySoldOut(a)) - Number(familySoldOut(b)));
 /** «Go · Plus · Pro» for a family card, or "". */
 export const tiersLabel = (p: Product) => {
   const v = variantsOf(p);

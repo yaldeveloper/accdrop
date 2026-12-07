@@ -1,13 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
+import { usdtRate } from "@/lib/server/crypto";
 import { dbUrl } from "@/lib/server/db";
-import { runSync } from "@/lib/server/sync";
+import { runSync, syncEvery } from "@/lib/server/sync";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Supplier prices and stock: called by Vercel cron (vercel.json) or any external scheduler, with CRON_SECRET. */
+/** Supplier prices and stock, and the live Tether rate: called by the server cron (every 15 minutes), Vercel cron
+ *  (vercel.json) or any external scheduler, with CRON_SECRET. Page visits call it too («?visit=1», see kickSync in
+ *  lib/server/catalog.ts): then the sync only runs when the last one is older than SYNC_EVERY_MINUTES. */
 export async function GET(req: Request) {
   // Closed unless CRON_SECRET is set (Vercel cron sends it as a Bearer token; any other scheduler can too).
   const secret = process.env.CRON_SECRET ?? "";
@@ -15,7 +18,10 @@ export async function GET(req: Request) {
   const want = `Bearer ${secret}`;
   if (secret.length < 16 || got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbUrl()) return NextResponse.json({ error: "no_database" }, { status: 503 });
-  const summary = await runSync("cron", 2);
+  // Pages never ask the exchanges themselves (it would fail their rebuild), so the rate is refreshed here.
+  await usdtRate().catch(() => null);
+  const visit = new URL(req.url).searchParams.has("visit");
+  const summary = await runSync(visit ? "visit" : "cron", visit ? syncEvery() : 2);
   if (summary?.changes.length) revalidatePath("/", "layout");
   return NextResponse.json({ ok: true, ran: !!summary, summary }, { headers: { "cache-control": "no-store" } });
 }

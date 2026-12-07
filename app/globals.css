@@ -2642,3 +2642,4 @@ footer.ft .legal{margin-top:-2vw;padding:0 0 calc(28px + env(safe-area-inset-bot
 
 .vp-c.on{grid-template-areas:"r t p" ". u u" ". d d"}
 .vp-c.on .vp-u{display:block}
+.tile-out{opacity:.6}.tile-out .tile-foot{color:var(--gray)}

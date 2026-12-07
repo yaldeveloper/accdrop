@@ -1,5 +1,5 @@
 // Finding a service: Persian and English names, common misspellings and what people need it for.
-import { CATEGORIES, PRODUCTS, listed, minPrice, type Category, type Product } from "./catalog";
+import { CATEGORIES, PRODUCTS, listed, minPrice, familySoldOut, type Category, type Product } from "./catalog";
 
 /** Lower-case, unify Arabic/Persian letters and digits, drop spaces, ZWNJ and punctuation. */
 export function norm(s: string) {
@@ -90,7 +90,7 @@ export function browse(opts: { cat: "all" | Category; query: string; sort: SortK
   if (need) list = need.ids.map((id) => list.find((p) => p.id === id)).filter((p): p is Product => !!p);
   if (opts.sort === "cheap") list.sort((a, b) => minPrice(a) - minPrice(b));
   if (opts.sort === "fast") list.sort((a, b) => a.etaMinutes - b.etaMinutes);
-  return list;
+  return [...list].sort((a, b) => Number(familySoldOut(a)) - Number(familySoldOut(b))); // sold-out services go last (stable)
 }
 
 export const countIn = (cat: "all" | Category) => (cat === "all" ? listed().length : listed().filter((p) => p.category === cat).length);

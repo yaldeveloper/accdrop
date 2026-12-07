@@ -6,8 +6,9 @@
 // Suppliers in use: KP AI and irMarket (Insight, QuickDigi and Canboso stay supported but sell nothing today). Alerts
 // for an option going out, a big price move or a low wallet go to the admin panel and, if set up, Telegram (alerts.ts).
 //
-// Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and on its own after a page
-// is served when the last run is older than SYNC_EVERY_MINUTES (default 20). Runs never overlap.
+// Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and when a page
+// is served and the last run is older than SYNC_EVERY_MINUTES (default 20): the page asks /api/cron/sync in a request of
+// its own, never inside its render (lib/server/catalog.ts). Runs never overlap.
 import { ALL_PRODUCTS, optionLabel } from "@/lib/catalog";
 import { MAX_DROP, MAX_RISE, codeProduct, costRatio, slotPrice, type SupplyState } from "@/lib/catalog-sync";
 import { alertsConfigured, sendAlerts } from "./alerts";
@@ -112,7 +113,7 @@ function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], befor
   const src = (c: SyncChange) => SRC_NAME[all.find((s) => s.productId === c.productId && s.plan === c.plan)?.src ?? "kp"];
   const lines: string[] = [];
   for (const c of changes) {
-    if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت فروخته می‌شود ولی باید دستی تحویل بدهی.`);
+    if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت «ناموجود» شد تا دوباره موجود شود.`);
     else if (c.kind === "back") lines.push(`🟢 دوباره موجود شد: ${optName(c.productId, c.plan)}`);
     else if (c.kind === "jump") lines.push(`🚨 تغییر قیمت بزرگ نزد ${src(c)}: ${optName(c.productId, c.plan)} ${usd(c.from)} ← ${usd(c.to)}. خودکار اعمال نشد؛ قیمت را در پنل محصول بررسی کن.`);
     else if (c.from && c.to && Math.abs(c.to / c.from - 1) >= 0.2) lines.push(`📈 قیمت ${optName(c.productId, c.plan)} نزد ${src(c)} ${usd(c.from)} ← ${usd(c.to)} شد؛ قیمت فروش با همان درصد سود به‌روز شد.`);
@@ -281,4 +282,58 @@ export async function syncReport() {
     }),
     fresh,
   };
+}
+
+/**
+ * Admin audit: our catalogue against what KP AI and irMarket really list (from the last successful reads, supplier_seen).
+ * Per supplier: how many products it lists, how many we sell, how many are gone from its list. Per option we buy: the
+ * supplier's own name for the mapped product (a name that doesn't fit our option means a wrong mapping), its cost against
+ * the cost in code, and whether it is in stock. Plus the supplier products that are in stock but unsold, with the closest
+ * product of ours by name.
+ */
+export async function auditReport() {
+  const sql = await db();
+  const [seen, mapped, stock] = await Promise.all([
+    sql`select src, ext_id, name, cost, available, first_seen, last_seen from supplier_seen`,
+    slots(),
+    sql`select product_id, plan, src, ext_id, cost, available, stock, note from supplier_stock`,
+  ]);
+  const seenBy = new Map(seen.map((r) => [`${r.src}|${r.ext_id}`, r]));
+  const stockBy = new Map(stock.map((r) => [`${r.product_id}|${r.plan}`, r]));
+  const used = new Set(mapped.map((s) => `${s.src}|${s.extId}`));
+  const newest = (src: string) => Math.max(0, ...seen.filter((r) => r.src === src).map((r) => (r.last_seen as Date).getTime()));
+  const goneAfter = (src: string) => newest(src) - 36 * 3600_000; // not seen for a day and a half while the supplier list was read
+  const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9؀-ۿ ]+/g, " ").split(/\s+/).filter((w) => w.length > 2);
+  const ours = ALL_PRODUCTS.map((p) => ({ id: p.id, name: p.name, w: words(`${p.name} ${p.maker}`) }));
+  const closest = (name: string) => {
+    const w = new Set(words(name));
+    let best: { id: string; name: string; score: number } | null = null;
+    for (const o of ours) { const score = o.w.filter((x) => w.has(x)).length; if (score && (!best || score > best.score)) best = { id: o.id, name: o.name, score }; }
+    return best ? { id: best.id, name: best.name } : null;
+  };
+  const suppliers = (["kp", "irm"] as Src[]).map((src) => {
+    const rows = seen.filter((r) => r.src === src);
+    const ourRows = mapped.filter((s) => s.src === src);
+    return {
+      src, name: SRC_NAME[src], listed: rows.length, listedInStock: rows.filter((r) => r.available && (r.last_seen as Date).getTime() > goneAfter(src)).length,
+      soldByUs: ourRows.length, soldButGone: ourRows.filter((s) => { const r = seenBy.get(`${src}|${s.extId}`); return !r || (r.last_seen as Date).getTime() <= goneAfter(src); }).length,
+      soldButOut: ourRows.filter((s) => stockBy.get(`${s.productId}|${s.plan}`)?.available === false).length,
+      lastRead: newest(src) ? new Date(newest(src)).toISOString() : null,
+    };
+  });
+  const options = mapped.filter((s) => s.src === "kp" || s.src === "irm").map((s) => {
+    const code = codeProduct(s.productId)!;
+    const r = seenBy.get(`${s.src}|${s.extId}`);
+    const st = stockBy.get(`${s.productId}|${s.plan}`);
+    const codeCost = (s.src === "kp" ? code.kp?.[s.plan]?.cost : code.irm?.[s.plan]?.cost) ?? null;
+    return {
+      option: optName(s.productId, s.plan), src: s.src, extId: s.extId, supplierName: r?.name ?? null,
+      gone: !r || (r.last_seen as Date).getTime() <= goneAfter(s.src),
+      codeCost, supplierCost: r?.cost === null || r?.cost === undefined ? null : Number(r.cost), inStock: !!r?.available, stock: st?.stock ?? null, note: st?.note ?? null,
+    };
+  });
+  const unsold = seen.filter((r) => (r.src === "kp" || r.src === "irm") && r.available && !used.has(`${r.src}|${r.ext_id}`) && (r.last_seen as Date).getTime() > goneAfter(r.src))
+    .map((r) => ({ src: r.src as string, id: r.ext_id as string, name: r.name as string, cost: r.cost === null ? null : Number(r.cost), closest: closest(r.name as string) }))
+    .sort((a, b) => Number(!!b.closest) - Number(!!a.closest) || a.name.localeCompare(b.name));
+  return { suppliers, options, unsold };
 }

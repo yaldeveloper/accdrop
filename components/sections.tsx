@@ -3,7 +3,7 @@
 import type React from "react";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { CATEGORIES, DELIVERY, PRODUCTS, listed, tiersLabel, variantsOf, minPrice, optionLabel, productById, type Category, type Product, deliveryOf } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY, PRODUCTS, listed, familySoldOut, soldOut, tiersLabel, variantsOf, minPrice, optionLabel, productById, type Category, type Product, deliveryOf } from "@/lib/catalog";
 import { duration, fa, money, pad2 } from "@/lib/format";
 import { BrandLogo, Dots, Eyebrow, Glyph, Icon, Wordmark } from "./brand";
 import Link from "next/link";
@@ -68,11 +68,12 @@ export function Header() {
 export function ToolCard({ p }: { p: Product }) {
   const tiers = tiersLabel(p);
   const [tool, tier] = splitName(p.name);
+  const out = familySoldOut(p);
   return (
-    <Link className="tile" href={productHref(p)} style={{ "--b": themeOf(p.id).c } as React.CSSProperties}>
+    <Link className={out ? "tile tile-out" : "tile"} href={productHref(p)} style={{ "--b": themeOf(p.id).c } as React.CSSProperties}>
       <span className="tile-top">
         <span className="tile-logo"><BrandLogo id={p.id} size={26} /></span>
-        {p.badge ? <span className="tile-drop tile-badge">{p.badge}</span> : null}
+        {out ? <span className="tile-drop tile-badge">ناموجود</span> : p.badge ? <span className="tile-drop tile-badge">{p.badge}</span> : null}
       </span>
       <b className="en tile-tool">{tiers ? tool : <>{tool}{tier && <small> {tier}</small>}</>}</b>
       <span className="tile-use">{tiers ? <span className="en tile-tiers">{tiers}</span> : p.use}</span>
@@ -81,7 +82,7 @@ export function ToolCard({ p }: { p: Product }) {
         <span className={`w-${cardWarranty(p).level}`}>{cardWarranty(p).text}</span>
       </span>
       <span className="tile-foot">
-        <span>از <b className="num">{money(Math.min(...variantsOf(p).map(minPrice)))}</b> تومان</span>
+        {out ? <span>فعلاً ناموجود</span> : <span>از <b className="num">{money(Math.min(...variantsOf(p).filter((v) => !soldOut(v)).map(minPrice)))}</b> تومان</span>}
         <Icon id="arrow" className="arrow" style={{ width: 16, height: 16 }} />
       </span>
     </Link>
@@ -92,7 +93,7 @@ export function ToolCard({ p }: { p: Product }) {
 const PREFERRED = ["chatgpt", "gemini", "spotify", "capcut", "perplexity", "linkedin", "duolingo", "canva-pro", "microsoft-365", "gamma"];
 const CHIP: Record<string, string> = { linkedin: "LinkedIn" };
 function orbitIds() {
-  const shown = listed().map((p) => p.id);
+  const shown = [...listed()].sort((a, b) => Number(familySoldOut(a)) - Number(familySoldOut(b))).map((p) => p.id); // sold-out last
   const ids = [...PREFERRED.filter((id) => shown.includes(id)), ...shown.filter((id) => !PREFERRED.includes(id))].slice(0, 18);
   const inner = ids.slice(0, Math.min(6, Math.ceil(ids.length / 2)));
   return { featured: ids.slice(0, 6), inner, outer: ids.slice(inner.length) };
@@ -242,7 +243,7 @@ function HeroSearch() {
               <Link href={productHref(p)} className={i === act ? "act" : ""} onMouseEnter={() => setAct(i)}>
                 <span className="mono"><BrandLogo id={p.id} size={20} /></span>
                 <span><b className="en">{p.name}</b><small className="muted">{p.description}</small></span>
-                <span className="num muted">از {money(fromPrice(p))}</span>
+                {familySoldOut(p) ? <span className="muted">ناموجود</span> : <span className="num muted">از {money(fromPrice(p))}</span>}
               </Link>
             </li>
           ))}

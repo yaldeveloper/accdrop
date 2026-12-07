@@ -46,7 +46,7 @@ export async function discountRate(code: string): Promise<number> {
 }
 
 export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null } = {}) {
-  await loadCatalog();
+  await loadCatalog(false, { live: true });
   const priced = priceLines(input);
   if ("error" in priced) return priced;
   // Every product stays on sale: a line the supplier can't cover right now is delivered by hand after payment.
