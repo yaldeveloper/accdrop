@@ -7,6 +7,7 @@ import { cardInfo } from "./card";
 import { cryptoConfigured, startCrypto } from "./crypto";
 import { type LegalInfo, type PayMethod } from "@/lib/billing";
 import { supplyLine } from "./supplier";
+import { orderAlert } from "./alerts";
 
 type Sql = Awaited<ReturnType<typeof db>>;
 const ms = (d: Date | null) => (d ? new Date(d).getTime() : null);
@@ -121,16 +122,22 @@ export async function submitTransfer(code: string, mobile: string, t: Partial<Tr
   if (t.receipt && !receipt) return { error: "bad_receipt" as const };
   if (!receipt && ref.length < 4) return { error: "no_receipt" as const };
   const sql = await db();
-  return sql.begin(async (tx) => {
+  const res = await sql.begin(async (tx) => {
     const r = await tx`update orders set status = 'review',
         transfer = ${tx.json({ ...(ref ? { ref } : {}), receipt: !!receipt, at: new Date().toISOString() })}
-      where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status in ('pending', 'canceled') returning code`;
+      where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status in ('pending', 'canceled') returning code, total`;
     if (!r.length) return { error: "not_pending" as const };
     if (receipt) await tx`insert into order_receipts (order_code, mime, data) values (${code}, ${receipt.mime}, ${receipt.data})
       on conflict (order_code) do update set mime = excluded.mime, data = excluded.data, created_at = now()`;
     else await tx`delete from order_receipts where order_code = ${code}`;
-    return { ok: true as const };
+    return { ok: true as const, total: Number(r[0].total) };
   });
+  if ("ok" in res) orderAlert("💳 اک‌دراپ: رسید کارت‌به‌کارت برای بررسی", code, [
+    `مبلغ: ${Number(res.total ?? 0).toLocaleString("en-US")} تومان`,
+    ref ? `شماره پیگیری: ${ref}` : "", receipt ? "تصویر رسید پیوست شده" : "",
+    "واریز را در حساب بانکی چک کن و در پنل تأیید یا رد کن.",
+  ].filter(Boolean));
+  return res;
 }
 
 /** The receipt picture of an order, for the admin. */
@@ -181,13 +188,42 @@ export async function fulfilInstant(sql: Sql, onlyOrder?: string) {
     });
     if (touched.has(l.order_code) && (await sql`select 1 from order_lines where id = ${l.id} and secret is not null`).length) continue;
     // Our own stock can't cover the line: buy the codes from the supplier, if this product/plan is connected to one.
+    const [before] = await sql`select supply_ref from order_lines where id = ${l.id}`;
     const codes = await supplyLine(l.id, l.product_id, l.plan, need);
     if (codes?.length) {
       const r = await sql`update order_lines set secret = ${codes.join("\n")}, delivered_at = now() where id = ${l.id} and secret is null returning id`;
       if (r.length) touched.add(l.order_code);
+    } else {
+      // The supplier refused or failed: the line now waits for the admin. Alert once, when the error first appears.
+      const [after] = await sql`select supply_ref from order_lines where id = ${l.id}`;
+      const err = String(after?.supply_ref ?? "");
+      if (err.includes("ERR") && err !== String(before?.supply_ref ?? "")) orderAlert("🚨 اک‌دراپ: خرید خودکار از تأمین‌کننده نشد", l.order_code, [
+        `محصول: ${l.product_id} (${l.plan})، تعداد ${need}`, `خطا: ${err.slice(0, 300)}`,
+        "مشتری پول داده و منتظر است: کد را دستی تحویل بده یا مشکل تأمین‌کننده را رفع کن.",
+      ]);
     }
   }
   for (const code of touched) await completeIfDelivered(sql, code);
+}
+
+/** Run by the scheduled sync: tries again every paid line still waiting for its automatic delivery (a supplier that was
+ *  out of stock, unreachable or short of balance a moment ago), and alerts the admin once about each line that has
+ *  waited more than LATE_MINUTES since payment (a supplier error was already alerted when it happened). */
+const LATE_MINUTES = 15;
+export async function retryWaitingLines() {
+  const sql = await db();
+  await fulfilInstant(sql);
+  const late = await sql`
+    update order_lines l set late_alerted_at = now() from orders o
+    where o.code = l.order_code and o.status in ('paid', 'activating') and l.delivery = 'code' and l.secret is null
+      and l.late_alerted_at is null and coalesce(l.supply_ref, '') not like '%ERR%' and o.paid_at < now() - make_interval(mins => ${LATE_MINUTES})
+    returning l.order_code, l.product_id, l.plan, l.supply_ref`;
+  for (const l of late) orderAlert("⏳ اک‌دراپ: سفارش پرداخت‌شده هنوز تحویل نشده", l.order_code, [
+    `محصول: ${l.product_id} (${l.plan})، بیش از ${LATE_MINUTES} دقیقه از پرداخت گذشته`,
+    l.supply_ref ? `وضعیت تأمین‌کننده: ${String(l.supply_ref).slice(0, 300)}` : "هنوز از تأمین‌کننده خریده نشده (موجودی کیف پول یا انبار را چک کن)",
+    "کد را دستی تحویل بده یا مشکل تأمین‌کننده را رفع کن.",
+  ]);
+  return late.length;
 }
 
 /** An order whose every line is an instant line that has been delivered becomes active on its own. */

@@ -115,6 +115,7 @@ create index if not exists ticket_messages_ticket on ticket_messages(ticket_id);
 alter table orders add column if not exists pay_method text not null default 'card';
 alter table order_lines add column if not exists seats int not null default 1;
 alter table order_lines add column if not exists ip text;
+alter table order_lines add column if not exists late_alerted_at timestamptz;
 create table if not exists products (
   id text primary key,
   data jsonb not null,

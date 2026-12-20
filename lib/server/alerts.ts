@@ -10,10 +10,10 @@
 export const alertsConfigured = () => !!(process.env.ALERT_TELEGRAM_TOKEN && process.env.ALERT_TELEGRAM_CHAT);
 
 /** Sends the alerts in one Telegram message. Never throws; returns whether it was delivered. */
-export async function sendAlerts(lines: string[]): Promise<boolean> {
+export async function sendAlerts(lines: string[], title = "⚠️ اک‌دراپ: همگام‌سازی تأمین‌کننده‌ها"): Promise<boolean> {
   if (!lines.length || !alertsConfigured()) return false;
   const base = (process.env.ALERT_TELEGRAM_API || "https://api.telegram.org").replace(/\/$/, "");
-  const text = ["⚠️ اک‌دراپ: همگام‌سازی تأمین‌کننده‌ها", "", ...lines.slice(0, 30), lines.length > 30 ? `… و ${lines.length - 30} مورد دیگر` : ""].join("\n").trim();
+  const text = [title, "", ...lines.slice(0, 30), lines.length > 30 ? `… و ${lines.length - 30} مورد دیگر` : ""].join("\n").trim();
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 10000);
   try {
@@ -26,4 +26,12 @@ export async function sendAlerts(lines: string[]): Promise<boolean> {
     console.error("alerts", (e as Error).message);
     return false;
   } finally { clearTimeout(t); }
+}
+
+/** One order event for the admin on Telegram (a receipt to check, a supplier purchase that failed), with a link to the
+ *  order in the panel. Never waits for Telegram and never throws. */
+export function orderAlert(title: string, orderCode: string, lines: string[]) {
+  if (!alertsConfigured()) return;
+  const site = (process.env.SITE_URL || "").replace(/\/$/, "");
+  void sendAlerts([`سفارش ${orderCode}`, ...lines, "", `${site}/admin/orders/${orderCode}`], title);
 }
