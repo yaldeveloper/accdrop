@@ -29,6 +29,14 @@ export function cleanPatch(id: string, isNew: boolean, b: { product?: Record<str
     out.family = fam || undefined;
   }
   if (p.hidden !== undefined) out.hidden = !!p.hidden;
+  if (p.links !== undefined) {
+    const l: NonNullable<Product["links"]> = {};
+    for (const [k, v] of Object.entries((p.links as Record<string, { src?: unknown; id?: unknown }>) ?? {})) {
+      const src = String(v?.src ?? ""), ext = String(v?.id ?? "").trim();
+      if (/^[a-z0-9]{1,12}\|[a-z]{2,10}$/.test(k) && k.split("|")[1] in DELIVERY && (src === "kp" || src === "irm") && /^[A-Za-z0-9_-]{1,40}$/.test(ext)) l[k] = { src, id: ext };
+    }
+    out.links = l;
+  }
   if (p.stockOut !== undefined) {
     const v = (Array.isArray(p.stockOut) ? p.stockOut : []).map(String).filter((x) => /^[a-z0-9]{1,12}\|[a-z]{2,10}$/.test(x) && x.split("|")[1] in DELIVERY);
     out.stockOut = [...new Set(v)].slice(0, 100);

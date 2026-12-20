@@ -9,8 +9,8 @@
 // Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and when a page
 // is served and the last run is older than SYNC_EVERY_MINUTES (default 20): the page asks /api/cron/sync in a request of
 // its own, never inside its render (lib/server/catalog.ts). Runs never overlap.
-import { ALL_PRODUCTS, optionLabel } from "@/lib/catalog";
-import { MAX_DROP, MAX_RISE, codeProduct, costRatio, slotPrice, type SupplyState } from "@/lib/catalog-sync";
+import { ALL_PRODUCTS, DELIVERY, optionLabel, type DeliveryType, type Product } from "@/lib/catalog";
+import { MAX_DROP, MAX_RISE, codeProduct, costRatio, linkKey, slotPrice, type SupplyState } from "@/lib/catalog-sync";
 import { alertsConfigured, sendAlerts } from "./alerts";
 import { cbConfigured, cbProducts } from "./canboso";
 import { db, dbUrl } from "./db";
@@ -24,7 +24,9 @@ export const syncEvery = () => Math.max(5, Number(process.env.SYNC_EVERY_MINUTES
 type Src = "ix" | "qd" | "cb" | "kp" | "irm";
 const SOURCES: Src[] = ["ix", "qd", "cb", "kp", "irm"];
 const SRC_NAME: Record<Src, string> = { ix: "Insight", qd: "QuickDigi", cb: "Canboso", kp: "KP AI", irm: "irMarket" };
-type Slot = { productId: string; plan: string; src: Src; extId: string };
+/** `plan` is the option key, or «plan~type» for an option the admin linked by hand (Product.links): those only follow the
+ *  supplier's stock, never its price, and are not bought automatically. */
+type Slot = { productId: string; plan: string; src: Src; extId: string; linked?: boolean };
 type Ext = { id: string; name: string; cost: number | null; available: boolean; stock: number | null; note?: string };
 
 export type SyncChange = { productId: string; plan: string; kind: "price" | "out" | "back" | "jump"; from?: number; to?: number };
@@ -51,6 +53,16 @@ async function slots(): Promise<Slot[]> {
       else if (irm) out.push({ productId: c.id, plan: k, src: "irm", extId: String(irm.id) });
       else continue;
       taken.add(`${c.id}|${k}`);
+    }
+  }
+  // Options the admin linked to a KP or irMarket product in the product panel.
+  if (dbUrl()) {
+    const sql = await db();
+    for (const r of await sql`select id, data from products`) {
+      const links = (r.data as { product?: Product })?.product?.links ?? {};
+      for (const [slot, l] of Object.entries(links)) {
+        if ((l.src === "kp" || l.src === "irm") && l.id) out.push({ productId: String(r.id), plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
+      }
     }
   }
   if (supplierConfigured()) for (const m of await supplierMap()) {
@@ -103,8 +115,9 @@ async function wallets(): Promise<SyncWallet[]> {
 }
 
 const optName = (productId: string, plan: string) => {
-  const p = codeProduct(productId);
-  return p ? `${p.name} (${optionLabel(p, plan)})` : productId;
+  const p = codeProduct(productId) ?? ALL_PRODUCTS.find((x) => x.id === productId);
+  const [k, t] = plan.split("~");
+  return p ? `${p.name} (${optionLabel(p, k)}${t ? ` • ${DELIVERY[t as DeliveryType]?.title ?? t}` : ""})` : productId;
 };
 const usd = (n?: number) => (n === undefined ? "?" : `$${n.toFixed(2)}`);
 
@@ -168,7 +181,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
       const key = `${s.productId}|${s.plan}`;
       const list = ext[s.src];
       if (!list) { keep.push(key); continue; } // supplier unreachable: keep the last known state
-      const code = codeProduct(s.productId)!;
+      const code = codeProduct(s.productId);
       const e = list.find((x) => x.id === s.extId);
       const cost = e?.cost ?? null;
       const available = !!e?.available;
@@ -179,7 +192,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
       const state: SupplyState[string][string] = {};
       if (cost) state.c = cost;
       if (out) state.o = 1;
-      if (s.src === "ix" && cost) {
+      if (s.src === "ix" && cost && code) {
         // Insight Store costs are not in code: the first cost seen is the one today's selling price was set for.
         // A new selling price in code starts over from the cost at that moment.
         const price = slotPrice(code, s.plan);
@@ -189,10 +202,10 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
       }
       summary.checked++;
       if (out) summary.out++;
-      const r = costRatio(code, s.plan, state);
+      const r = s.linked || !code ? 1 : costRatio(code, s.plan, state);
       const oldCost = same && old.cost !== null ? Number(old.cost) : null;
       if (same && Boolean(old.available) !== available) changes.push({ productId: s.productId, plan: s.plan, kind: available ? "back" : "out" });
-      if (cost && oldCost && Math.abs(cost - oldCost) >= 0.01) changes.push({ productId: s.productId, plan: s.plan, kind: r > MAX_RISE || r < MAX_DROP ? "jump" : "price", from: oldCost, to: cost });
+      if (!s.linked && cost && oldCost && Math.abs(cost - oldCost) >= 0.01) changes.push({ productId: s.productId, plan: s.plan, kind: r > MAX_RISE || r < MAX_DROP ? "jump" : "price", from: oldCost, to: cost });
       const changed = !same || Boolean(old.available) !== available || JSON.stringify(oldState) !== JSON.stringify(state);
       await sql`insert into supplier_stock (product_id, plan, src, ext_id, cost, available, stock, note, state, checked_at, changed_at)
         values (${s.productId}, ${s.plan}, ${s.src}, ${s.extId}, ${cost}, ${available}, ${e?.stock ?? null}, ${e ? e.note ?? null : "missing"}, ${sql.json(state as never)}, now(), now())
@@ -322,10 +335,10 @@ export async function auditReport() {
     };
   });
   const options = mapped.filter((s) => s.src === "kp" || s.src === "irm").map((s) => {
-    const code = codeProduct(s.productId)!;
+    const code = codeProduct(s.productId);
     const r = seenBy.get(`${s.src}|${s.extId}`);
     const st = stockBy.get(`${s.productId}|${s.plan}`);
-    const codeCost = (s.src === "kp" ? code.kp?.[s.plan]?.cost : code.irm?.[s.plan]?.cost) ?? null;
+    const codeCost = (s.src === "kp" ? code?.kp?.[s.plan]?.cost : code?.irm?.[s.plan]?.cost) ?? null;
     return {
       option: optName(s.productId, s.plan), src: s.src, extId: s.extId, supplierName: r?.name ?? null,
       gone: !r || (r.last_seen as Date).getTime() <= goneAfter(s.src),

@@ -1581,6 +1581,9 @@ footer h5.fa{font-family:inherit;letter-spacing:0;font-size:13px;direction:rtl}
 .ap-sw{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;align-items:start;cursor:pointer}
 .ap-sw input{width:18px;height:18px;margin-top:3px;accent-color:var(--lime)}
 .ap-sw b{display:block;font-size:14px;font-weight:500;color:var(--paper)}
+.ap-stock{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line, rgba(255,255,255,.08))}
+.ap-stock:first-of-type{border-top:0}
+.ap-stock select{max-width:100%}
 .ap-sw small{display:block;font-size:12px;line-height:1.8}
 .ap-tiers{display:grid;gap:8px;padding-inline-start:32px}
 .ap-tier{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--gray-d)}

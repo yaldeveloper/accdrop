@@ -66,7 +66,7 @@ function supplied(p: Product, s: SupplyState[string] | undefined): Product {
   const c = structuredClone(p);
   const out: string[] = [];
   for (const [k, x] of Object.entries(s)) {
-    if (c.plans[k]?.code === undefined) continue;
+    if (k.includes("~") || c.plans[k]?.code === undefined) continue; // «plan~type»: an admin link, see withStockOut
     const r = costRatio(p, k, x);
     if (x.o || r > MAX_RISE) { out.push(`${k}|code`); continue; }
     // A cost jump that looks like a broken feed (or none at all): keep the last price.
@@ -127,9 +127,14 @@ function merged(cur: Product, code: Product, x: CatalogPatch): Product {
   return next;
 }
 
-/** Adds the options the admin marked out of stock by hand to the ones the supplier sync marked. */
-function withStockOut(p: Product): Product {
-  const own = (p.stockOut ?? []).filter((s) => { const [k, t] = s.split("|"); return p.plans[k]?.[t as DeliveryType] !== undefined; });
+/** Supplier-state key of an option the admin linked to a supplier product (see Product.links): «plan~type». */
+export const linkKey = (slot: string) => slot.replace("|", "~");
+
+/** Adds to the options the supplier sync marked out: the ones the admin switched off by hand, and the linked ones whose
+ *  supplier product is out of stock. */
+function withStockOut(p: Product, s: SupplyState[string] | undefined): Product {
+  const linked = Object.keys(p.links ?? {}).filter((slot) => s?.[linkKey(slot)]?.o);
+  const own = [...(p.stockOut ?? []), ...linked].filter((x) => { const [k, t] = x.split("|"); return p.plans[k]?.[t as DeliveryType] !== undefined; });
   return own.length ? { ...p, out: [...new Set([...(p.out ?? []), ...own])] } : p;
 }
 
@@ -144,13 +149,13 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
   const next: Product[] = BASE.map((p) => {
     const cur = priced(supplied(p, supply[p.id]), rate);
     const x = byId.get(p.id);
-    return withStockOut(x ? { ...merged(cur, p, x), id: p.id } : cur);
+    return withStockOut(x ? { ...merged(cur, p, x), id: p.id } : cur, supply[p.id]);
   });
   for (const x of patches) {
     if (!x.isNew || BASE.some((p) => p.id === x.id)) continue;
     const p = x.product;
     if (!p.name || !p.plans || !p.category) continue;
-    next.push(withStockOut({ maker: "", monogram: p.name.slice(0, 2).toUpperCase(), etaMinutes: 15, description: "", use: "", includes: [], ...p, id: x.id } as Product));
+    next.push(withStockOut({ maker: "", monogram: p.name.slice(0, 2).toUpperCase(), etaMinutes: 15, description: "", use: "", includes: [], ...p, id: x.id } as Product, supply[x.id]));
   }
   ALL_PRODUCTS.splice(0, ALL_PRODUCTS.length, ...next);
   PRODUCTS.splice(0, PRODUCTS.length, ...next.filter((p) => !p.hidden));

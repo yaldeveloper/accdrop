@@ -73,6 +73,9 @@ export type Product = {
   /** Options the admin marked out of stock by hand, as «plan|type» (set from the product panel). For options nobody syncs:
    *  the ones delivered by hand or on the customer's own account. Added to `out`, so they can't be bought. */
   stockOut?: string[];
+  /** Supplier products the admin linked to options that no supplier fills automatically (delivered by hand or on the
+   *  customer's own account), keyed «plan|type». Their stock follows the supplier: out there means «ناموجود» here. */
+  links?: Record<string, { src: "kp" | "irm"; id: string }>;
 };
 
 export const CATEGORIES: Record<"all" | Category, string> = {

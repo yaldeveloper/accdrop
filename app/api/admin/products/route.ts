@@ -4,10 +4,21 @@ import { CONTENT } from "@/lib/content";
 import { loadCatalog, saveProduct } from "@/lib/server/catalog";
 import { cleanPatch } from "@/lib/server/product-input";
 import { body, fail, json, route, withAdmin } from "@/lib/server/http";
+import { db } from "@/lib/server/db";
+
+/** What KP AI and irMarket list (from the last supplier syncs), to link an option to one of their products. */
+const supplierList = async () => {
+  const sql = await db();
+  const rows = await sql`select src, ext_id, name, cost, available from supplier_seen
+    where src in ('kp', 'irm') and last_seen > (select max(last_seen) - interval '36 hours' from supplier_seen s2 where s2.src = supplier_seen.src)
+    order by src, name`;
+  return rows.map((r) => ({ src: r.src as "kp" | "irm", id: String(r.ext_id), name: String(r.name), cost: r.cost === null ? null : Number(r.cost), available: !!r.available }));
+};
 
 const snapshot = async (fresh = false) => {
   const patches = await loadCatalog(fresh);
-  return { products: ALL_PRODUCTS, content: CONTENT, edited: patches.map((x) => x.id), added: patches.filter((x) => x.isNew).map((x) => x.id) };
+  return { products: ALL_PRODUCTS, content: CONTENT, edited: patches.map((x) => x.id), added: patches.filter((x) => x.isNew).map((x) => x.id),
+    suppliers: await supplierList().catch(() => []) };
 };
 
 export const GET = route(async () => withAdmin(async () => json(await snapshot(true))));
