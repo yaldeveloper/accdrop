@@ -9,7 +9,7 @@ import { Icon } from "@/components/brand";
 import { fa, money } from "@/lib/format";
 import type { OrderStatus, Transfer } from "@/lib/account";
 
-type Data = { code: string; status: OrderStatus; total: number; card: { number: string; holder: string; bank: string }; transfer: Transfer | null };
+type Data = { code: string; status: OrderStatus; total: number; card: { number: string; holder: string; bank: string }; transfer: Transfer | null; payHours?: number };
 
 const toEn = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const groups = (n: string) => n.replace(/(\d{4})(?=\d)/g, "$1 ");
@@ -49,7 +49,7 @@ export default function TransferPage() {
     setD(r);
   }, [code]);
   useEffect(() => { if (ready && user) load(); }, [ready, user, load]);
-  useEffect(() => { if (d && d.status !== "pending" && d.status !== "canceled") router.replace(`/orders/${code}`); }, [d, code, router]);
+  useEffect(() => { if (d && d.status !== "pending") router.replace(`/orders/${code}`); }, [d, code, router]);
 
   if (!ready) return <div className="wrap od-wrap dash-wait" />;
   if (!user) return (
@@ -108,7 +108,7 @@ export default function TransferPage() {
               <span><b className="num">{money(d.total)}</b> <small>تومان</small></span>
               <span className="muted">معادل <span className="num">{money(d.total * 10)}</span> ریال • برای کپی بزن</span>
             </button>
-            <p className="muted c2c-note">مبلغ را کامل و یک‌جا بزن. بعد از واریز، از رسید بانک اسکرین‌شات بگیر.</p>
+            <p className="muted c2c-note">مبلغ را کامل و یک‌جا بزن. بعد از واریز، از رسید بانک اسکرین‌شات بگیر.{d.payHours ? <> رسید را تا {fa(d.payHours)} ساعت بعد از ثبت سفارش بفرست؛ بعد از آن سفارش لغو می‌شود چون قیمتش با نرخ روز عوض شده است.</> : null}</p>
             <button type="button" className="btn btn-paper btn-block" onClick={next}>واریز کردم، ادامه <Icon id="arrow" className="arrow" /></button>
           </section>
         ) : (

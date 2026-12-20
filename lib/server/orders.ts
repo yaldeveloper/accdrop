@@ -20,7 +20,7 @@ export function priceLines(input: LineInput[]): { lines: OrderLine[] } | { error
   const lines: OrderLine[] = [];
   for (const [i, l] of input.entries()) {
     const p = PRODUCTS.find((x) => x.id === l?.id);
-    if (!p || p.hidden || !(l.type in DELIVERY) || !sellable(p, l)) return { error: "bad_item", index: i };
+    if (!p || p.hidden || typeof l.type !== "string" || !Object.hasOwn(DELIVERY, l.type) || !sellable(p, l)) return { error: "bad_item", index: i };
     const seats = maxUnits(p) > 1 ? Math.trunc(Number(l.seats ?? 1)) : 1;
     if (!(seats >= 1 && seats <= maxUnits(p))) return { error: "bad_item", index: i };
     const ip = l.ip ? String(l.ip) : undefined;
@@ -38,11 +38,27 @@ export function priceLines(input: LineInput[]): { lines: OrderLine[] } | { error
   return { lines };
 }
 
+/** Hours a card order may wait for its receipt. After that it is canceled: its Toman price was fixed at the Tether rate
+ *  of the moment it was placed, and the supplier's price or stock may have moved since. */
+export const PAY_HOURS = Math.max(1, Number(process.env.ORDER_PAY_HOURS) || 24);
+
+/** Cancels card orders that never got a receipt within PAY_HOURS. A rejected receipt keeps the order open, so the
+ *  customer can send the right one. */
+export async function expireUnpaid(sql?: Sql) {
+  sql ??= await db();
+  await sql`update orders set status = 'canceled', admin_note = case when admin_note = '' then 'منقضی شد: رسیدی ثبت نشد' else admin_note end
+    where status = 'pending' and pay_method = 'card' and transfer is null and created_at < now() - make_interval(hours => ${PAY_HOURS})`;
+}
+
+/** The discount of a code that is active and has uses left. Orders still open with the code (waiting for payment or for
+ *  the receipt to be checked) hold a use, so a one-time code can't go on several orders at once. */
 export async function discountRate(code: string): Promise<number> {
   const c = code.trim().toUpperCase();
   if (!c) return 0;
   const sql = await db();
-  const [d] = await sql`select rate from discounts where code = ${c} and active and (max_uses is null or uses < max_uses)`;
+  await expireUnpaid(sql);
+  const [d] = await sql`select rate from discounts d where code = ${c} and active and (max_uses is null or uses
+    + (select count(*) from orders o where o.discount_code = d.code and o.status in ('pending', 'review'))::int < max_uses)`;
   return d ? Number(d.rate) : 0;
 }
 
@@ -86,9 +102,12 @@ export const asMethod = (m: unknown): PayMethod => (m === "crypto" ? m : "card")
 /** Where the customer pays: the card-to-card page, or the NOWPayments invoice. A free order is marked paid at once. */
 export async function payOrder(code: string, mobile: string, method: PayMethod = "card"): Promise<{ url: string } | { error: string }> {
   const sql = await db();
+  await expireUnpaid(sql);
   const [o] = await sql`select status, total from orders where code = ${code} and mobile = ${mobile}`;
   if (!o) return { error: "not_found" };
-  if (o.status !== "pending" && o.status !== "canceled") return { url: `/orders/${code}` };
+  // A canceled order (expired, or canceled by the admin) is not paid any more: its price is old. Order again.
+  if (o.status === "canceled") return { error: "expired" };
+  if (o.status !== "pending") return { url: `/orders/${code}` };
   if (Number(o.total) === 0) { await markPaid(code, "FREE"); return { url: `/orders/${code}` }; }
   if (method === "crypto") {
     if (!cryptoConfigured()) return { error: "crypto_unavailable" };
@@ -122,10 +141,11 @@ export async function submitTransfer(code: string, mobile: string, t: Partial<Tr
   if (t.receipt && !receipt) return { error: "bad_receipt" as const };
   if (!receipt && ref.length < 4) return { error: "no_receipt" as const };
   const sql = await db();
+  await expireUnpaid(sql);
   const res = await sql.begin(async (tx) => {
     const r = await tx`update orders set status = 'review',
         transfer = ${tx.json({ ...(ref ? { ref } : {}), receipt: !!receipt, at: new Date().toISOString() })}
-      where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status in ('pending', 'canceled') returning code, total`;
+      where code = ${code} and mobile = ${mobile} and pay_method = 'card' and status = 'pending' returning code, total`;
     if (!r.length) return { error: "not_pending" as const };
     if (receipt) await tx`insert into order_receipts (order_code, mime, data) values (${code}, ${receipt.mime}, ${receipt.data})
       on conflict (order_code) do update set mime = excluded.mime, data = excluded.data, created_at = now()`;
@@ -208,10 +228,12 @@ export async function fulfilInstant(sql: Sql, onlyOrder?: string) {
 
 /** Run by the scheduled sync: tries again every paid line still waiting for its automatic delivery (a supplier that was
  *  out of stock, unreachable or short of balance a moment ago), and alerts the admin once about each line that has
- *  waited more than LATE_MINUTES since payment (a supplier error was already alerted when it happened). */
+ *  waited more than LATE_MINUTES since payment (a supplier error was already alerted when it happened). Also cancels
+ *  card orders left unpaid past PAY_HOURS. */
 const LATE_MINUTES = 15;
 export async function retryWaitingLines() {
   const sql = await db();
+  await expireUnpaid(sql);
   await fulfilInstant(sql);
   const late = await sql`
     update order_lines l set late_alerted_at = now() from orders o

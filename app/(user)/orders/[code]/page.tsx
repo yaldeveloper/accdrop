@@ -21,7 +21,7 @@ export default function OrderPage() {
   const pay = async () => {
     setPaying(true);
     const r = await api<{ payUrl: string }>(`/api/orders/${encodeURIComponent(code)}/pay`, { method: "POST", body: {} });
-    if (!r.payUrl) { setPaying(false); notify("اتصال به پرداخت انجام نشد. دوباره امتحان کن."); return; }
+    if (!r.payUrl) { setPaying(false); notify(r.error === "expired" ? "مهلت پرداخت این سفارش تمام شده؛ از فروشگاه سفارش تازه ثبت کن." : "اتصال به پرداخت انجام نشد. دوباره امتحان کن."); return; }
     if (r.payUrl.startsWith("/")) router.push(r.payUrl); else window.location.href = r.payUrl;
   };
 

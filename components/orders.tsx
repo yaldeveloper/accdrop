@@ -78,8 +78,8 @@ export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: 
               : <p className="od-tip ok">همه‌چیز تحویل شد. راهنمای استفاده کنار هر مورد نوشته شده؛ مشکلی بود، تیکت بزن.</p>}
           </> : order.status === "refunded" ? <p className="muted od-tip">مبلغ این سفارش به کارتت برگشت داده شد.</p>
           : order.status === "review" ? <p className="od-tip">واریزت ثبت شد و در حال بررسی است. معمولاً کمتر از یک ساعت (در ساعت کاری پشتیبانی) طول می‌کشد؛ بعد از تأیید، سفارش خودکار تحویل می‌شود.</p> : <>
-            <p className="od-tip">{order.transfer?.rejected ? <>واریز قبلی تأیید نشد: {order.transfer.rejected}. اگر واریز کرده‌ای، اطلاعاتش را دوباره و دقیق ثبت کن یا تیکت بزن.</> : order.status === "pending" ? "این سفارش هنوز پرداخت نشده." : "پرداخت انجام نشد."}</p>
-            {onPay && <button className="btn btn-paper" onClick={onPay} disabled={paying}>{paying ? "صبر کن…" : <>پرداخت <span className="num">{money(order.total)}</span> تومان</>}</button>}
+            <p className="od-tip">{order.transfer?.rejected ? <>واریز قبلی تأیید نشد: {order.transfer.rejected}. اگر واریز کرده‌ای، اطلاعاتش را دوباره و دقیق ثبت کن یا تیکت بزن.</> : order.status === "pending" ? "این سفارش هنوز پرداخت نشده." : "این سفارش لغو شد یا مهلت پرداختش تمام شد. اگر واریز کرده‌ای تیکت بزن؛ وگرنه سفارش تازه ثبت کن."}</p>
+            {onPay && order.status === "pending" && <button className="btn btn-paper" onClick={onPay} disabled={paying}>{paying ? "صبر کن…" : <>پرداخت <span className="num">{money(order.total)}</span> تومان</>}</button>}
           </>}
         </div>
         <div className="od-card">
