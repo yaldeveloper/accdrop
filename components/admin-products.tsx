@@ -72,12 +72,14 @@ type Draft = {
   id: string; name: string; maker: string; category: Category; kind: ProductKind; axis: string; description: string; use: string;
   etaMinutes: string; includes: string; badge: string; family: string; tier: string; color: string; hidden: boolean; ip: boolean;
   types: DeliveryType[]; rows: Row[];
+  /** Options marked out of stock by hand, «plan|type». */
+  stockOut: string[];
   slug: string; faName: string; intro: string; forWho: string;
 };
 
 const BLANK: Draft = {
   id: "", name: "", maker: "", category: "ai", kind: "sub", axis: "", description: "", use: "", etaMinutes: "15", includes: "",
-  badge: "", family: "", tier: "", color: "", hidden: false, ip: false, types: ["own"],
+  badge: "", family: "", tier: "", color: "", hidden: false, ip: false, types: ["own"], stockOut: [],
   rows: [{ key: "1", label: "", prices: {} }, { key: "12", label: "", prices: {} }], slug: "", faName: "", intro: "", forWho: "",
 };
 
@@ -87,7 +89,7 @@ function toDraft(p: Product, c?: ProductContent): Draft {
   return {
     id: p.id, name: p.name, maker: p.maker, category: p.category, kind: p.kind ?? "sub", axis: p.axis ?? "", description: p.description, use: p.use,
     etaMinutes: String(p.etaMinutes), includes: p.includes.join("\n"), badge: p.badge ?? "", family: p.family ?? "", tier: p.tier ?? "", color: p.color ?? "", hidden: !!p.hidden, ip: !!p.ip,
-    types, rows: keys.map((k) => ({ key: k, label: p.labels?.[k] ?? "", prices: Object.fromEntries(types.map((t) => [t, p.plans[k]?.[t] ? String(p.plans[k]![t]) : ""])) })),
+    stockOut: p.stockOut ?? [], types, rows: keys.map((k) => ({ key: k, label: p.labels?.[k] ?? "", prices: Object.fromEntries(types.map((t) => [t, p.plans[k]?.[t] ? String(p.plans[k]![t]) : ""])) })),
     slug: c?.slug ?? "", faName: c?.faName ?? "", intro: c?.intro ?? "", forWho: (c?.forWho ?? []).join("\n"),
   };
 }
@@ -112,6 +114,8 @@ function toBody(d: Draft) {
       name: d.name, maker: d.maker, category: d.category, kind: d.kind, axis: d.axis, description: d.description, use: d.use,
       etaMinutes: Number(digits(d.etaMinutes)) || 0, includes: lines(d.includes), badge: d.badge, family: d.family, tier: d.tier, color: d.color || undefined,
       hidden: d.hidden, ip: d.ip, labels, plans,
+      // Only options that still exist; an option the sync marked out is not the admin's to switch.
+      stockOut: d.stockOut.filter((s) => { const [k, t] = s.split("|"); return plans[k]?.[t] !== undefined; }),
     },
     content: { slug: d.slug || undefined, faName: d.faName, intro: d.intro, forWho: lines(d.forWho) },
   };
@@ -233,6 +237,22 @@ export function AdminProduct({ id }: { id: string }) {
               ))}
               <button className="link ap-add" onClick={() => set({ rows: [...d.rows, { key: "", label: "", prices: {} }] })}>+ افزودن گزینه</button>
             </div>
+          </section>
+
+          <section className="dash-sec ap-sec">
+            <h2>موجودی</h2>
+            <p className="muted">گزینه‌هایی که خودکار از تأمین‌کننده خریده می‌شوند، موجودی‌شان خودش همگام می‌شود. بقیه (تحویل دستی یا روی اکانت مشتری) را اینجا خاموش کن تا در سایت «ناموجود» شوند و قابل خرید نباشند.</p>
+            {d.rows.filter((r) => r.key.trim()).flatMap((r) => d.types.filter((t) => Number(digits(r.prices[t] ?? "")) > 0).map((t) => {
+              const slot = `${r.key.trim().toLowerCase()}|${t}`;
+              const on = !d.stockOut.includes(slot);
+              const auto = !!(!isNew && t === "code" && product?.out?.includes(slot) && !product.stockOut?.includes(slot));
+              return (
+                <label key={slot} className="ap-sw"><input type="checkbox" checked={on && !auto} disabled={auto}
+                  onChange={(e) => set({ stockOut: e.target.checked ? d.stockOut.filter((x) => x !== slot) : [...d.stockOut, slot] })} />
+                  <span><b>{isSub && /^\d+$/.test(r.key.trim()) ? duration(r.key.trim()) : r.label || r.key} • {DELIVERY[t].title}</b>
+                    <small className="muted">{auto ? "نزد تأمین‌کننده ناموجود است (همگام‌سازی خودکار)" : on ? "موجود" : "ناموجود: قابل خرید نیست"}</small></span></label>
+              );
+            }))}
           </section>
 
           <section className="dash-sec ap-sec">

@@ -29,6 +29,10 @@ export function cleanPatch(id: string, isNew: boolean, b: { product?: Record<str
     out.family = fam || undefined;
   }
   if (p.hidden !== undefined) out.hidden = !!p.hidden;
+  if (p.stockOut !== undefined) {
+    const v = (Array.isArray(p.stockOut) ? p.stockOut : []).map(String).filter((x) => /^[a-z0-9]{1,12}\|[a-z]{2,10}$/.test(x) && x.split("|")[1] in DELIVERY);
+    out.stockOut = [...new Set(v)].slice(0, 100);
+  }
   if (p.ip !== undefined) out.ip = !!p.ip;
   if (p.color !== undefined) out.color = /^#[0-9a-fA-F]{6}$/.test(String(p.color)) ? String(p.color) : undefined;
   if (p.labels !== undefined) {

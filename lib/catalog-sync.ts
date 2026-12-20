@@ -127,6 +127,12 @@ function merged(cur: Product, code: Product, x: CatalogPatch): Product {
   return next;
 }
 
+/** Adds the options the admin marked out of stock by hand to the ones the supplier sync marked. */
+function withStockOut(p: Product): Product {
+  const own = (p.stockOut ?? []).filter((s) => { const [k, t] = s.split("|"); return p.plans[k]?.[t as DeliveryType] !== undefined; });
+  return own.length ? { ...p, out: [...new Set([...(p.out ?? []), ...own])] } : p;
+}
+
 /** Rebuilds PRODUCTS and CONTENT in place from the code defaults, the supplier sync and admin patches. `rate` (live
  *  Toman per USDT) reprices products that have `usdt` prices; an admin price edit still wins. Cheap to call repeatedly. */
 export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplyState = {}) {
@@ -138,13 +144,13 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
   const next: Product[] = BASE.map((p) => {
     const cur = priced(supplied(p, supply[p.id]), rate);
     const x = byId.get(p.id);
-    return x ? { ...merged(cur, p, x), id: p.id } : cur;
+    return withStockOut(x ? { ...merged(cur, p, x), id: p.id } : cur);
   });
   for (const x of patches) {
     if (!x.isNew || BASE.some((p) => p.id === x.id)) continue;
     const p = x.product;
     if (!p.name || !p.plans || !p.category) continue;
-    next.push({ maker: "", monogram: p.name.slice(0, 2).toUpperCase(), etaMinutes: 15, description: "", use: "", includes: [], ...p, id: x.id } as Product);
+    next.push(withStockOut({ maker: "", monogram: p.name.slice(0, 2).toUpperCase(), etaMinutes: 15, description: "", use: "", includes: [], ...p, id: x.id } as Product));
   }
   ALL_PRODUCTS.splice(0, ALL_PRODUCTS.length, ...next);
   PRODUCTS.splice(0, PRODUCTS.length, ...next.filter((p) => !p.hidden));
