@@ -10,7 +10,9 @@ import { api } from "./account";
 import { BrandLogo, Icon } from "./brand";
 import { useStore } from "./store";
 
-type Snapshot = { products: Product[]; content: Record<string, ProductContent>; edited: string[]; added: string[] };
+type SupplierItem = { src: "kp" | "irm"; id: string; name: string; cost: number | null; available: boolean };
+type Snapshot = { products: Product[]; content: Record<string, ProductContent>; edited: string[]; added: string[]; suppliers?: SupplierItem[] };
+const SRC_FA = { kp: "KP AI", irm: "irMarket" } as const;
 
 const KIND: Record<ProductKind, string> = { sub: "اشتراک ماهانه", gift: "گیفت‌کارت", account: "اکانت آماده", qty: "تعدادی (استارز…)" };
 const TYPES = Object.keys(DELIVERY) as DeliveryType[];
@@ -72,12 +74,16 @@ type Draft = {
   id: string; name: string; maker: string; category: Category; kind: ProductKind; axis: string; description: string; use: string;
   etaMinutes: string; includes: string; badge: string; family: string; tier: string; color: string; hidden: boolean; ip: boolean;
   types: DeliveryType[]; rows: Row[];
+  /** Options marked out of stock by hand, «plan|type». */
+  stockOut: string[];
+  /** Options linked to a supplier product, «plan|type» → «src:id». */
+  links: Record<string, string>;
   slug: string; faName: string; intro: string; forWho: string;
 };
 
 const BLANK: Draft = {
   id: "", name: "", maker: "", category: "ai", kind: "sub", axis: "", description: "", use: "", etaMinutes: "15", includes: "",
-  badge: "", family: "", tier: "", color: "", hidden: false, ip: false, types: ["own"],
+  badge: "", family: "", tier: "", color: "", hidden: false, ip: false, types: ["own"], stockOut: [], links: {},
   rows: [{ key: "1", label: "", prices: {} }, { key: "12", label: "", prices: {} }], slug: "", faName: "", intro: "", forWho: "",
 };
 
@@ -87,7 +93,7 @@ function toDraft(p: Product, c?: ProductContent): Draft {
   return {
     id: p.id, name: p.name, maker: p.maker, category: p.category, kind: p.kind ?? "sub", axis: p.axis ?? "", description: p.description, use: p.use,
     etaMinutes: String(p.etaMinutes), includes: p.includes.join("\n"), badge: p.badge ?? "", family: p.family ?? "", tier: p.tier ?? "", color: p.color ?? "", hidden: !!p.hidden, ip: !!p.ip,
-    types, rows: keys.map((k) => ({ key: k, label: p.labels?.[k] ?? "", prices: Object.fromEntries(types.map((t) => [t, p.plans[k]?.[t] ? String(p.plans[k]![t]) : ""])) })),
+    stockOut: p.stockOut ?? [], links: Object.fromEntries(Object.entries(p.links ?? {}).map(([k, l]) => [k, `${l.src}:${l.id}`])), types, rows: keys.map((k) => ({ key: k, label: p.labels?.[k] ?? "", prices: Object.fromEntries(types.map((t) => [t, p.plans[k]?.[t] ? String(p.plans[k]![t]) : ""])) })),
     slug: c?.slug ?? "", faName: c?.faName ?? "", intro: c?.intro ?? "", forWho: (c?.forWho ?? []).join("\n"),
   };
 }
@@ -112,6 +118,10 @@ function toBody(d: Draft) {
       name: d.name, maker: d.maker, category: d.category, kind: d.kind, axis: d.axis, description: d.description, use: d.use,
       etaMinutes: Number(digits(d.etaMinutes)) || 0, includes: lines(d.includes), badge: d.badge, family: d.family, tier: d.tier, color: d.color || undefined,
       hidden: d.hidden, ip: d.ip, labels, plans,
+      // Only options that still exist; an option the sync marked out is not the admin's to switch.
+      stockOut: d.stockOut.filter((s) => { const [k, t] = s.split("|"); return plans[k]?.[t] !== undefined; }),
+      links: Object.fromEntries(Object.entries(d.links).filter(([s, v]) => { const [k, t] = s.split("|"); return v && plans[k]?.[t] !== undefined; })
+        .map(([s, v]) => [s, { src: v.split(":")[0], id: v.split(":").slice(1).join(":") }])),
     },
     content: { slug: d.slug || undefined, faName: d.faName, intro: d.intro, forWho: lines(d.forWho) },
   };
@@ -233,6 +243,40 @@ export function AdminProduct({ id }: { id: string }) {
               ))}
               <button className="link ap-add" onClick={() => set({ rows: [...d.rows, { key: "", label: "", prices: {} }] })}>+ افزودن گزینه</button>
             </div>
+          </section>
+
+          <section className="dash-sec ap-sec">
+            <h2>موجودی</h2>
+            <p className="muted">گزینه‌هایی که خودکار از تأمین‌کننده خریده می‌شوند، موجودی‌شان خودش همگام می‌شود. برای بقیه (تحویل دستی یا روی اکانت مشتری) محصول متناظر KP یا irMarket را انتخاب کن تا موجودی‌شان هم هر ۵ دقیقه خودکار همگام شود؛ یا با کلید، دستی خاموششان کن.</p>
+            {d.rows.filter((r) => r.key.trim()).flatMap((r) => d.types.filter((t) => Number(digits(r.prices[t] ?? "")) > 0).map((t) => {
+              const slot = `${r.key.trim().toLowerCase()}|${t}`;
+              const on = !d.stockOut.includes(slot);
+              const code = !isNew && t === "code" && !!(product?.kp?.[r.key.trim()] || product?.irm?.[r.key.trim()]);
+              const link = d.links[slot] ?? "";
+              const item = data?.suppliers?.find((x) => `${x.src}:${x.id}` === link);
+              const auto = !!(!isNew && product?.out?.includes(slot) && !product.stockOut?.includes(slot));
+              const label = `${isSub && /^\d+$/.test(r.key.trim()) ? duration(r.key.trim()) : r.label || r.key} • ${DELIVERY[t].title}`;
+              const note = code ? (auto ? "نزد تأمین‌کننده ناموجود است (خرید و همگام‌سازی خودکار)" : "خرید و موجودی خودکار از تأمین‌کننده")
+                : auto ? `نزد ${item ? SRC_FA[item.src] : "تأمین‌کننده"} ناموجود است (همگام‌سازی خودکار)`
+                : on ? (link ? "موجود؛ همراه تأمین‌کننده همگام می‌شود" : "موجود؛ به تأمین‌کننده‌ای وصل نیست") : "ناموجود: دستی خاموش شده";
+              return (
+                <div key={slot} className="ap-stock">
+                  <label className="ap-sw"><input type="checkbox" checked={on && !auto} disabled={auto || code}
+                    onChange={(e) => set({ stockOut: e.target.checked ? d.stockOut.filter((x) => x !== slot) : [...d.stockOut, slot] })} />
+                    <span><b>{label}</b><small className="muted">{note}</small></span></label>
+                  {!code && (
+                    <select className="adm-in" value={link} aria-label={`محصول تأمین‌کننده برای ${label}`}
+                      onChange={(e) => set({ links: { ...d.links, [slot]: e.target.value } })}>
+                      <option value="">به تأمین‌کننده وصل نیست</option>
+                      {link && !item && <option value={link}>{link} (در آخرین لیست نبود)</option>}
+                      {(data?.suppliers ?? []).map((x) => (
+                        <option key={`${x.src}:${x.id}`} value={`${x.src}:${x.id}`}>{SRC_FA[x.src]} • {x.name}{x.cost ? ` • $${x.cost}` : ""}{x.available ? "" : " • ناموجود"}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              );
+            }))}
           </section>
 
           <section className="dash-sec ap-sec">
