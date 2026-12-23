@@ -73,6 +73,8 @@ export async function register(mobile: string, password: string, name: string): 
     insert into users (mobile, name, password_hash) values (${mobile}, ${name.slice(0, 80)}, ${pw})
     on conflict (mobile) do update set password_hash = excluded.password_hash, name = case when users.name = '' then excluded.name else users.name end
       where users.password_hash is null and not users.blocked
+        -- Verified by Telegram: only its owner may set the password, from the bot (lib/server/bot).
+        and not exists (select 1 from bot_chats b where b.mobile = users.mobile)
     returning mobile`;
   if (!u) return { ok: false, error: "exists" };
   await startSession(mobile);
