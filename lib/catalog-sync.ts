@@ -7,7 +7,7 @@
 // code are never hidden by an old edit. Fields the code did not touch keep the admin's value.
 import { ALL_PRODUCTS, PRODUCTS, planAt, type DeliveryType, type Product } from "./catalog";
 import { CODE_PRODUCTS } from "./catalog/source";
-import { publicProduct, type PublicCatalog } from "./catalog/public";
+import { publicProduct, stubProduct, type PublicCatalog } from "./catalog/public";
 import { CONTENT, type ProductContent } from "./content";
 
 export type CatalogPatch = {
@@ -184,7 +184,7 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
 
 /** The catalog as it stands now, for the browser. */
 export const publicCatalog = (): PublicCatalog => ({
-  products: ALL_PRODUCTS.map(publicProduct),
+  products: ALL_PRODUCTS.map((p) => (p.hidden ? stubProduct(p) : publicProduct(p))),
   content: Object.fromEntries(Object.entries(CONTENT).filter(([k, c]) => !eq(c, BASE_CONTENT[k]))),
 });
 
