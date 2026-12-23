@@ -4,14 +4,14 @@ import { brandOf, familySoldOut, kindOf, listed, planKeys, type Product } from "
 import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
+import { heroSlides } from "@/lib/hero";
 import { logoOf } from "@/lib/logos";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
-import { BudgetFinder } from "@/components/budget-finder";
 import { GiftPicker } from "@/components/gift-picker";
-import { HeroSlides } from "@/components/hero-slides";
+import { HeroWall } from "@/components/hero-wall";
 import { ProductGrid } from "@/components/product-card";
 import { ProductLogo } from "@/components/ui";
 import { untimed } from "@/lib/terms";
@@ -41,10 +41,7 @@ export default async function Home() {
     const items = titled.filter((p) => shelfOf(p) === c.key);
     return { ...c, from: items.length ? Math.min(...items.map((p) => cardPrice(p).price)) : null, marks: items.filter((p, i) => logoOf(p) && items.findIndex((x) => logoOf(x) === logoOf(p)) === i).slice(0, 3) };
   });
-  // One slide per kind of service, so the hero shows how wide the shop is.
-  const slides = [...top, ...titled].filter((p, i, a) => a.findIndex((x) => shelfOf(x) === shelfOf(p)) === i && !["gift", "other"].includes(shelfOf(p)) && logoOf(p)).slice(0, 3);
   const gifts = open.filter((p) => kindOf(p) === "gift");
-  const budget = titled.filter((p) => kindOf(p) !== "gift");
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[0], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = { "@context": "https://schema.org", "@graph": [
     { "@type": "Organization", "@id": "https://accdrop.ir/#org", name: "AccDrop", alternateName: "اک‌دراپ", url: "https://accdrop.ir/", logo: "https://accdrop.ir/brand/wordmark.svg", email: "hello@accdrop.ir" },
@@ -54,10 +51,10 @@ export default async function Home() {
   return (
     <main className="home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-      <HeroSlides ids={slides.map((p) => p.id)} />
+      <HeroWall slides={heroSlides([...new Set([...top, ...titled])])} />
       <div className="wrap">
         <section className="sec sec-first" aria-labelledby="cat-h">
-          <div className="sec-h"><h2 id="cat-h">چه سرویسی لازم دارید؟</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
+          <div className="sec-h"><h2 id="cat-h">همه دسته‌بندی‌ها</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
           <ul className={`cats ${cats.length % 2 ? "cats-odd" : ""}`}>{cats.map((c) => (
             <li key={c.key}><Link href={`/services?c=${c.key}`}>
               <span className="cat-m" aria-hidden="true">{c.marks.length ? c.marks.map((p) => <ProductLogo key={p.id} id={p.id} size={34} />) : <Icon id={SHELF_ICON[c.key]} />}</span>
@@ -77,7 +74,6 @@ export default async function Home() {
         </section>
 
         {gifts.length > 0 && <GiftPicker ids={gifts.map((p) => p.id)} />}
-        {budget.length > 3 && <BudgetFinder ids={budget.map((p) => p.id)} />}
 
         <section className="sec trust trust-lime" aria-labelledby="t-h">
           <h2 id="t-h">خرید از اک‌دراپ چگونه انجام می‌شود؟</h2>
