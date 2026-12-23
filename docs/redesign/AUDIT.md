@@ -19,6 +19,11 @@ and conversion, **P2** visual consistency, **P3** enhancements.
 | 0.2 | Footer lists «USDT · BTC · TRX» as payment methods on every page, but crypto only exists when NOWPayments keys are set (they are not in production). A non-working payment method is advertised. | `components/sections.tsx` Footer | Payment methods come from the server's real configuration. |
 | 0.3 | Delivered secrets (account passwords, codes) are printed in clear on the order page as soon as it opens, also on a shared or projected screen. | `components/orders.tsx` | Hidden by default, revealed per line, copy button. |
 | 0.4 | Dead purchase path: `completeOrder()` creates a random fake order code (`AD-4xxxx`) and the «product» drawer can add items without the product page's stock check. Not reachable today, but a trap. | `components/store.tsx`, `components/sheet.tsx` | Removed. |
+| 0.5 | The «email and password» a customer gives for account activation was lower-cased and saved as their profile email, so a password with a capital letter reached the team wrong. | `components/account.tsx`, `lib/server/orders.ts` | Two fields; stored exactly as typed; never kept as the profile email or in the browser. |
+| 0.6 | A price that moved between opening checkout and ordering was charged without telling the customer. | `/api/orders` | The browser sends the price it showed; a difference stops the order and asks for confirmation. |
+| 0.7 | A double tap or a retry on a slow connection placed two orders. | `/api/orders` | An identical unpaid order from the last two minutes is reopened. |
+| 0.8 | The terms page claimed payment through a bank gateway, which does not exist, and still held placeholder text. | `app/terms` | Rewritten to what the shop does. |
+| 0.9 | `/login?next=` accepted other sites (open redirect). | `app/(user)/login` | Internal paths only. |
 
 ## P1
 | # | Problem | Fix |
@@ -32,6 +37,8 @@ and conversion, **P2** visual consistency, **P3** enhancements.
 | 1.7 | Category «کار، طراحی و یادگیری» holds 19 unrelated items (VPNs, iTunes cards, Windows keys, Telegram Premium, Coursera). | Display categories derived from each product (AI, design, learning, software, VPN, music, social, gift cards, other); old `?c=` links still work. |
 | 1.8 | Catalog cannot filter by availability, price or delivery, and filters are not in the URL except category and query. | Filter sheet with availability, price range, delivery, sort; all in the URL. |
 | 1.9 | Cards don't show duration or a clear action; sold-out cards mix with available ones on the home rails. | New card: logo, name, use, duration, delivery, price, action; sold-out last and greyed with «ناموجود». |
+| 1.10 | A 7-day plan counted as 210 days in the customer's account, and products imported from a supplier showed «یک ماهه» although nobody stated a duration. | `lib/terms.ts`: duration comes from the plan's label; without one, none is shown. |
+| 1.11 | «تحویل خودکار / فوری» slogans contradicted the delivery times beside them. | Delivery time comes from the product's own data only. |
 
 ## P2
 - Dark marketing look with light «sheets» sliding over it; 20 stacked CSS layers (`v3`…`v20`) in a 197 KB `globals.css` with conflicting rules.

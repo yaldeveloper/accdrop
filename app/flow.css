@@ -2,6 +2,7 @@
 
 .user-main{padding-bottom:24px}
 .user-main>.wrap{padding-block:4px 0}
+.user-main.adm-root{padding-block:32px 80px}
 .narrow{max-width:calc(680px + 2*var(--gut))}
 .co2-wait{display:grid;gap:16px;padding-block:32px!important}.co2-wait .sk{height:180px}
 .user-main .narrow>.empty-st{margin-top:24px}
@@ -86,7 +87,7 @@
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .chips button{min-height:44px;padding-inline:16px;border:1px solid var(--line-2);border-radius:99px;background:var(--card);font-size:var(--f-s);font-weight:500}
 .chips .on{background:var(--text);border-color:var(--text);color:#fff}
-.od-h{display:flex;align-items:center;justify-content:space-between;gap:12px}.od-h .bdg{font-size:14px;padding:5px 14px}
+.od-h{display:flex;align-items:center;justify-content:space-between;gap:12px}.od-h h1 .en{white-space:nowrap}.od-h .bdg{font-size:14px;padding:5px 14px}
 .od-g{display:grid;gap:16px}
 .od-st{order:-1;display:grid;gap:18px;align-content:start}.od-items>ul{margin-top:12px}
 .od-items>ul>li{display:grid;gap:14px;padding-block:18px;border-top:1px solid var(--line)}

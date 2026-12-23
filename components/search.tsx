@@ -53,7 +53,7 @@ export function SearchDialog() {
     <Dialog open={searchOpen} onClose={close} label="جستجوی سرویس" kind="search" focusRef={input}>
       <form className="sr-in" role="search" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Icon id="search" />
-        <input ref={input} type="search" enterKeyHint="search" placeholder="نام سرویس، فارسی یا انگلیسی" autoComplete="off" value={query}
+        <input ref={input} type="text" inputMode="search" enterKeyHint="search" placeholder="نام سرویس، فارسی یا انگلیسی" autoComplete="off" value={query}
           onChange={(e) => { setQuery(e.target.value); setAct(-1); }} onKeyDown={onKey} aria-label="جستجوی سرویس"
           role="combobox" aria-expanded={found.length > 0} aria-controls="sr-list" aria-activedescendant={found[act] ? `sr-${found[act].id}` : undefined} />
         <button type="button" className="btn btn-text btn-sm" onClick={close}>بستن</button>

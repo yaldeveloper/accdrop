@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { axisOf, bulkOff, isOut, isSub, kindOf, linePrice, MAX_QTY, optionLabel, planKeys, productById, sellable, type Product, type Selection } from "@/lib/catalog";
+import { axisOf, bulkOff, deliveryOf, isOut, isSub, kindOf, linePrice, MAX_QTY, optionLabel, planKeys, productById, sellable, type Product, type Selection } from "@/lib/catalog";
 import { productHref } from "@/lib/content";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { fa, money } from "@/lib/format";
-import { termOf } from "@/lib/terms";
+import { termOf, untimed } from "@/lib/terms";
 import { cheapest, versionsOf, type Offer, type Version } from "@/lib/versions";
 import { itemOf, track } from "@/lib/analytics";
 import { Icon } from "./brand";
@@ -141,7 +141,7 @@ export function Configurator({ product }: { product: Product }) {
 
       <div className="cf-sum">
         <dl className="cf-f" aria-live="polite">
-          {!showPlans && isSub(p) && <div><dt>مدت</dt><dd>{termOf(p, sel.plan)}</dd></div>}
+          {!showPlans && isSub(p) && !untimed(p, sel.plan) && <div><dt>مدت</dt><dd>{termOf(p, sel.plan)}</dd></div>}
           <div><dt>دریافت</dt><dd>{showOffers ? receive.title : <>{version.offers[0]?.title ?? receive.title}<small>{version.offers[0]?.detail ?? receive.detail}</small></>}</dd></div>
           <div><dt>زمان تحویل</dt><dd>{whenOf(p, sel.type)}<small>پس از تأیید پرداخت</small></dd></div>
           <div><dt>گارانتی</dt><dd className={`w-${warranty.level}`}>{warranty.label}<small>{warranty.note}</small></dd></div>
@@ -166,7 +166,7 @@ export function Configurator({ product }: { product: Product }) {
 
       {!out && (
         <div className={`buybar2 ${ctaSeen ? "off" : ""}`} inert={ctaSeen} role="region" aria-label="خرید">
-          <div><small>{showVersions ? <><bdi className="en">{version.name}</bdi>، </> : null}{termOf(p, sel.plan)}</small><Price value={price} /></div>
+          <div><small>{showVersions ? <><bdi className="en">{version.name}</bdi>، </> : null}{termOf(p, sel.plan) || deliveryOf(p, sel.type).title}</small><Price value={price} /></div>
           <button type="button" className="btn btn-main" onClick={buy} data-busy={going} disabled={going}>خرید و ادامه</button>
         </div>
       )}

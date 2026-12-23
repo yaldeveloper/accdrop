@@ -280,7 +280,7 @@ export async function requestCancel(code: string, mobile: string, reason: string
   });
   orderAlert("↩️ اک‌دراپ: مشتری قبل از تحویل انصراف داد", code, [
     `مبلغ: ${o.total.toLocaleString("en-US")} تومان • وضعیت: ${o.status}`, why ? `دلیل: ${why}` : "",
-    "تحویل خودکار این سفارش متوقف شد. مبلغ را برگردان و در پنل «بازپرداخت شد» بزن.",
+    "تحویل خودکار این سفارش متوقف شد. مبلغ را برگردان و در پنل «بازگشت وجه» بزن.",
   ].filter(Boolean));
   return { ok: true as const, ticket: "id" in t ? t.id : null };
 }

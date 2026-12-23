@@ -22,6 +22,8 @@ html{background:var(--bg);scroll-padding-top:calc(var(--hd-h) + 16px);scrollbar-
 html:has(dialog[open]){overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Vazirmatn Variable","Inter Variable",system-ui,sans-serif;font-size:var(--f-m);line-height:1.75;font-weight:400;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
 body *,body *::before,body *::after{box-sizing:border-box}
+/* In a low layer, so any class (the admin panel's included) wins over an element default. */
+@layer reset{
 :where(h1,h2,h3,h4,h5,p,ul,ol,dl,dd,figure,fieldset,blockquote){margin:0;padding:0}
 :where(ul,ol){list-style:none}
 :where(fieldset){border:0;min-width:0}
@@ -31,6 +33,7 @@ h1{font-size:var(--f-h1)}h2{font-size:var(--f-h2)}h3{font-size:var(--f-h3)}
 :where(button){cursor:pointer;background:none;border:0;padding:0}
 :where(a){color:inherit;text-decoration:none}
 :where(img,svg){display:block;flex:none}
+}
 ::selection{background:var(--brand);color:var(--text)}
 :focus-visible{outline:2px solid var(--text);outline-offset:2px;border-radius:4px}
 .on-dark :focus-visible{outline-color:var(--brand)}
@@ -88,7 +91,7 @@ input.ltr,.ltr{direction:ltr;text-align:left}
 .optn .pr{font-weight:600;font-size:var(--f-s);white-space:nowrap}
 .optn.on{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}
 .optn.on .dot{border-color:var(--text);background:var(--brand)}.optn.on .dot::after{background:var(--text)}
-.optn.off{background:var(--sunk);color:var(--text-3);cursor:not-allowed}.optn.off .tx small,.optn.off .pr{color:var(--text-3)}
+.optn.off{background:var(--sunk);color:var(--text-2);cursor:not-allowed}.optn.off .tx small,.optn.off .pr{color:var(--text-2)}
 .optn:has(:focus-visible){outline:2px solid var(--text);outline-offset:2px}
 @media (hover:hover){.optn:not(.off,.on):hover{border-color:var(--field)}}
 

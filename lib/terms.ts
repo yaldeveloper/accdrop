@@ -6,7 +6,11 @@ import { duration, fa } from "./format";
 const EN = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 
 /** Days one option covers, or null when it has no end (a permanent licence) or no duration at all (a gift card). */
+/** Products imported from a supplier carry their own name as the option's label: nobody has stated a duration, so none is shown. */
+export const untimed = (p: Product, plan: string) => isSub(p) && !!p.labels?.[plan] && p.labels[plan].trim() === p.name.trim();
+
 export function daysOf(p: Product, plan: string): number | null {
+  if (untimed(p, plan)) return null;
   const label = p.labels?.[plan] ?? "";
   if (/دائمی|مادام/.test(label)) return null;
   const d = EN(label).match(/(\d+)\s*روز/);
@@ -15,8 +19,9 @@ export function daysOf(p: Product, plan: string): number | null {
   return isSub(p) && months > 0 && months <= 60 ? months * 30 : null;
 }
 
-/** «یک‌ماهه», «۷ روزه», «دائمی»; for anything without a duration, the option's own name («$25»). */
+/** «یک‌ماهه», «۷ روزه», «دائمی»; for anything without a duration, the option's own name («$25»). Empty when no duration was stated. */
 export function termOf(p: Product, plan: string): string {
+  if (untimed(p, plan)) return "";
   const label = p.labels?.[plan];
   if (label && /روز|دائمی|مادام/.test(label)) return label;
   return isSub(p) && Number(plan) > 0 ? duration(plan) : optionLabel(p, plan);

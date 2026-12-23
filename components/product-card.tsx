@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { cardHref, nameOf, useOf } from "@/lib/cards";
-import { familySoldOut, type Product } from "@/lib/catalog";
-import { termRange, waysOf, WAYS } from "@/lib/terms";
-import { cardPrice } from "@/lib/versions";
+import { deliveryTypes, familySoldOut, isOut, planKeys, type Product } from "@/lib/catalog";
+import { termRange, wayOf, waysOf, WAYS } from "@/lib/terms";
+import { cardPrice, onlyOpen } from "@/lib/versions";
 import { itemOf, track } from "@/lib/analytics";
 import { Price, ProductLogo } from "./ui";
 import { Icon } from "./brand";
@@ -13,7 +13,8 @@ import { Icon } from "./brand";
 export function ProductCard({ p, list, index }: { p: Product; list: string; index?: number }) {
   const out = familySoldOut(p);
   const { price, from } = cardPrice(p);
-  const ways = waysOf(p);
+  const only = onlyOpen(p);
+  const ways = only ? [...new Set(deliveryTypes(only).filter((t) => planKeys(only).some((m) => only.plans[m]?.[t] && !isOut(only, m, t))).map((t) => wayOf(only, t)))] : waysOf(p);
   const term = termRange(p);
   return (
     <Link className={`pc ${out ? "pc-out" : ""}`} href={cardHref(p)}

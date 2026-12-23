@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { isSub, optionLabel, productById } from "@/lib/catalog";
+import { deliveryOf, isSub, optionLabel, productById } from "@/lib/catalog";
+import { untimed } from "@/lib/terms";
 import { productHref } from "@/lib/content";
 import { daysLeft, isPaid, passWindow, stageOf, type Order, type OrderLine } from "@/lib/account";
 import { fa, faDate } from "@/lib/format";
@@ -31,14 +32,14 @@ export function SubCard({ h }: { h: Held }) {
   const bought = h.order.paidAt ?? h.order.createdAt;
   return (
     <article className="sub">
-      <header><ProductLogo id={p.id} size={48} /><div><h3><bdi>{p.name}</bdi></h3><small>{optionLabel(p, h.line.plan)}</small></div>
+      <header><ProductLogo id={p.id} size={48} /><div><h3><bdi>{p.name}</bdi></h3><small>{untimed(p, h.line.plan) ? deliveryOf(p, h.line.type).title : optionLabel(p, h.line.plan)}</small></div>
         <span className={`bdg ${!h.delivered ? "info" : ended ? "" : soon ? "warn" : "ok"}`}>{!h.delivered ? "در حال آماده‌سازی" : ended ? "پایان‌یافته" : soon ? "رو به پایان" : "تحویل شده"}</span></header>
       {h.delivered && h.end !== null && !ended && (
         <div className="sub-t"><p><b className="num">{fa(h.left)}</b> روز باقی‌مانده</p><div className="bar" aria-hidden="true"><i style={{ width: `${Math.max(3, Math.min(100, (h.left / h.total) * 100))}%` }} /></div></div>
       )}
       <dl>
         <div><dt>تاریخ خرید</dt><dd>{faDate(bought, false)}</dd></div>
-        {h.delivered && <div><dt>{h.exact ? "پایان اشتراک" : "پایان تقریبی"}</dt><dd>{h.end === null ? "بدون تاریخ پایان" : faDate(h.end, false)}</dd></div>}
+        {h.delivered && <div><dt>{h.exact ? "پایان اشتراک" : "پایان تقریبی"}</dt><dd>{untimed(p, h.line.plan) ? "ثبت نشده" : h.end === null ? "بدون تاریخ پایان" : faDate(h.end, false)}</dd></div>}
         <div><dt>گارانتی</dt><dd>{warrantyOf(p, h.line.plan).label}</dd></div>
       </dl>
       {h.delivered && !h.exact && h.end !== null && <small className="muted">از زمان تحویل محاسبه شده است؛ اگر کد را دیرتر فعال کرده باشید، پایان دوره هم دیرتر است.</small>}

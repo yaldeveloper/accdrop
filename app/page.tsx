@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 /** Curated order for the shortcuts and, until there are enough real sales to rank, for the first products. */
 const PICKS = ["chatgpt", "gemini", "claude-pro-renew", "canva-pro", "capcut", "spotify", "tgpremium", "perplexity", "linkedin", "microsoft-365", "duolingo", "itunes-us"];
-const SHORT: Record<string, string> = { "claude-pro-renew": "Claude", "canva-pro": "Canva", capcut: "CapCut", spotify: "Spotify", tgpremium: "Telegram", "microsoft-365": "Microsoft", duolingo: "Duolingo", linkedin: "LinkedIn", perplexity: "Perplexity" };
+const SHORT: Record<string, string> = { chatgpt: "ChatGPT", gemini: "Gemini", "claude-pro-renew": "Claude", "canva-pro": "Canva", capcut: "CapCut", spotify: "Spotify", tgpremium: "Telegram", "microsoft-365": "Microsoft", duolingo: "Duolingo", linkedin: "LinkedIn", perplexity: "Perplexity" };
 
 export default async function Home() {
   await loadCatalog();

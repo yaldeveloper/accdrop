@@ -16,7 +16,7 @@ import { Dialog, DialogHead, EmptyState } from "./ui";
 import { TrackList } from "./track";
 
 /** The address holds the whole state (?c=ai&q=…&stock=1&min=&max=&way=own&sort=cheap), so a list can be shared and Back returns to it. */
-function read(sp: URLSearchParams, canRank: boolean): Filters {
+function read(sp: Pick<URLSearchParams, "get">, canRank: boolean): Filters {
   const n = (k: string) => Math.max(0, Math.trunc(Number(sp.get(k)) || 0));
   const way = sp.get("way"), sort = sp.get("sort");
   return {
@@ -45,8 +45,17 @@ function priceSteps() {
   return [...new Set([0.25, 0.5, 0.75].map((q) => nice(prices[Math.floor(prices.length * q)])))];
 }
 
+type Params = Pick<URLSearchParams, "get" | "toString">;
 export function ServiceBrowser({ popular }: { popular: string[] }) {
-  const params = useSearchParams();
+  return <Browser params={useSearchParams()} popular={popular} />;
+}
+/** The unfiltered page as static HTML: crawlers read it, and the list is on screen before the address is known. */
+export function ServiceBrowserShell({ popular }: { popular: string[] }) {
+  return <Browser params={NO_PARAMS} popular={popular} />;
+}
+const NO_PARAMS = new URLSearchParams();
+
+function Browser({ params, popular }: { params: Params; popular: string[] }) {
   const canRank = popular.length >= 4;
   const [f, setF] = useState<Filters>(() => read(params, canRank));
   const [sheet, setSheet] = useState(false);

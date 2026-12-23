@@ -5,8 +5,7 @@ import { fa } from "@/lib/format";
 import { shelves } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
-import { ServiceBrowser } from "@/components/browser";
-import { ProductGrid } from "@/components/product-card";
+import { ServiceBrowser, ServiceBrowserShell } from "@/components/browser";
 import { Crumbs } from "@/components/ui";
 
 export const revalidate = 60;
@@ -27,8 +26,7 @@ export default async function ServicesPage() {
     <main className="wrap cat-pg">
       <Crumbs items={[["سرویس‌ها"]]} />
       <h1>همه سرویس‌ها</h1>
-      {/* The plain list is what crawlers and visitors without JavaScript get. */}
-      <Suspense fallback={<ProductGrid items={listed()} list="services" />}><ServiceBrowser popular={popular} /></Suspense>
+      <Suspense fallback={<ServiceBrowserShell popular={popular} />}><ServiceBrowser popular={popular} /></Suspense>
     </main>
   );
 }

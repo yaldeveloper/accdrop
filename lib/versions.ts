@@ -46,6 +46,11 @@ export function entryVariant(p: Product): Product {
   const open = variantsOf(p).filter((v) => !soldOut(v));
   return open.length ? open.reduce((a, b) => (minPrice(b) < minPrice(a) ? b : a)) : p;
 }
+/** When one variant of a family is all that is left, a card names it: «ChatGPT Business», not «ChatGPT» at the Business price. */
+export function onlyOpen(p: Product): Product | null {
+  const all = variantsOf(p), open = all.filter((v) => !soldOut(v));
+  return all.length > 1 && open.length === 1 ? open[0] : null;
+}
 /** Price line of a card: the lowest price in stock, and whether other options cost more («از»). */
 export function cardPrice(p: Product): { price: number; from: boolean } {
   const open = variantsOf(p).filter((v) => !soldOut(v));

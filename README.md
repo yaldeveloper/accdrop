@@ -4,7 +4,8 @@ Website for **accdrop.ir**: a curated, premium store for AI subscriptions and pr
 
 ## Stack
 - Next.js (App Router) + React + TypeScript
-- Plain CSS design system in `app/globals.css` (obsidian / off-white / Signal Lime)
+- Plain CSS design system: tokens and shared components in `app/ui.css`, shop pages in `app/shop.css`, checkout, orders and
+  account in `app/flow.css`. `app/admin.css` is for the admin panel only (scoped to `.adm-root`, in a lower cascade layer)
 - Self-hosted fonts via Fontsource (Vazirmatn + Inter), so the site does not depend on Google Fonts from Iran
 
 ## Run
@@ -14,11 +15,18 @@ npm run dev      # http://localhost:3000
 npm run build && npm start
 ```
 
+## Test
+`npm run lint` checks types. `tests/journeys.mjs` drives the whole shop in a real browser (search, cart, checkout, receipt,
+delivery, renewal, tickets, admin). It creates accounts and orders, so it only runs against localhost: use a local database
+and no supplier keys. It needs Playwright, which is not a dependency of the site (`npm i --no-save playwright`).
+
 ## Structure
 - `app/` — pages (RTL) and API routes; `proxy.ts` blocks cross-site writes; `next.config.ts` sets security headers
 - `lib/catalog/` — the catalogue: `types.ts`, `pricing.ts` (USDT → Toman) and one file per supplier in `products/`
   (`insight`, `cryptorefills`, `quickdigi`, `canboso`, `direct` for what the admin delivers). Prices are in USDT and follow
   the live Tether rate; admin edits from the panel are layered on top.
+- `lib/shelves.ts`, `lib/versions.ts`, `lib/terms.ts` — what customers see (categories, versions, duration, delivery), derived
+  from the catalogue. New products need no extra work here.
 - `lib/server/` — Postgres (`db.ts`, tables created on first request), accounts (`auth.ts`), rate limits (`limit.ts`),
   card-to-card (`card.ts`), crypto + live Tether rate (`crypto.ts`), orders and fulfilment (`orders.ts`), suppliers.
 - `/admin` — orders (card-to-card review first), code stock, products, suppliers, users, discounts. Admins are the mobiles

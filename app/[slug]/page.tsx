@@ -94,7 +94,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         "@type": "AggregateOffer", priceCurrency: "IRR", lowPrice: Math.min(...shown.map((o) => o.price)) * 10, highPrice: Math.max(...shown.map((o) => o.price)) * 10,
         offerCount: shown.length, availability: stock(!open.length), url, seller: { "@type": "Organization", name: "AccDrop" },
         offers: options.map((o) => ({
-          "@type": "Offer", name: `${p.name}، ${optionLabel(p, o.m)}، ${deliveryOf(p, o.t).title}`, priceCurrency: "IRR", price: o.price * 10,
+          "@type": "Offer", name: `${[p.name, isSub(p) ? termOf(p, o.m) : optionLabel(p, o.m), deliveryOf(p, o.t).title].filter(Boolean).join("، ")}`, priceCurrency: "IRR", price: o.price * 10,
           availability: stock(o.out), url: `${url}?plan=${o.m}&type=${o.t}`,
         })),
       },

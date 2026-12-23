@@ -7,7 +7,7 @@ import { STATUS_TITLE, cancelable, isPaid, passWindow, stageOf, type Order, type
 import { PAY_TITLE, type PayMethod } from "@/lib/billing";
 import { fa, faDate } from "@/lib/format";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
-import { termOf } from "@/lib/terms";
+import { termOf, untimed } from "@/lib/terms";
 import { Icon } from "./brand";
 import { renewHref } from "./dashboard";
 import { CopyButton, Price, ProductLogo } from "./ui";
@@ -103,14 +103,14 @@ function Line({ order, l }: { order: Order; l: OrderLine }) {
   return (
     <li>
       <div className="od-l"><ProductLogo id={p.id} size={48} />
-        <div><b><bdi>{p.name}</bdi></b><small>{isSub(p) ? termOf(p, l.plan) : optionLabel(p, l.plan)}، {deliveryOf(p, l.type).title}</small>{extrasLabel(l) && <small>{extrasLabel(l)}</small>}</div>
+        <div><b><bdi>{p.name}</bdi></b><small>{[isSub(p) ? termOf(p, l.plan) : optionLabel(p, l.plan), deliveryOf(p, l.type).title].filter(Boolean).join("، ")}</small>{extrasLabel(l) && <small>{extrasLabel(l)}</small>}</div>
         <Price value={l.price} /></div>
       <dl className="od-f">
         {l.type === "own" && l.email && !p.ask?.password && <div><dt>فعال‌سازی روی</dt><dd className="en">{l.email}</dd></div>}
         {l.type === "own" && l.email && p.ask?.password && <div><dt>فعال‌سازی روی</dt><dd className="en">{l.email.split(/[\s:|]+/)[0]}</dd></div>}
         {l.type === "username" && l.username && <div><dt>ارسال به</dt><dd className="en">{l.username}</dd></div>}
         {paid && !done && <div><dt>زمان معمول تحویل</dt><dd>{whenOf(p, l.type)}</dd></div>}
-        {done && isSub(p) && <div><dt>{w.exact ? "پایان اشتراک" : "پایان تقریبی"}</dt><dd>{w.end === null ? "بدون تاریخ پایان" : faDate(w.end, false)}</dd></div>}
+        {done && isSub(p) && !untimed(p, l.plan) && <div><dt>{w.exact ? "پایان اشتراک" : "پایان تقریبی"}</dt><dd>{w.end === null ? "بدون تاریخ پایان" : faDate(w.end, false)}</dd></div>}
         {paid && <div><dt>گارانتی</dt><dd>{war.label}{from && war.days ? `، تا ${faDate(from + war.days * DAY, false)}` : ""}</dd></div>}
       </dl>
       {l.secret && <Secret l={l} />}

@@ -208,7 +208,7 @@ export default function CheckoutPage() {
               return (
                 <li key={key}>
                   <ProductLogo id={p.id} size={44} />
-                  <div><b><bdi>{p.name}</bdi></b><small>{termOf(p, l.plan)}، {deliveryOf(p, l.type).title}</small>{extrasLabel(l) && <small>{extrasLabel(l)}</small>}
+                  <div><b><bdi>{p.name}</bdi></b><small>{[termOf(p, l.plan), deliveryOf(p, l.type).title].filter(Boolean).join("، ")}</small>{extrasLabel(l) && <small>{extrasLabel(l)}</small>}
                     <small className={`w-${w.level}`}>{w.label}{w.level === "none" || w.level === "short" ? `: ${w.note}` : ""}</small></div>
                   <div className="r"><Price value={priceAt(n)} /><button type="button" className="icon-btn" onClick={() => removeLine(i)} aria-label={`حذف ${p.name}`}><Icon id="trash" /></button></div>
                 </li>
