@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/vazirmatn";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/estedad";
 import "./admin.css";
 import "./ui.css";
 import "./shop.css";
@@ -23,7 +22,7 @@ export const metadata: Metadata = {
   openGraph: { title: "اک‌دراپ", description: "اشتراک سرویس‌های خارجی، بدون کارت ارزی", locale: "fa_IR", siteName: "AccDrop" },
 };
 
-export const viewport: Viewport = { themeColor: "#FFFFFF", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#B9F54A", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await loadCatalog();

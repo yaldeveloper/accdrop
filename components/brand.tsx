@@ -57,6 +57,23 @@ export function Sprites() {
   );
 }
 
+/** A product's own mark in one colour, for the large cropped sign on its page. */
+export function ProductMark({ id, className = "" }: { id: string; className?: string }) {
+  const p = productById(id);
+  const src = logoOf(p);
+  if (!src) return <Icon id={SHELF_ICON[shelfOf(p)]} className={className} />;
+  return <span className={className} style={{ "--u": `url(${src})` } as CSSProperties} aria-hidden="true" />;
+}
+
+/** The square dots of the AccDrop letters, scattered. */
+export function Pixels({ className = "" }: { className?: string }) {
+  return (
+    <svg className={`px ${className}`} viewBox="0 0 154 101" aria-hidden="true">
+      <path d="M0 0h44v44H0zM88 0h44v44H88zM44 44h44v44H44zM132 44h22v22h-22zM44 88h66v13H44z" />
+    </svg>
+  );
+}
+
 export function Wordmark({ className = "", style }: { className?: string; style?: CSSProperties }) {
   return <svg className={`wm ${className}`} style={style} aria-hidden="true"><use href="#wm" /></svg>;
 }

@@ -36,10 +36,11 @@ const FAQ: [string, string][] = [
 export default function ResellerPage() {
   return (
     <main className="wrap rs2">
-      <div>
+      <header className="band">
         <Crumbs items={[["نمایندگی فروش"]]} />
-        <section className="hero3 on-dark"><div className="hero3-t"><h1>برنامه نمایندگی فروش</h1><p>سرویس‌های اک‌دراپ را با قیمت همکاری به مشتریان خود بفروشید. تحویل و گارانتی سفارش‌ها با ما است.</p><a className="btn btn-main" href="#apply">ثبت درخواست</a></div></section>
-      </div>
+        <h1>برنامه نمایندگی فروش</h1><p>سرویس‌های اک‌دراپ را با قیمت همکاری به مشتریان خود بفروشید. تحویل و گارانتی سفارش‌ها با ما است.</p>
+        <a className="btn btn-dark" href="#apply">ثبت درخواست</a>
+      </header>
       <section><div className="sec-h"><h2>مزایای همکاری</h2></div><ul className="rs-g">{BENEFITS.map(([i, t, d]) => <li key={t} className="panel"><Icon id={i} /><h3>{t}</h3><p>{d}</p></li>)}</ul></section>
       <section className="trust"><h2>مراحل شروع</h2><ol>{STEPS.map(([t, d]) => <li key={t}><b>{t}</b><p>{d}</p></li>)}</ol></section>
       <section className="rs-a" id="apply">

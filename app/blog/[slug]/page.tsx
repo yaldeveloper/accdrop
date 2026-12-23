@@ -35,8 +35,9 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   return (
     <main className="wrap bp">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      <Crumbs items={[["بلاگ", "/blog"], [post.title]]} />
-      <header><small>{post.tags.join("، ")}</small><h1>{post.title}</h1><p>{post.excerpt}</p><small>{faDate(post.createdAt, false)}، {fa(readMinutes(post.body))} دقیقه مطالعه</small></header>
+      <header className="band">
+        <Crumbs items={[["بلاگ", "/blog"], [post.title]]} />
+        <small>{post.tags.join("، ")}</small><h1>{post.title}</h1><p>{post.excerpt}</p><small>{faDate(post.createdAt, false)}، {fa(readMinutes(post.body))} دقیقه مطالعه</small></header>
       <article className="bp-body"><Markdown text={post.body} /></article>
       <aside className="bp-side">
         {products.length > 0 && (

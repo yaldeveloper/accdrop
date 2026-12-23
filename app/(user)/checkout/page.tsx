@@ -197,8 +197,7 @@ export default function CheckoutPage() {
   const label = paying ? "در حال ثبت سفارش" : "ثبت سفارش و پرداخت";
   return (
     <div className="wrap co2">
-      <Crumbs items={[["تسویه حساب"]]} />
-      <h1>تسویه حساب</h1>
+      <header className="band"><Crumbs items={[["تسویه حساب"]]} /><h1>تسویه حساب</h1></header>
       <div className="co-g">
         <aside className="co-sum panel" aria-label="خلاصه سفارش">
           <h2>خلاصه سفارش</h2>

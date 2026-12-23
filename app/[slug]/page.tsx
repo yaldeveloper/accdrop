@@ -11,11 +11,11 @@ import { SHELVES, shelfOf } from "@/lib/shelves";
 import { termOf } from "@/lib/terms";
 import { versionsOf } from "@/lib/versions";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
-import { Icon } from "@/components/brand";
+import { Icon, ProductMark } from "@/components/brand";
 import { Configurator } from "@/components/configurator";
 import { ProductGrid } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
-import { Crumbs, ProductLogo } from "@/components/ui";
+import { Crumbs } from "@/components/ui";
 
 export const dynamicParams = true;
 export const revalidate = 60;
@@ -69,6 +69,12 @@ function faqFor(p: Product): [string, string][] {
   ];
 }
 
+/** How large the name can be set without running into the mark beside it. */
+function nameSize(name: string) {
+  const word = Math.max(...name.split(/\s+/).map((w) => w.length));
+  return word <= 8 && name.length <= 18 ? "s" : word <= 11 && name.length <= 28 ? "m" : "l";
+}
+
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   await loadCatalog();
   const p = bySlug((await params).slug);
@@ -112,12 +118,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <main className="wrap pdp">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <Crumbs items={[[SHELVES[shelf], `/services?c=${shelf}`], [p.name]]} />
+      <header className="band pdp-h" data-l={nameSize(p.name)}>
+        <Crumbs items={[[SHELVES[shelf], `/services?c=${shelf}`], [p.name]]} />
+        <h1><bdi>{p.name}</bdi></h1>
+        <p>{p.description || c.intro}</p>
+        <ProductMark id={p.id} className="pdp-m" />
+      </header>
       <div className="pdp-g">
-        <header className="pdp-h">
-          <ProductLogo id={p.id} size={72} />
-          <div><h1><bdi>{p.name}</bdi></h1><p>{p.description || c.intro}</p></div>
-        </header>
         <Configurator key={p.id} product={publicProduct(p)} />
 
         <div className="pdp-b">

@@ -71,9 +71,10 @@ await Promise.all([
     }
     await shot("search-m");
     await box.fill("zzzzqqq"); await page.locator(".sr-none").waitFor();
+    // The search is counted once the visitor stops typing for a moment.
+    await page.waitForFunction(() => (window.dataLayer ?? []).some((e) => e.event === "search"));
     await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({ state: "detached" }).catch(() => {});
     assert.equal(await page.locator("dialog[open]").count(), 0);
-    assert.ok((await events(page)).includes("search"));
   }),
   journey("services: category, filter and sort live in the address and survive a reload and Back", DESK, async (page, shot) => {
     await page.goto(`${BASE}/services`);

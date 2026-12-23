@@ -12,11 +12,9 @@ export function DocPage({ title, lead, updated, children }: { title: string; lea
   const path = usePathname();
   return (
     <main className="wrap doc2">
-      <Crumbs items={[[title]]} />
+      <header className="band"><Crumbs items={[[title]]} /><h1>{title}</h1>{lead && <p>{lead}</p>}</header>
       <nav className="doc-nav" aria-label="صفحه‌های راهنما">{PAGES.map(([href, t]) => <Link key={href} href={href} className={path === href ? "on" : ""} aria-current={path === href ? "page" : undefined}>{t}</Link>)}</nav>
       <article className="doc-b">
-        <h1>{title}</h1>
-        {lead && <p className="lead">{lead}</p>}
         {updated && <small className="muted">آخرین به‌روزرسانی: {updated}</small>}
         {children}
       </article>
