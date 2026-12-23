@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Called by outside services, not by our pages: they authenticate with a signature or a secret instead. */
-const WEBHOOKS = ["/api/pay/crypto", "/api/supplier/cr", "/api/cron/"];
+const WEBHOOKS = ["/api/pay/crypto", "/api/supplier/cr", "/api/cron/", "/api/telegram"];
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export function proxy(req: NextRequest) {
