@@ -45,7 +45,46 @@ export function durationLabel(raw: string): string | undefined {
 
 /** `src` is the supplier ("kp" or "lf"). KP: only what appears after its first read (the shop was built from that list).
  *  LittleFox: everything in stock the first time too, since the shop sold nothing from it yet. */
+/** The copy of an auto-imported product, from the supplier's own data. */
+function buildPatch(src: "kp" | "lf", e: Ext, toman: number): { name: string; patch: Omit<CatalogPatch, "id"> } {
+  const t0 = titleOf(noWarranty(tidy(e.name)));
+  const name = t0.name, maker = src === "lf" ? (e.maker || t0.maker).slice(0, 40) : t0.maker;
+  const id = `${src}-${e.id}`;
+  const t = src === "lf" ? "ready" : typeOf(e);
+  const patch: Omit<CatalogPatch, "id"> = {
+    isNew: true,
+    product: {
+      name, maker, category: categoryOf(e.name), kind: "sub", monogram: name.slice(0, 2).toUpperCase(), etaMinutes: 120,
+      description: `${name}؛ سفارش شما توسط تیم اک‌دراپ انجام می‌شود.`, use: maker,
+      includes: ["تحویل توسط تیم اک‌دراپ", "پیگیری سفارش در حساب شما"],
+      // The duration only when the supplier's name states it; otherwise the name itself, which the page shows without one.
+      plans: { "1": { [t]: toman } }, labels: { "1": durationLabel(tidy(e.name)) ?? name }, axis: "نوع",
+      links: { [`1|${t}`]: { src, id: e.id } },
+      deliver: "بعد از پرداخت، تیم اک‌دراپ سفارش شما را انجام می‌دهد و نتیجه را در صفحه سفارش نشان می‌دهد.",
+    } as CatalogPatch["product"],
+    content: { slug: id, faName: name, intro: `${name} با قیمت مناسب از اک‌دراپ. بعد از پرداخت، تیم ما سفارش شما را انجام می‌دهد.`, forWho: [] },
+  };
+  return { name, patch };
+}
+
+/** Rows saved before the copy was cleaned up still carry the old generic intro. Rewrite their text only (never price, links or
+ *  anything an admin may have edited: a row whose intro was changed by hand no longer matches and is left alone). */
+async function refreshOldCopy(sql: Sql, src: "kp" | "lf", list: Ext[]) {
+  const rows = await sql`select id, data from products where id like ${src + "-%"} and data->'content'->>'intro' like '% را با قیمت مناسب از اکدراپ بخر.%'`;
+  for (const r of rows) {
+    const e = list.find((x) => `${src}-${x.id}` === r.id);
+    if (!e) continue;
+    const old = r.data as { product: Record<string, unknown>; content: Record<string, unknown> };
+    const { patch } = buildPatch(src, e, 0);
+    const np = patch.product as unknown as Record<string, unknown>;
+    const keep = { plans: old.product.plans, links: old.product.links };
+    const next = { ...old, product: { ...old.product, ...np, ...keep }, content: { ...old.content, ...patch.content } };
+    await sql`update products set data = ${sql.json(next as never)} where id = ${r.id}`;
+  }
+}
+
 export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
+  await refreshOldCopy(sql, src, list).catch(() => {});
   const used = new Set(mapped.filter((s) => s.src === src).map((s) => s.extId));
   const fresh = src === "lf"
     ? await sql`select ext_id from supplier_seen where src = 'lf' and not imported and first_seen > now() - interval '14 days'`
@@ -59,24 +98,10 @@ export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[],
   if (!(rate > 0)) return [];
   const out: { slot: Slot; line: string }[] = [];
   for (const e of todo) {
-    const t0 = titleOf(noWarranty(tidy(e.name)));
-    const name = t0.name, maker = src === "lf" ? (e.maker || t0.maker).slice(0, 40) : t0.maker;
-    const id = `${src}-${e.id}`;
     const t = src === "lf" ? "ready" : typeOf(e);
     const toman = Math.ceil((sellUsdt(e.cost!) * rate) / 10_000) * 10_000;
-    const patch: Omit<CatalogPatch, "id"> = {
-      isNew: true,
-      product: {
-        name, maker, category: categoryOf(e.name), kind: "sub", monogram: name.slice(0, 2).toUpperCase(), etaMinutes: 120,
-        description: `${name}؛ سفارش شما توسط تیم اک‌دراپ انجام می‌شود.`, use: maker,
-        includes: ["تحویل توسط تیم اک‌دراپ", "پیگیری سفارش در حساب شما"],
-        // The duration only when the supplier's name states it; otherwise the name itself, which the page shows without one.
-        plans: { "1": { [t]: toman } }, labels: { "1": durationLabel(tidy(e.name)) ?? name }, axis: "نوع",
-        links: { [`1|${t}`]: { src, id: e.id } },
-        deliver: "بعد از پرداخت، تیم اک‌دراپ سفارش شما را انجام می‌دهد و نتیجه را در صفحه سفارش نشان می‌دهد.",
-      } as CatalogPatch["product"],
-      content: { slug: id, faName: name, intro: `${name} با قیمت مناسب از اک‌دراپ. بعد از پرداخت، تیم ما سفارش شما را انجام می‌دهد.`, forWho: [] },
-    };
+    const id = `${src}-${e.id}`;
+    const { name, patch } = buildPatch(src, e, toman);
     const done = await sql`insert into products (id, data) values (${id}, ${sql.json(patch as never)}) on conflict (id) do nothing returning id`;
     await sql`update supplier_seen set imported = true where src = ${src} and ext_id = ${e.id}`;
     if (!done.length) continue;
