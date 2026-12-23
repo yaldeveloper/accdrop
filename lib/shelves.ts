@@ -12,7 +12,7 @@ export const SHELVES: Record<Shelf, string> = {
   learn: "آموزش و زبان",
   soft: "نرم‌افزار و بهره‌وری",
   social: "شبکه‌های اجتماعی",
-  vpn: "امنیت و VPN",
+  vpn: "امنیت و آنتی‌ویروس",
   gift: "گیفت کارت",
   other: "سایر سرویس‌ها",
 };
@@ -22,11 +22,11 @@ export const SHELF_ICON: Record<Shelf, string> = {
 /** One or two words for what a product is, used under its name when it has no text of its own. */
 export const SHELF_NOUN: Record<Shelf, string> = {
   ai: "اشتراک هوش مصنوعی", design: "ابزار طراحی و محتوا", music: "اشتراک سرگرمی", learn: "اشتراک آموزشی", soft: "نرم‌افزار",
-  social: "اشتراک شبکه اجتماعی", vpn: "سرویس VPN", gift: "کارت هدیه", other: "سرویس دیجیتال",
+  social: "اشتراک شبکه اجتماعی", vpn: "نرم‌افزار امنیتی", gift: "کارت هدیه", other: "سرویس دیجیتال",
 };
 
 const RULES: [Shelf, RegExp][] = [
-  ["vpn", /vpn|surfshark|windscribe|\bwarp\b|proxy|bitdefender|kaspersky|malwarebytes|nod32|eset/],
+  ["vpn", /bitdefender|kaspersky|malwarebytes|nod32|eset/],
   ["gift", /gift|itunes|steam|playstation|\bpsn\b|xbox|google play|razer|roblox|گیفت|کارت هدیه/],
   ["social", /telegram|linkedin|instagram|tiktok|discord|snapchat|\bx premium|twitter/],
   ["design", /canva|capcut|adobe|figma|gamma|envato|freepik|picsart|shutterstock|filmora|autodesk|elevenlabs|کپ کات|فتوشاپ/],
