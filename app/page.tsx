@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { brandOf, familySoldOut, listed, type Product } from "@/lib/catalog";
+import { brandOf, familySoldOut, kindOf, listed, planKeys, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
-import { fa } from "@/lib/format";
-import { shelfOf, shelves, SHELF_ICON, type Shelf } from "@/lib/shelves";
+import { fa, money } from "@/lib/format";
+import { logoOf } from "@/lib/logos";
+import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
-import { Icon, Pixels } from "@/components/brand";
+import { Icon } from "@/components/brand";
+import { BudgetFinder } from "@/components/budget-finder";
+import { GiftPicker } from "@/components/gift-picker";
+import { HeroSlides } from "@/components/hero-slides";
 import { ProductGrid } from "@/components/product-card";
+import { ProductLogo } from "@/components/ui";
+import { untimed } from "@/lib/terms";
+import { cardPrice } from "@/lib/versions";
 import { TrackList } from "@/components/track";
 
 export const revalidate = 60;
@@ -22,16 +29,22 @@ const PICKS = ["chatgpt", "gemini", "claude-pro-renew", "canva-pro", "capcut", "
 
 export default async function Home() {
   await loadCatalog();
-  const all = listed();
-  const open = all.filter((p) => !familySoldOut(p));
+  const open = listed().filter((p) => !familySoldOut(p) && shelfOf(p) !== "vpn");
   const byId = (ids: string[]) => ids.map((id) => open.find((p) => brandOf(p) === id)).filter((p): p is Product => !!p);
   const sold = byId(await popularIds());
   const ranked = sold.length >= 4;
-  const top = [...new Set([...(ranked ? sold : byId(PICKS)), ...open])].slice(0, 8);
-  const cats = shelves();
-  // Two more shelves with the most products left to show, so the page keeps going with real products and not with claims.
-  const rows = cats.map((c) => ({ ...c, items: open.filter((p) => shelfOf(p) === c.key && !top.includes(p)) }))
-    .filter((r) => r.items.length >= 2).sort((a, b) => b.items.length - a.items.length).slice(0, 3);
+  // Imported products still under the supplier's own title are sold on their shelf, not shown off here.
+  const titled = open.filter((p) => !untimed(p, planKeys(p)[0]));
+  const top = [...new Set([...(ranked ? sold : byId(PICKS)), ...titled])].slice(0, 8);
+  // Categories with what they start at and the marks of the products in stock.
+  const cats = shelves().filter((c) => c.key !== "vpn").map((c) => {
+    const items = titled.filter((p) => shelfOf(p) === c.key);
+    return { ...c, from: items.length ? Math.min(...items.map((p) => cardPrice(p).price)) : null, marks: items.filter((p, i) => logoOf(p) && items.findIndex((x) => logoOf(x) === logoOf(p)) === i).slice(0, 3) };
+  });
+  // One slide per kind of service, so the hero shows how wide the shop is.
+  const slides = [...top, ...titled].filter((p, i, a) => a.findIndex((x) => shelfOf(x) === shelfOf(p)) === i && !["gift", "other"].includes(shelfOf(p)) && logoOf(p)).slice(0, 3);
+  const gifts = open.filter((p) => kindOf(p) === "gift");
+  const budget = titled.filter((p) => kindOf(p) !== "gift");
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[0], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = { "@context": "https://schema.org", "@graph": [
     { "@type": "Organization", "@id": "https://accdrop.ir/#org", name: "AccDrop", alternateName: "اک‌دراپ", url: "https://accdrop.ir/", logo: "https://accdrop.ir/brand/wordmark.svg", email: "hello@accdrop.ir" },
@@ -41,41 +54,32 @@ export default async function Home() {
   return (
     <main className="home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-      <section className="hero4" aria-labelledby="h1">
-        <div className="wrap">
-          <h1 id="h1">اشتراک جهانی،<br />پرداخت ایرانی</h1>
-          <p>خرید و تمدید سرویس‌های محبوب، با تومان</p>
-          <Link className="btn btn-dark" href="/services">مشاهده سرویس‌ها</Link>
-          <Pixels />
-        </div>
-      </section>
+      <HeroSlides ids={slides.map((p) => p.id)} />
       <div className="wrap">
-        <section className="sec sec-first" aria-labelledby="top-h">
+        <section className="sec sec-first" aria-labelledby="cat-h">
+          <div className="sec-h"><h2 id="cat-h">چه سرویسی لازم دارید؟</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
+          <ul className={`cats ${cats.length % 2 ? "cats-odd" : ""}`}>{cats.map((c) => (
+            <li key={c.key}><Link href={`/services?c=${c.key}`}>
+              <span className="cat-m" aria-hidden="true">{c.marks.length ? c.marks.map((p) => <ProductLogo key={p.id} id={p.id} size={34} />) : <Icon id={SHELF_ICON[c.key]} />}</span>
+              <b>{c.title}</b>
+              <small>{c.from !== null ? <>از <span className="price"><b>{money(c.from)}</b></span> تومان</> : `${fa(c.count)} سرویس`}</small>
+            </Link></li>
+          ))}</ul>
+        </section>
+
+        <section className="sec" aria-labelledby="top-h">
           <div className="sec-h">
             <div><h2 id="top-h">{ranked ? "محبوب‌ترین اشتراک‌ها" : "پیشنهاد اک‌دراپ"}</h2>{ranked && <p>بر اساس سفارش‌های ۹۰ روز گذشته</p>}</div>
-            <Link className="more" href="/services">همه {fa(all.length)} سرویس<Icon id="left" /></Link>
+            <Link className="more" href="/services">همه</Link>
           </div>
           <ProductGrid items={top.map(publicProduct)} list="home_top" />
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
         </section>
 
-        <section className="sec" aria-labelledby="cat-h">
-          <div className="sec-h"><h2 id="cat-h">دسته‌بندی سرویس‌ها</h2></div>
-          <ul className="cats">{cats.map((c) => (
-            <li key={c.key}><Link href={`/services?c=${c.key}`}>
-              <Icon id={SHELF_ICON[c.key as Shelf]} /><span><b>{c.title}</b><small>{fa(c.count)} سرویس</small></span>
-            </Link></li>
-          ))}</ul>
-        </section>
+        {gifts.length > 0 && <GiftPicker ids={gifts.map((p) => p.id)} />}
+        {budget.length > 3 && <BudgetFinder ids={budget.map((p) => p.id)} />}
 
-        {rows.map((r) => (
-          <section className="sec" key={r.key} aria-labelledby={`r-${r.key}`}>
-            <div className="sec-h"><h2 id={`r-${r.key}`}>{r.title}</h2><Link className="more" href={`/services?c=${r.key}`}>مشاهده همه<Icon id="left" /></Link></div>
-            <ProductGrid items={r.items.slice(0, 4).map(publicProduct)} list={`home_${r.key}`} />
-          </section>
-        ))}
-
-        <section className="sec trust" aria-labelledby="t-h">
+        <section className="sec trust trust-lime" aria-labelledby="t-h">
           <h2 id="t-h">خرید از اک‌دراپ چگونه انجام می‌شود؟</h2>
           <ol>
             <li><b>پلن را انتخاب کنید</b><p>روش تحویل، زمان تحویل و مدت گارانتی هر پلن پیش از پرداخت مشخص است.</p></li>
