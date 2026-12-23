@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { faDate } from "@/lib/format";
+import { fa, faDate } from "@/lib/format";
+import { track } from "@/lib/analytics";
 import { api, useAccount } from "./account";
 import { Icon } from "./brand";
 
 export type ChatMsg = { id: number; author: "user" | "admin"; body: string; at: number };
 const SEEN = "accdrop-chat";
-const QUICK = ["کدام سرویس برایم مناسب است؟", "سفارشم کی فعال می‌شود؟", "کارت به کارت چطور است؟", "مشکل در پرداخت دارم"];
+const QUICK = ["کدام پلن برای من مناسب است؟", "سفارش من چه زمانی تحویل می‌شود؟", "کارت به کارت چگونه انجام می‌شود؟", "در پرداخت مشکل دارم"];
 
 /** Opens the chat from anywhere: window.dispatchEvent(new Event("ad-chat")). */
 export const openChat = () => window.dispatchEvent(new Event("ad-chat"));
@@ -30,10 +31,11 @@ export function ChatWidget() {
   const last = useRef(0);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => { try { setStarted(localStorage.getItem(SEEN) === "1"); } catch { /* ignore */ } }, []);
   useEffect(() => {
-    const on = () => setOpen(true);
+    const on = () => { opener.current = document.activeElement as HTMLElement | null; setOpen(true); track("support_opened", { page: location.pathname }); };
     addEventListener("ad-chat", on);
     return () => removeEventListener("ad-chat", on);
   }, []);
@@ -56,7 +58,7 @@ export function ChatWidget() {
     return () => clearInterval(t);
   }, [open, started, poll]);
 
-  useEffect(() => { if (open) { setUnread(0); setTimeout(() => input.current?.focus(), 50); } }, [open]);
+  useEffect(() => { if (open) { setUnread(0); setTimeout(() => input.current?.focus(), 50); } else { opener.current?.focus(); opener.current = null; } }, [open]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs, open]);
   useEffect(() => {
     if (!open) return;
@@ -71,7 +73,7 @@ export function ChatWidget() {
     setSending(true); setError("");
     const r = await api<{ message: ChatMsg }>("/api/chat", { body: { body: b, page: path } });
     setSending(false);
-    if (r.error || !r.message) { setError(r.error === "too_many" ? "کمی صبر کن و دوباره بفرست." : "پیام ارسال نشد. دوباره امتحان کن."); return; }
+    if (r.error || !r.message) { setError(r.error === "too_many" ? "کمی صبر کنید و دوباره بفرستید." : "پیام ارسال نشد. دوباره تلاش کنید."); return; }
     setText("");
     last.current = Math.max(last.current, r.message.id);
     setMsgs((m) => [...m, r.message]);
@@ -84,19 +86,19 @@ export function ChatWidget() {
 
   return (
     <>
-      <button className={`chat-fab ${open ? "hide" : ""} ${path === "/checkout" ? "up" : ""}`} onClick={() => setOpen(true)} aria-label="چت با پشتیبانی" aria-expanded={open}>
+      <button className={`chat-fab ${open ? "hide" : ""}`} onClick={openChat} aria-label="گفتگو با پشتیبانی" aria-expanded={open}>
         <Icon id="chat" />
-        <span className="chat-fab-t">پشتیبانی آنلاین</span>
-        {unread > 0 && <i className="chat-badge num">{unread}</i>}
+        <span>پشتیبانی</span>
+        {unread > 0 && <i className="chat-badge num">{fa(unread)}</i>}
       </button>
-      <section className={`chat ${open ? "on" : ""}`} role="dialog" aria-label="چت با پشتیبانی" aria-hidden={!open} inert={!open}>
+      <section className={`chat ${open ? "on" : ""}`} role="dialog" aria-label="گفتگو با پشتیبانی" aria-hidden={!open} inert={!open}>
         <header className="chat-h">
           <div className="chat-av"><Icon id="chat" /><i className={online ? "on" : ""} /></div>
-          <div><b>پشتیبانی اک‌دراپ</b><small>{online ? "آنلاین؛ معمولاً چند دقیقه‌ای جواب می‌دهیم" : "الان آفلاین؛ صبح جواب می‌دهیم"}</small></div>
-          <button className="chat-x" onClick={() => setOpen(false)} aria-label="بستن">×</button>
+          <div><b>پشتیبانی اک‌دراپ</b><small>{online ? "ساعت پاسخگویی: ۹ صبح تا ۱۲ شب" : "خارج از ساعت کاری؛ از ۹ صبح پاسخ می‌دهیم"}</small></div>
+          <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="بستن"><Icon id="x" /></button>
         </header>
         <div className="chat-list" ref={list} aria-live="polite">
-          <div className="chat-m admin"><p>سلام{user?.name ? ` ${user.name}` : ""}! سؤالت درباره انتخاب سرویس، خرید یا سفارش را همین‌جا بپرس.</p></div>
+          <div className="chat-m admin"><p>سلام{user?.name ? ` ${user.name}` : ""}، پرسش خود درباره انتخاب سرویس، خرید یا سفارش را همین‌جا بنویسید.</p></div>
           {msgs.map((m, i) => {
             const day = i === 0 || new Date(msgs[i - 1].at).toDateString() !== new Date(m.at).toDateString();
             return (
@@ -112,11 +114,11 @@ export function ChatWidget() {
         </div>
         {error && <p className="chat-err" role="alert">{error}</p>}
         <form className="chat-f" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <textarea ref={input} rows={1} value={text} placeholder="پیامت را بنویس…" aria-label="پیام" maxLength={1500}
+          <textarea ref={input} rows={1} value={text} placeholder="پیام خود را بنویسید" aria-label="پیام" maxLength={1500}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
-          <button type="submit" disabled={!text.trim() || sending} aria-label="ارسال"><Icon id="arrow" /></button>
+          <button type="submit" className="btn btn-dark chat-go" disabled={!text.trim() || sending} aria-label="ارسال"><Icon id="arrow" /></button>
         </form>
-        {!user && <small className="chat-foot">برای پیگیری سفارش، <Link href={`/login?next=${encodeURIComponent(path)}`}>وارد حسابت شو</Link> تا شماره‌ات را ببینیم.</small>}
+        {!user && <small className="chat-foot">برای پیگیری سفارش، ابتدا <Link className="link" href={`/login?next=${encodeURIComponent(path)}`}>وارد حساب خود شوید</Link>.</small>}
       </section>
     </>
   );

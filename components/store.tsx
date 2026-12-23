@@ -1,34 +1,27 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ALL_PRODUCTS, planKeys, pricedLines, productById, sellable, type Selection } from "@/lib/catalog";
+import { ALL_PRODUCTS, pricedLines, sellable, type Selection } from "@/lib/catalog";
+import { itemOf, track } from "@/lib/analytics";
 
 export type CartLine = Selection & { price: number };
-export type SheetView = "product" | "cart" | "checkout" | "done" | null;
 
 type Store = {
   cart: CartLine[];
   total: number;
-  selection: Selection | null;
-  view: SheetView;
+  /** False until the saved cart has been read, so pages don't flash «empty» first. */
+  cartReady: boolean;
+  cartOpen: boolean;
   searchOpen: boolean;
   toast: string | null;
-  orderCode: string | null;
-  openProduct: (id: string) => void;
-  select: (patch: Partial<Selection>) => void;
-  addSelection: () => void;
-  /** Add an explicit selection (used by product pages). */
   /** Returns false when the same line is already in the cart. */
   addLine: (sel: Selection) => boolean;
-  /** Removes a line. */
   removeLine: (i: number) => void;
-  /** Removes several lines at once (the ones just sent to the gateway). */
+  /** Removes several lines at once (the ones just ordered). */
   removeLines: (is: number[]) => void;
-  /** Changes one cart line (e.g. adds an add-on at checkout) and re-prices it. */
+  /** Changes one cart line (its plan, or an add-on at checkout). */
   updateLine: (i: number, patch: Partial<Selection>) => void;
-  clearCart: () => void;
-  setView: (v: SheetView) => void;
-  completeOrder: () => void;
+  openCart: () => void;
   openSearch: () => void;
   close: () => void;
   notify: (msg: string) => void;
@@ -39,92 +32,76 @@ const Ctx = createContext<Store | null>(null);
 /** Identifies a cart line across pages (the static IP add-on can change at checkout, so it is left out). */
 export const lineKey = (l: Selection) => [l.id, l.plan, l.type, l.seats ?? 1].join("~");
 const KEY = "accdrop-cart";
+const sameLine = (a: Selection, b: Selection) => lineKey(a) === lineKey(b) && (a.ip ?? "") === (b.ip ?? "");
+const onSale = (l: Selection) => ALL_PRODUCTS.some((p) => p.id === l.id && !p.hidden && sellable(p, l));
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const [view, setViewState] = useState<SheetView>(null);
+  const [lines, setLines] = useState<Selection[]>([]);
+  const [cartReady, setCartReady] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [orderCode, setOrderCode] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || "[]") as CartLine[];
-      // Drop lines whose product or option no longer exists, and re-price the rest.
-      setCart(pricedLines(saved.filter((l) => ALL_PRODUCTS.some((p) => p.id === l.id && !p.hidden && sellable(p, l)))));
-    } catch { /* storage unavailable */ }
-  }, []);
-  // Every change re-prices the cart.
-  const persist = (lines: Selection[]) => {
-    const next = pricedLines(lines);
-    setCart(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  };
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2800);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const close = useCallback(() => { setViewState(null); setSearchOpen(false); }, []);
-
   useEffect(() => {
-    document.body.style.overflow = view ? "hidden" : "";
-  }, [view]);
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "[]") as Selection[];
+      const open = saved.filter(onSale);
+      setLines(open);
+      if (open.length < saved.length) {
+        localStorage.setItem(KEY, JSON.stringify(open));
+        notify("بخشی از سبد خرید شما ناموجود شده و از سبد حذف شد.");
+      }
+    } catch { /* storage unavailable */ }
+    setCartReady(true);
+  }, [notify]);
+
+  const persist = useCallback((next: Selection[]) => {
+    setLines(next);
+    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  }, []);
+
+  const close = useCallback(() => { setCartOpen(false); setSearchOpen(false); }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = /INPUT|TEXTAREA/.test((document.activeElement as HTMLElement | null)?.tagName ?? "");
-      if (e.key === "/" && !typing) { e.preventDefault(); setViewState(null); setSearchOpen(true); }
-      if (e.key === "Escape") close();
+      const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement as HTMLElement | null)?.tagName ?? "");
+      if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) { e.preventDefault(); setSearchOpen(true); }
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [close]);
+  }, []);
+
+  // Prices always come from the catalog in memory, never from what was saved with the cart.
+  const cart = pricedLines(lines);
+  const total = cart.reduce((s, l) => s + l.price, 0);
+  const version = `${total}|${JSON.stringify(lines)}`;
 
   const value = useMemo<Store>(() => ({
-    cart,
-    total: cart.reduce((s, l) => s + l.price, 0),
-    selection, view, searchOpen, toast, orderCode,
-    openProduct: (id) => {
-      const p = productById(id);
-      const plan = planKeys(p)[0];
-      const type = Object.keys(p.plans[plan] ?? {})[0] as Selection["type"];
-      setSelection({ id, plan, type });
-      setSearchOpen(false);
-      setViewState("product");
-    },
-    select: (patch) => setSelection((s) => {
-      if (!s) return s;
-      const next = { ...s, ...patch };
-      const offers = productById(next.id).plans[next.plan] ?? {};
-      if (!offers[next.type]) next.type = Object.keys(offers)[0] as Selection["type"];
-      return next;
-    }),
-    addSelection: () => { if (selection) persist([...cart, selection]); },
+    cart, total, cartReady, cartOpen, searchOpen, toast,
     addLine: (sel) => {
-      const same = (l: Selection) => l.id === sel.id && l.plan === sel.plan && l.type === sel.type && (l.seats ?? 1) === (sel.seats ?? 1) && (l.ip ?? "") === (sel.ip ?? "");
-      if (cart.some(same)) return false;
-      persist([...cart, sel]);
+      if (lines.some((l) => sameLine(l, sel)) || !onSale(sel)) return false;
+      persist([...lines, sel]);
+      const [l] = pricedLines([sel]);
+      track("add_to_cart", { currency: "IRT", value: l.price, items: [itemOf(l)] });
       return true;
     },
-    removeLine: (i) => persist(cart.filter((_, j) => j !== i)),
-    removeLines: (is) => persist(cart.filter((_, j) => !is.includes(j))),
-    updateLine: (i, patch) => persist(cart.map((l, j) => (j === i ? { ...l, ...patch } : l))),
-    clearCart: () => persist([]),
-    setView: (v) => setViewState(v),
-    completeOrder: () => {
-      // Placeholder for the payment gateway (e.g. Zarinpal) redirect + server-side order creation.
-      setOrderCode(`AD-${40000 + Math.floor(Math.random() * 9999)}`);
-      persist([]);
-      setViewState("done");
+    removeLine: (i) => {
+      if (cart[i]) track("remove_from_cart", { currency: "IRT", value: cart[i].price, items: [itemOf(cart[i])] });
+      persist(lines.filter((_, j) => j !== i));
     },
-    openSearch: () => { setViewState(null); setSearchOpen(true); },
+    removeLines: (is) => persist(lines.filter((_, j) => !is.includes(j))),
+    updateLine: (i, patch) => persist(lines.map((l, j) => (j === i ? { ...l, ...patch } : l))),
+    openCart: () => { setSearchOpen(false); setCartOpen(true); },
+    openSearch: () => { setCartOpen(false); setSearchOpen(true); },
     close, notify,
-  }), [cart, selection, view, searchOpen, toast, orderCode, close, notify]);
+  }), [version, cartReady, cartOpen, searchOpen, toast, persist, close, notify]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

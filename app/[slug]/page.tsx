@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type React from "react";
-import { Scene } from "@/components/scene";
-import { themeOf } from "@/lib/theme";
 import { notFound } from "next/navigation";
 import { loadCatalog } from "@/lib/server/catalog";
-import { CATEGORIES, DELIVERY, PRICES_UPDATED, PRODUCTS, axisOf, deliveryExplain, deliveryTypes, etaText, guaranteeOf, isSub, kindOf, minPrice, nounOf, optionLabel, planKeys, priceOf, type DeliveryType, type Product, deliveryOf } from "@/lib/catalog";
+import { PRICES_UPDATED, PRODUCTS, brandOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
 import { seoOf } from "@/lib/seo";
-import { Toc } from "@/components/toc";
-import { CONTENT, contentOf } from "@/lib/content";
+import { CONTENT, contentOf, productHref } from "@/lib/content";
 import { fa, money } from "@/lib/format";
-import { BrandLogo, Icon } from "@/components/brand";
-import { ToolCard } from "@/components/sections";
-import { BuyPanel } from "@/components/buy-panel";
+import { SHELVES, shelfOf } from "@/lib/shelves";
+import { termOf } from "@/lib/terms";
+import { versionsOf } from "@/lib/versions";
+import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
+import { Icon } from "@/components/brand";
+import { Configurator } from "@/components/configurator";
+import { ProductGrid } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
-import { splitName } from "@/components/pass";
-import { receiveOf, warrantyOf, whenOf, whenShort } from "@/lib/facts";
+import { Crumbs, ProductLogo } from "@/components/ui";
 
 export const dynamicParams = true;
 export const revalidate = 60;
@@ -26,15 +25,15 @@ export function generateStaticParams() {
   return PRODUCTS.map((p) => ({ slug: CONTENT[p.id].slug }));
 }
 
+const keywordOf = (p: Product) => contentOf(p).keyword ?? `خرید اکانت ${p.name}`;
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   await loadCatalog();
   const p = bySlug((await params).slug);
   if (!p) return {};
-  const c = contentOf(p);
-  const kw = keywordOf(p);
-  const tail = { sub: deliveryTypes(p).includes("username") ? "فعال‌سازی روی آیدی شما" : deliveryTypes(p).includes("code") ? "تحویل در صفحه سفارش" : "فعال‌سازی روی ایمیل شما", gift: "کد قانونی از منبع رسمی", account: "اکانت اختصاصی", qty: "تحویل روی آیدی شما" }[kindOf(p)];
-  const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`} | ${tail}`;
-  const description = `${kw} با پرداخت تومانی، از ${money(minPrice(p))} تومان. ${receiveOf(p, deliveryTypes(p)[0]).title}، تحویل ${whenOf(p)}؛ ${warrantyOf(p).label} و پشتیبانی فارسی.`;
+  const c = contentOf(p), kw = keywordOf(p), t = deliveryTypes(p)[0];
+  const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`}، ${soldOut(p) ? "مشخصات و گارانتی" : `از ${money(minPrice(p))} تومان`}`;
+  const description = `${kw} با پرداخت تومانی${soldOut(p) ? "" : `، از ${money(minPrice(p))} تومان`}. ${deliveryOf(p, t).title}، تحویل ${whenOf(p, t)}، ${warrantyOf(p).label}.`;
   return {
     title, description,
     alternates: { canonical: `/${c.slug}` },
@@ -42,57 +41,30 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-const keywordOf = (p: Product) => contentOf(p).keyword ?? `خرید اکانت ${p.name}`;
-
-/** The three steps of one delivery method. */
-function stepsFor(p: Product, t: DeliveryType): [string, string][] {
-  const pay: [string, string] = ["پرداخت", `${axisOf(p)} را انتخاب کن و با کارت بانکی بپرداز.`];
+/** What happens after payment, for one delivery method. */
+function stepsFor(p: Product, t: DeliveryType): string[] {
+  const when = whenOf(p, t);
+  const got = p.types?.[t]?.title ?? receiveOf(p, t).title;
   switch (t) {
-    case "own": return p.ask
-      ? [pay, [p.ask.short, p.ask.password ? `ایمیل و رمز اکانت ${p.maker} خودت را وارد کن؛ فعال‌سازی بدون ورود به اکانت ممکن نیست. بعد از فعال‌سازی رمز را عوض کن.` : `${p.ask.short} اکانت ${p.maker} خودت را وارد کن. رمز لازم نیست.`], [`فعال‌سازی، ${etaText(p)}`, "اشتراک روی همان اکانت فعال می‌شود."]]
-      : [pay, ["ایمیل اکانت", `ایمیل اکانت ${p.maker} خودت را وارد کن. رمز لازم نیست.`], [`فعال‌سازی، ${etaText(p)}`, "اشتراک روی همان اکانت فعال می‌شود."]];
-    case "shared": return [pay, ["آماده‌سازی", "اطلاعات ورود یک اکانت مشترک برایت آماده می‌شود."], [`تحویل، ${etaText(p)}`, "اطلاعات ورود را در حساب کاربری می‌بینی. رمز را عوض نکن."]];
-    case "ready": return [pay, ["ساخت اکانت", "یک اکانت تازه فقط برای تو ساخته می‌شود."], [`تحویل، ${etaText(p)}`, "اطلاعات ورود را در حساب کاربری می‌بینی."]];
-    case "username": return [pay, ["یوزرنیم تلگرام", "آیدی خودت یا کسی که می‌خواهی هدیه بگیرد را وارد کن."], [`ارسال، ${etaText(p)}`, "روی همان آیدی فعال می‌شود."]];
-    case "code": return [pay, ["دریافت", "بعد از تأیید پرداخت، کد یا اطلاعات ورود در صفحه سفارش نمایش داده می‌شود."],
-      [kindOf(p) === "gift" ? "وارد کردن کد" : "فعال‌سازی", p.howTo ?? `کد را روی اکانت ${p.maker} خودت وارد کن.`]];
-  }
-}
-
-function promisesFor(p: Product): [string, string][] {
-  const tail: [string, string] = ["قیمت همان است که می‌بینی.", "بدون کارمزد پنهان، به تومان و نهایی."];
-  const w = warrantyOf(p), r = receiveOf(p, deliveryTypes(p)[0]);
-  switch (kindOf(p)) {
-    case "qty": return [["کامل نرسید؟", "باقی‌مانده را می‌فرستیم یا مبلغش را برمی‌گردانیم."], ["امن.", "فقط یوزرنیم؛ هرگز کد ورود تلگرام نمی‌خواهیم."], ["هدیه هم می‌شود.", "روی آیدی هر کسی که بخواهی."], tail];
+    case "own": return [
+      p.ask?.password ? `هنگام تسویه حساب، ایمیل و رمز حساب ${p.maker} خود را وارد می‌کنید؛ فعال‌سازی این محصول فقط با ورود به حساب ممکن است.` : `هنگام تسویه حساب، ${p.ask?.short ?? "ایمیل"} حساب ${p.maker} خود را وارد می‌کنید. رمز لازم نیست.`,
+      `پس از تأیید پرداخت، اشتراک روی همان حساب فعال می‌شود (${when}).`,
+      p.howTo ?? "نتیجه را در صفحه سفارش می‌بینید."];
+    case "username": return ["هنگام تسویه حساب، نام کاربری تلگرام گیرنده را وارد می‌کنید. کد ورود یا رمز لازم نیست.", `پس از تأیید پرداخت، روی همان حساب فعال می‌شود (${when}).`];
     default: return [
-      ["تحویلی کار نکرد؟", "جایگزین می‌کنیم یا کل مبلغ برمی‌گردد."],
-      [`${w.label}.`, w.note],
-      [`${r.title}.`, `${r.detail}؛ در صفحه سفارش.`],
-      tail,
-    ];
+      `پس از تأیید پرداخت، «${got}» در صفحه سفارش و حساب کاربری شما قرار می‌گیرد (${when}).`,
+      p.howTo ?? (t === "code" ? `کد را روی حساب ${p.maker} خود وارد می‌کنید.` : "با اطلاعات تحویل‌شده وارد حساب می‌شوید."),
+      ...(t === "shared" ? ["این حساب با چند نفر مشترک است؛ رمز آن را تغییر ندهید."] : [])];
   }
 }
 
 function faqFor(p: Product): [string, string][] {
-  const pay: [string, string] = ["پرداخت چطور انجام می‌شود؟", "کارت به کارت و به تومان: مبلغ را به کارت اک‌دراپ واریز می‌کنی و شماره پیگیری را ثبت می‌کنی؛ بعد از تأیید واریز، سفارش تحویل می‌شود. نیازی به کارت ارزی یا حساب خارجی نیست."];
-  if (!isSub(p) || deliveryTypes(p).includes("username")) {
-    return [
-      [`بعد از پرداخت، ${p.name} چقدر طول می‌کشد؟`, p.etaMinutes === 0 ? "تحویل خودکار است و بعد از پرداخت در صفحه سفارش و حساب کاربری‌ات نمایش داده می‌شود." : `معمولاً ${etaText(p)}. وضعیت سفارش را لحظه‌به‌لحظه در حساب کاربری‌ات می‌بینی.`],
-      ["اگر مشکلی پیش آمد چه می‌شود؟", `ضمانت ما: ${guaranteeOf(p)}. پشتیبانی فارسی هر روز ۹ تا ۲۴ پاسخ می‌دهد.`],
-      pay,
-    ];
-  }
-  const own = deliveryTypes(p).includes("own"), ready = deliveryTypes(p).includes("ready");
+  const w = warrantyOf(p), t = deliveryTypes(p)[0], months = planKeys(p);
   return [
-    [`بعد از پرداخت، ${p.name} چقدر طول می‌کشد تا فعال شود؟`, p.etaMinutes === 0 ? "بعد از تأیید پرداخت، تحویل در صفحه سفارش و حساب کاربری‌ات نمایش داده می‌شود." : `معمولاً حدود ${fa(p.etaMinutes)} دقیقه. وضعیت سفارش را لحظه‌به‌لحظه در حساب کاربری‌ات می‌بینی و وقتی فعال شد در حساب کاربری‌ات می‌بینی. ساعت کاری فعال‌سازی ۹ صبح تا ۱۲ شب است؛ سفارش‌های بعد از آن صبح روز بعد انجام می‌شوند.`],
-    ...(p.howTo ? [["بعد از تحویل چطور فعالش کنم؟", p.howTo] as [string, string]] : []),
-    ...(own ? [[`برای فعال‌سازی روی ایمیل خودم چه چیزی لازم است؟`, p.ask?.password ? `ایمیل و رمز اکانت ${p.maker} خودت. این محصول فقط با ورود به اکانت فعال می‌شود؛ رمز فقط برای فعال‌سازی استفاده می‌شود و بعد از آن بهتر است عوضش کنی.` : `فقط ایمیلی که با آن در ${p.maker} ثبت‌نام کرده‌ای. هیچ‌وقت رمز عبورت را نمی‌خواهیم. اگر هنوز اکانت نداری، اول با همان ایمیل در سایت ${p.maker} ثبت‌نام کن.`] as [string, string]] : []),
-    ...(ready ? [["«اکانت آماده» یعنی چه؟", "یک اکانت تازه که فقط مال توست و با کسی به اشتراک گذاشته نمی‌شود. ایمیل و رمزش را در حساب کاربری تحویل می‌گیری و می‌توانی رمز را عوض کنی."] as [string, string]] : []),
-    ["آیا از داخل ایران قابل استفاده است؟", `${p.maker} کاربران ایران را محدود کرده است، پس برای استفاده به اینترنت بدون محدودیت نیاز داری. بعد از خرید، راهنمای قدم‌به‌قدم استفاده را برایت می‌فرستیم.`],
-    p.warranty ? ["اگر کد یا اکانت کار نکرد چه می‌شود؟", `اگر تحویلی سالم نبود، جایگزین می‌کنیم یا کل مبلغ برمی‌گردد. گارانتی این محصول: ${p.warranty}.`]
-      : ["اگر اشتراک فعال نشد یا وسط دوره قطع شد چه می‌شود؟", "اگر به هر دلیلی فعال نشد، کل مبلغ برمی‌گردد. اگر وسط دوره قطع شد، ظرف ۲۴ ساعت جایگزین می‌کنیم و اگر ممکن نبود، مبلغ روزهای باقی‌مانده را برمی‌گردانیم."],
-    ["پرداخت چطور انجام می‌شود؟", "کارت به کارت و به تومان: مبلغ را به کارت اک‌دراپ واریز می‌کنی و شماره پیگیری را ثبت می‌کنی؛ بعد از تأیید واریز، سفارش تحویل می‌شود. نیازی به کارت ارزی یا حساب خارجی نیست."],
-    ["تمدید چطور است؟", "در حساب کاربری‌ات روزهای باقی‌مانده را می‌بینی و با یک کلیک تمدید می‌کنی."],
+    [`تحویل ${p.name} چقدر زمان می‌برد؟`, `${whenOf(p, t)}، پس از تأیید پرداخت. رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و وضعیت سفارش در حساب کاربری شما نمایش داده می‌شود.`],
+    ["اگر محصول تحویل‌شده کار نکند چه می‌شود؟", `آن را جایگزین می‌کنیم یا کل مبلغ را بازمی‌گردانیم. گارانتی این محصول: ${w.label}. ${w.note}`],
+    ...(isSub(p) ? [["چگونه تمدید کنم؟", `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
+    ["پرداخت چگونه انجام می‌شود؟", "به تومان و کارت به کارت: مبلغ را به کارت اک‌دراپ واریز و رسید را ثبت می‌کنید. به کارت بانکی ارزی یا حساب خارجی نیازی نیست."],
   ];
 }
 
@@ -100,234 +72,127 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   await loadCatalog();
   const p = bySlug((await params).slug);
   if (!p) notFound();
-  const c = contentOf(p);
-  const [tool, tier] = splitName(p.name);
-  const months = planKeys(p);
-  const seo = seoOf(p.id);
-  const faq = [...(seo?.faq ?? []), ...faqFor(p)];
-  const related = PRODUCTS.filter((x) => x.category === p.category && x.id !== p.id).concat(PRODUCTS.filter((x) => x.category !== p.category)).slice(0, 4);
-  const prices = months.flatMap((m) => Object.values(p.plans[m] ?? {}) as number[]);
+  const c = contentOf(p), shelf = shelfOf(p), seo = seoOf(p.id);
+  const months = planKeys(p), types = deliveryTypes(p), versions = versionsOf(p);
+  const rows = versions.flatMap((v) => v.offers.map((o) => ({ v, o })));
+  const asked = new Set<string>();
+  const faq = [...(seo?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
+  const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
+  const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
+  const url = `https://accdrop.ir/${c.slug}`;
+  const options = months.flatMap((m) => types.filter((t) => p.plans[m]?.[t]).map((t) => ({ m, t, price: priceOf({ id: p.id, plan: m, type: t }).price, out: isOut(p, m, t) })));
+  const open = options.filter((o) => !o.out), shown = open.length ? open : options;
+  const stock = (out: boolean) => `https://schema.org/${out ? "OutOfStock" : "InStock"}`;
   const jsonLd = [
     {
-      "@context": "https://schema.org", "@type": "Product",
-      name: c.faName ? `${p.name} (${c.faName})` : p.name, description: c.intro, brand: { "@type": "Brand", name: p.maker }, sku: c.slug,
+      "@context": "https://schema.org", "@type": "Product", name: c.faName ? `${p.name} (${c.faName})` : p.name, description: c.intro,
+      brand: { "@type": "Brand", name: p.maker }, sku: p.id, category: SHELVES[shelf],
       offers: {
-        "@type": "AggregateOffer", priceCurrency: "IRR", lowPrice: Math.min(...prices) * 10, highPrice: Math.max(...prices) * 10,
-        offerCount: prices.length, availability: "https://schema.org/InStock", url: `https://accdrop.ir/${c.slug}`,
-        seller: { "@type": "Organization", name: "AccDrop" },
-        offers: months.flatMap((m) => deliveryTypes(p).filter((t) => p.plans[m]?.[t]).map((t) => ({
-          "@type": "Offer", name: `${p.name}، ${optionLabel(p, m)}، ${deliveryOf(p, t).title}`, priceCurrency: "IRR",
-          price: priceOf({ id: p.id, plan: m, type: t }).price * 10, availability: "https://schema.org/InStock",
-          url: `https://accdrop.ir/${c.slug}?plan=${m}&type=${t}`,
-        }))),
+        "@type": "AggregateOffer", priceCurrency: "IRR", lowPrice: Math.min(...shown.map((o) => o.price)) * 10, highPrice: Math.max(...shown.map((o) => o.price)) * 10,
+        offerCount: shown.length, availability: stock(!open.length), url, seller: { "@type": "Organization", name: "AccDrop" },
+        offers: options.map((o) => ({
+          "@type": "Offer", name: `${p.name}، ${optionLabel(p, o.m)}، ${deliveryOf(p, o.t).title}`, priceCurrency: "IRR", price: o.price * 10,
+          availability: stock(o.out), url: `${url}?plan=${o.m}&type=${o.t}`,
+        })),
       },
-      category: CATEGORIES[p.category],
-      ...(seo ? { additionalProperty: [{ "@type": "PropertyValue", name: "پلتفرم‌ها", value: seo.platforms.join("، ") }] } : {}),
     },
     {
       "@context": "https://schema.org", "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "اک‌دراپ", item: "https://accdrop.ir/" },
-        { "@type": "ListItem", position: 2, name: CATEGORIES[p.category], item: "https://accdrop.ir/#tools" },
-        { "@type": "ListItem", position: 3, name: p.name, item: `https://accdrop.ir/${c.slug}` },
-      ],
+      itemListElement: [["خانه", "https://accdrop.ir/"], [SHELVES[shelf], `https://accdrop.ir/services?c=${shelf}`], [p.name, url]]
+        .map(([name, item], i) => ({ "@type": "ListItem", position: i + 1, name, item })),
     },
-    {
-      "@context": "https://schema.org", "@type": "WebPage", name: keywordOf(p), inLanguage: "fa-IR",
-      dateModified: PRICES_UPDATED.iso, url: `https://accdrop.ir/${c.slug}`,
-    },
-    {
-      "@context": "https://schema.org", "@type": "FAQPage",
-      mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
-    },
+    { "@context": "https://schema.org", "@type": "WebPage", name: keywordOf(p), inLanguage: "fa-IR", dateModified: PRICES_UPDATED.iso, url },
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ];
 
-  const types = deliveryTypes(p);
   return (
-    <main className={`pdp2 pt-${themeOf(p.id).motif}`} style={{ "--b": themeOf(p.id).c, "--b2": themeOf(p.id).c2 } as React.CSSProperties}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+    <main className="wrap pdp">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <Crumbs items={[[SHELVES[shelf], `/services?c=${shelf}`], [p.name]]} />
+      <div className="pdp-g">
+        <header className="pdp-h">
+          <ProductLogo id={p.id} size={72} />
+          <div><h1><bdi>{p.name}</bdi></h1><p>{p.description || c.intro}</p></div>
+        </header>
+        <Configurator key={p.id} product={p} />
 
-      <section className="p2-top">
-        <div className="wrap">
-          <nav className="crumbs" aria-label="مسیر">
-            <Link href="/">اک‌دراپ</Link><span>/</span><Link href={`/services?c=${p.category}`}>{CATEGORIES[p.category]}</Link><span>/</span><span className="en">{p.name}</span>
-          </nav>
-          <div className="p2-g">
-            <div className="p2-info p2-head">
-              <div className="p2-brand"><span className="p2-logo"><BrandLogo id={p.id} size={30} /></span><div><small>{receiveOf(p, deliveryTypes(p)[0]).title} • {p.source ?? whenShort(p)}</small><b className="en">{p.maker}</b></div></div>
-              <h1 className="p2-h1"><span className="en">{tool}{tier && <i> {tier}</i>}</span></h1>
-              <p className="p2-use">{p.use}</p>
-              <p className="p2-lead">{c.intro}</p>
-              {/* What it does; delivery and warranty live in the buy box, so they are not repeated here. */}
-              <ul className="p2-hl">{p.includes.filter((x) => !/تحویل|گارانتی/.test(x)).slice(0, 3).map((x) => <li key={x}><Icon id="check" />{x}</li>)}</ul>
-            </div>
-            <BuyPanel product={p} />
-            <div className="p2-info p2-more">
-              <Scene id={p.id} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <Toc items={[
-        ...(seo ? [["about", "معرفی"], ["features", "امکانات"]] as [string, string][] : []),
-        ...(months.length * types.length > 1 ? [["prices", "قیمت‌ها"]] as [string, string][] : []), ["delivery", "نحوه تحویل"],
-        ...(seo?.freeVsPaid.length ? [["free-vs-paid", "رایگان یا پولی"]] as [string, string][] : []),
-        ["guarantee", "ضمانت"], ["reviews", "نظرات"], ["faq", "سؤالات"],
-      ]} />
-
-      <div className="light p2-body">
-        {seo && (
-          <section className="p2-sec" id="about">
-            <div className="wrap p2-two">
-              <div className="p2-prose">
-                <span className="p2-k">معرفی</span>
-                <h2>{p.name} چیست و به درد چه کسی می‌خورد؟</h2>
-                {seo.about.map((t) => <p key={t}>{t}</p>)}
-                <h3>مناسب برای</h3>
-                <ul className="p2-who">{c.forWho.map((w) => <li key={w}><Icon id="check" />{w}</li>)}</ul>
-              </div>
-              <aside className="p2-spec" aria-label="مشخصات">
-                <h3>مشخصات اشتراک</h3>
-                <dl>
-                  <div><dt>سرویس</dt><dd className="en">{p.name}</dd></div>
-                  <div><dt>سازنده</dt><dd className="en">{p.maker}</dd></div>
-                  <div><dt>دسته</dt><dd>{CATEGORIES[p.category]}</dd></div>
-                  <div><dt>نوع</dt><dd>{p.source ?? (isSub(p) ? "اشتراک رسمی" : `${nounOf(p)}، رسمی و قانونی`)}</dd></div>
-                  <div><dt>{axisOf(p).replace(" (آمریکا)", "")}</dt><dd>{months.map((m) => optionLabel(p, m)).join("، ")}</dd></div>
-                  <div><dt>روش تحویل</dt><dd>{types.map((t) => deliveryOf(p, t).title).join("، ")}</dd></div>
-                  <div><dt>زمان تحویل</dt><dd>{etaText(p)}</dd></div>
-                  <div><dt>پلتفرم‌ها</dt><dd>{seo.platforms.join("، ")}</dd></div>
-                  <div><dt>شروع قیمت</dt><dd><b>{money(minPrice(p))}</b> تومان</dd></div>
-                  <div><dt>ضمانت</dt><dd>{guaranteeOf(p)}</dd></div>
-                </dl>
-              </aside>
-            </div>
+        <div className="pdp-b">
+          <section aria-labelledby="s-what">
+            <h2 id="s-what">آنچه دریافت می‌کنید</h2>
+            <ul className="ticks">{p.includes.map((x) => <li key={x}><Icon id="check" />{x}</li>)}</ul>
           </section>
-        )}
 
-        {seo && (
-          <section className="p2-sec" id="features">
-            <div className="wrap">
-              <div className="p2-h p2-hw"><span className="p2-k">امکانات</span><h2>با اشتراک {p.name} چه چیزهایی باز می‌شود؟</h2></div>
-              <div className="p2-feat">
-                {seo.features.map(([t, d], i) => (
-                  <div key={t}><span className="p2-n">{fa(String(i + 1).padStart(2, "0"))}</span><h3>{t}</h3><p>{d}</p></div>
-                ))}
-              </div>
-              <h3 className="p2-sub">کاربردهای رایج</h3>
-              <div className="p2-uses">
-                {seo.uses.map(([t, d]) => <div key={t}><b>{t}</b><span>{d}</span></div>)}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {months.length * types.length > 1 && (
-        <section className="p2-sec" id="prices">
-          <div className="wrap p2-two">
-            <div className="p2-h">
-              <span className="p2-k">قیمت</span>
-              <h2>قیمت {keywordOf(p)}</h2>
-              <p>قیمت‌ها به تومان و نهایی‌اند؛ بدون کارمزد و هزینه پنهان. پرداخت کارت به کارت یا ارز دیجیتال.</p>
-              <p className="p2-upd"><Icon id="clock" />به‌روزرسانی قیمت: <time dateTime={PRICES_UPDATED.iso}>{PRICES_UPDATED.fa}</time></p>
-            </div>
-            <div className="p2-tbl-w">
-              <table className="p2-tbl">
-                <caption className="sr">جدول قیمت {p.name}</caption>
-                <thead><tr><th scope="col">{axisOf(p)}</th>{types.map((t) => <th scope="col" key={t}>{deliveryOf(p, t).title}</th>)}</tr></thead>
-                <tbody>
-                  {months.map((m) => (
-                    <tr key={m}>
-                      <th scope="row">{optionLabel(p, m)}</th>
-                      {types.map((t) => {
-                        if (!p.plans[m]?.[t]) return <td key={t} className="na">ندارد</td>;
-                        const pr = priceOf({ id: p.id, plan: m, type: t });
-                        return (
-                          <td key={t}>
-                            <b>{money(pr.price)}</b> <small>تومان</small>
-                            {pr.was && <><s>{money(pr.was)}</s><span className="p2-drop">دراپ هفته</span></>}
-                            {isSub(p) && Number(m) > 1 && <em>ماهی {money(Math.round(pr.price / Number(m) / 1000) * 1000)}</em>}
-                          </td>
-                        );
-                      })}
+          {rows.length > 1 && (
+            <section aria-labelledby="s-cmp">
+              <h2 id="s-cmp">مقایسه پلن‌ها</h2>
+              <table className="cmp">
+                <thead><tr><th scope="col">پلن</th><th scope="col">مدت</th><th scope="col">زمان تحویل</th><th scope="col">گارانتی</th><th scope="col">قیمت</th></tr></thead>
+                <tbody>{rows.map(({ v, o }) => {
+                  const terms = planKeys(o.p).filter((m) => o.p.plans[m]?.[o.type]).map((m) => termOf(o.p, m)), here = o.p.id === p.id;
+                  return (
+                    <tr key={`${o.p.id}|${o.type}`} className={here ? "on" : ""}>
+                      <th scope="row"><Link href={`${productHref(o.p)}?type=${o.type}`} aria-current={here && types.length === 1 ? "page" : undefined}>{versions.length > 1 && <bdi className="en">{v.name}</bdi>}<span>{o.title}</span></Link></th>
+                      <td data-l="مدت">{terms.length > 4 ? `${fa(terms.length)} گزینه` : terms.join("، ")}</td>
+                      <td data-l="زمان تحویل">{whenOf(o.p, o.type)}</td>
+                      <td data-l="گارانتی">{warrantyOf(o.p).label}</td>
+                      <td data-l="قیمت" className="num">{o.out ? "ناموجود" : <>{terms.length > 1 && <small>از </small>}{money(o.price)} <small>تومان</small></>}</td>
                     </tr>
-                  ))}
-                </tbody>
+                  );
+                })}</tbody>
               </table>
-            </div>
-          </div>
-        </section>
-        )}
+            </section>
+          )}
 
-        <section className="p2-sec" id="delivery">
-          <div className="wrap p2-two">
-            <div className="p2-h"><span className="p2-k">تحویل</span><h2>تحویل {p.name} چطور انجام می‌شود؟</h2><p>{types.length > 1 ? "دو روش داریم. هر کدام را که در کادر خرید انتخاب کنی، همان‌طور تحویل می‌گیری." : `${receiveOf(p, types[0]).title}، ${receiveOf(p, types[0]).detail}.`}</p></div>
-            <div className="p2-ways">
-              {types.map((t) => (
-                <div className="p2-way" key={t}>
-                  <h3>{deliveryOf(p, t).title}{t === "own" && types.length > 1 && <span className="p2-rec">پیشنهاد ما</span>}</h3>
-                  <p>{deliveryExplain(p, t)}</p>
-                  <ol>{stepsFor(p, t).map(([b, d]) => <li key={b}><b>{b}</b><span>{d}</span></li>)}</ol>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {seo && seo.freeVsPaid.length > 0 && (
-          <section className="p2-sec" id="free-vs-paid">
-            <div className="wrap p2-two">
-              <div className="p2-h">
-                <span className="p2-k">مقایسه</span>
-                <h2>{p.name} یا نسخه رایگان؟</h2>
-                <p>نسخه رایگان برای امتحان خوب است؛ برای کار روزمره و جدی، تفاوت را همین جدول نشان می‌دهد.</p>
-                <div className="p2-plat"><small>در دسترس روی</small>{seo.platforms.map((x) => <span key={x}>{x}</span>)}</div>
+          <section aria-labelledby="s-del">
+            <h2 id="s-del">نحوه تحویل و فعال‌سازی</h2>
+            {types.map((t) => (
+              <div key={t} className="way">
+                {types.length > 1 && <h3>{deliveryOf(p, t).title}</h3>}
+                <ol>{stepsFor(p, t).map((x) => <li key={x}>{x}</li>)}</ol>
               </div>
-              <div className="p2-tbl-w">
-                <table className="p2-tbl p2-fvp">
-                  <caption className="sr">مقایسه نسخه رایگان و {p.name}</caption>
-                  <thead><tr><th scope="col" /><th scope="col">رایگان</th><th scope="col" className="hi">{p.name}</th></tr></thead>
-                  <tbody>{seo.freeVsPaid.map(([k, a, b]) => <tr key={k}><th scope="row">{k}</th><td>{a}</td><td className="hi"><Icon id="check" />{b}</td></tr>)}</tbody>
-                </table>
-              </div>
-            </div>
+            ))}
           </section>
-        )}
 
-        <section className="p2-sec" id="guarantee">
-          <div className="wrap p2-two">
-            <div className="p2-h"><span className="p2-k">ضمانت</span><h2>ضمانت اک‌دراپ</h2><p>گارانتی این محصول: <b>{warrantyOf(p).label}</b>. {warrantyOf(p).note}</p><Link className="link" href="/guarantee">شرایط کامل ضمانت</Link></div>
-            <ul className="p2-promise">
-              {promisesFor(p).map(([b, d]) => <li key={b}><b>{b}</b><span>{d}</span></li>)}
-            </ul>
-          </div>
-        </section>
+          <section aria-labelledby="s-war">
+            <h2 id="s-war">گارانتی و بازگشت وجه</h2>
+            <p><b>{warrantyOf(p).label}.</b> {warrantyOf(p).note}</p>
+            <p>تا پیش از تحویل می‌توانید انصراف دهید و کل مبلغ بازمی‌گردد. <Link className="link" href="/guarantee">شرایط کامل گارانتی</Link></p>
+          </section>
 
-        <Reviews productId={p.id} name={p.name} />
+          {seo && (
+            <section aria-labelledby="s-abt">
+              <h2 id="s-abt">درباره <bdi>{p.name}</bdi></h2>
+              {seo.about.map((t) => <p key={t}>{t}</p>)}
+              <h3>امکانات</h3>
+              <dl className="feat">{seo.features.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+              {seo.freeVsPaid.length > 0 && <>
+                <h3>تفاوت با نسخه رایگان</h3>
+                <table className="fvp">
+                  <thead><tr><th scope="col"><span className="sr">ویژگی</span></th><th scope="col">رایگان</th><th scope="col"><bdi>{p.name}</bdi></th></tr></thead>
+                  <tbody>{seo.freeVsPaid.map(([k, a, b]) => <tr key={k}><th scope="row">{k}</th><td>{a}</td><td>{b}</td></tr>)}</tbody>
+                </table></>}
+              <p className="plat"><b>پلتفرم‌ها:</b> {seo.platforms.join("، ")}</p>
+            </section>
+          )}
+          {!seo && c.intro && (
+            <section aria-labelledby="s-abt"><h2 id="s-abt">درباره <bdi>{p.name}</bdi></h2><p>{c.intro}</p>
+              {c.forWho.length > 0 && <p><b>مناسب برای:</b> {c.forWho.join("، ")}</p>}</section>
+          )}
 
-        <section className="p2-sec" id="faq">
-          <div className="wrap p2-two">
-            <div className="p2-h">
-              <span className="p2-k">پرسش و پاسخ</span>
-              <h2>سؤالات پرتکرار خرید {p.name}</h2>
-              <p>جوابت را پیدا نکردی؟ یک آدم واقعی جواب می‌دهد.</p>
-              <Link className="btn btn-ink" href="/contact">راه‌های تماس <Icon id="arrow" className="arrow" /></Link>
-            </div>
-            <div className="faq faq-l">
-              {faq.map(([q, a], i) => <details key={q} open={i === 0}><summary>{q}<span className="pm" /></summary><p>{a}</p></details>)}
-            </div>
-          </div>
-        </section>
+          <Reviews productId={p.id} name={p.name} />
 
-        <section className="p2-sec">
-          <div className="wrap">
-            <div className="p2-h p2-hw"><span className="p2-k">پیشنهاد</span><h2>ابزارهای مشابه {p.name}</h2></div>
-            <div className="tiles">{related.map((r) => <ToolCard key={r.id} p={r} />)}</div>
-          </div>
-        </section>
+          <section aria-labelledby="s-faq">
+            <h2 id="s-faq">پرسش‌های متداول</h2>
+            <div className="qa">{faq.map(([q, a]) => <details key={q}><summary>{q}<Icon id="down" /></summary><p>{a}</p></details>)}</div>
+          </section>
+        </div>
       </div>
+
+      <section className="sec" aria-labelledby="s-rel">
+        <div className="sec-h"><h2 id="s-rel">سرویس‌های مشابه</h2></div>
+        <ProductGrid items={related} list="related" />
+      </section>
     </main>
   );
 }
