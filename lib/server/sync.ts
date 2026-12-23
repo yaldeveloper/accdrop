@@ -3,7 +3,7 @@
 // over cost stays the same) and marks options the supplier can't deliver as out (not buyable; an option with our own codes left stays on sale). It also remembers every product the
 // suppliers offer, so the admin panel can list ones the store does not sell yet.
 //
-// Suppliers in use: KP AI and irMarket (Insight, QuickDigi and Canboso stay supported but sell nothing today). Alerts
+// Supplier in use: KP AI. irMarket, Insight, QuickDigi and Canboso stay supported but sell nothing today. Alerts
 // for an option going out, a big price move or a low wallet go to the admin panel and, if set up, Telegram (alerts.ts).
 //
 // Runs from the server cron (/api/cron/sync, every 15 minutes), from «همگام‌سازی الان» in the admin panel, and when a page
@@ -60,16 +60,22 @@ async function slots(): Promise<Slot[]> {
       taken.add(`${c.id}|${k}`);
     }
   }
-  // Options the admin linked to a KP or irMarket product in the product panel.
+  // Options linked to a KP or irMarket product in the code (e.g. Telegram Premium), then the ones the admin linked in the
+  // product panel (a link edited there wins over the code's).
+  const linked = new Map<string, Slot>();
+  for (const p of ALL_PRODUCTS) for (const [slot, l] of Object.entries(p.links ?? {})) {
+    if ((l.src === "kp" || l.src === "irm") && l.id) linked.set(`${p.id}|${linkKey(slot)}`, { productId: p.id, plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
+  }
   if (dbUrl()) {
     const sql = await db();
     for (const r of await sql`select id, data from products`) {
       const links = (r.data as { product?: Product })?.product?.links ?? {};
       for (const [slot, l] of Object.entries(links)) {
-        if ((l.src === "kp" || l.src === "irm") && l.id) out.push({ productId: String(r.id), plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
+        if ((l.src === "kp" || l.src === "irm") && l.id) linked.set(`${r.id}|${linkKey(slot)}`, { productId: String(r.id), plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
       }
     }
   }
+  out.push(...linked.values());
   if (supplierConfigured()) for (const m of await supplierMap()) {
     const c = codeProduct(m.productId);
     if (!c || !("code" in (c.plans[m.plan] ?? {})) || c.cr?.[m.plan] || taken.has(`${m.productId}|${m.plan}`)) continue;
@@ -79,7 +85,7 @@ async function slots(): Promise<Slot[]> {
 }
 
 /** Every supplier's price list in one shape; null for a supplier that is not set up or did not answer. */
-async function lists(errors: string[]): Promise<Record<Src, Ext[] | null>> {
+async function lists(errors: string[], used: Set<Src>): Promise<Record<Src, Ext[] | null>> {
   const guard = async (src: Src, f: () => Promise<Ext[]>) => {
     try { return await f(); } catch (e) { errors.push(`${src}: ${String((e as Error).message).slice(0, 160)}`); return null; }
   };
@@ -95,11 +101,11 @@ async function lists(errors: string[]): Promise<Record<Src, Ext[] | null>> {
       available: p.type === "account" && p.currency === "USD" && p.price > 0 && (p.available === null || p.available > 0), stock: p.available }))) : null,
     // KP: a product delivered by KP's staff has no stock count but still takes orders. One that needs the customer's
     // details is still in stock; it just can't be bought automatically, so the admin delivers it (note «needs_info»).
-    kpConfigured() ? guard("kp", async () => (await kpProducts()).map((p) => ({
+    kpConfigured() && used.has("kp") ? guard("kp", async () => (await kpProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.price > 0 ? p.price : null, stock: p.stock,
       available: p.price > 0 && p.deliverable && (p.stock === null || p.stock > 0),
       note: p.needsInfo ? "needs_info" : !p.instant ? "manual" : undefined }))) : null,
-    irmConfigured() ? guard("irm", async () => (await irmProducts()).map((p) => ({
+    irmConfigured() && used.has("irm") ? guard("irm", async () => (await irmProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.price > 0 && p.perUnit ? p.price : null, stock: p.stock,
       available: p.price > 0 && p.perUnit && p.inStock,
       note: p.needsInput ? "needs_info" : undefined }))) : null,
@@ -108,14 +114,14 @@ async function lists(errors: string[]): Promise<Record<Src, Ext[] | null>> {
 }
 
 /** KP and irMarket wallets (the suppliers in use), for the low-balance alert. */
-async function wallets(): Promise<SyncWallet[]> {
+async function wallets(used: Set<Src>): Promise<SyncWallet[]> {
   const read = async (src: Src, f: () => Promise<number>): Promise<SyncWallet> => {
     try { const b = await f(); return { src, balance: b, low: b < lowAt(src) }; }
     catch (e) { return { src, balance: null, low: false, error: String((e as Error).message).slice(0, 120) }; }
   };
   return Promise.all([
-    ...(kpConfigured() ? [read("kp", async () => (await kpBalance()).balance)] : []),
-    ...(irmConfigured() ? [read("irm", irmBalance)] : []),
+    ...(kpConfigured() && used.has("kp") ? [read("kp", async () => (await kpBalance()).balance)] : []),
+    ...(irmConfigured() && used.has("irm") ? [read("irm", irmBalance)] : []),
   ]);
 }
 
@@ -166,7 +172,9 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
   let summary: SyncSummary = { at: new Date().toISOString(), checked: 0, out: 0, changes, errors, newAtSuppliers: 0 };
   try {
     all = await slots();
-    const [ext, w] = await Promise.all([lists(errors), wallets()]);
+    // Only suppliers that still have an option mapped are polled (irMarket is switched off once nothing uses it).
+    const used = new Set(all.map((x) => x.src));
+    const [ext, w] = await Promise.all([lists(errors, used), wallets(used)]);
     summary.wallets = w;
     const own = new Map((await sql`select product_id, plan, count(*)::int as n from gift_codes where line_id is null group by 1, 2`)
       .map((r) => [`${r.product_id}|${r.plan}`, Number(r.n)]));
