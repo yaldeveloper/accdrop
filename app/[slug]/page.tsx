@@ -75,6 +75,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const c = contentOf(p), shelf = shelfOf(p), seo = seoOf(p.id);
   const months = planKeys(p), types = deliveryTypes(p), versions = versionsOf(p);
   const rows = versions.flatMap((v) => v.offers.map((o) => ({ v, o })));
+  // Delivery speed is stated once, from the measured time (whenOf), not as a slogan in the list.
+  const included = p.includes.map((x) => x.replace(/،?\s*تحویل (خودکار|فوری)( و فوری)?/, "").trim()).filter(Boolean);
   const asked = new Set<string>();
   const faq = [...(seo?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
@@ -120,7 +122,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="pdp-b">
           <section aria-labelledby="s-what">
             <h2 id="s-what">آنچه دریافت می‌کنید</h2>
-            <ul className="ticks">{p.includes.map((x) => <li key={x}><Icon id="check" />{x}</li>)}</ul>
+            <ul className="ticks">{included.map((x) => <li key={x}><Icon id="check" />{x}</li>)}</ul>
           </section>
 
           {rows.length > 1 && (
