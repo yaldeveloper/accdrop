@@ -61,10 +61,14 @@ export function planSig(p: Product): Record<string, number> {
 /** Applies the supplier sync to a code product: follows the supplier's cost on auto-bought options and marks the ones
  *  it can't deliver (out at the supplier with none of our own codes left, gone from its list, or a price jump we hold)
  *  as out, so they can't be bought. Supplier options are always the «code» delivery type. */
-function supplied(p: Product, s: SupplyState[string] | undefined): Product {
-  if (!s) return p;
+function supplied(p: Product, s: SupplyState[string] | undefined, ran = false): Product {
+  // Once the sync has run at all, an auto-bought option it has no row for yet (just added to the catalogue) is closed until
+  // its first sync confirms stock, so it is never shown as available by default.
+  const unsynced = !ran ? [] : Object.keys(p.plans).filter((k) => "code" in (p.plans[k] ?? {}) && !p.cr?.[k] && (p.kp?.[k] || p.irm?.[k] || p.qd?.[k] || p.cb?.[k]) && !s?.[k]);
+  if (!s && !unsynced.length) return p;
   const c = structuredClone(p);
-  const out: string[] = [];
+  const out: string[] = unsynced.map((k) => `${k}|code`);
+  if (!s) { c.out = out; return c; }
   for (const [k, x] of Object.entries(s)) {
     if (k.includes("~") || c.plans[k]?.code === undefined) continue; // «plan~type»: an admin link, see withStockOut
     const r = costRatio(p, k, x);
@@ -145,9 +149,10 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
   if (key === applied) return;
   applied = key;
   last = { rate, supply };
+  const ran = Object.keys(supply).length > 0;
   const byId = new Map(patches.map((x) => [x.id, x]));
   const next: Product[] = BASE.map((p) => {
-    const cur = priced(supplied(p, supply[p.id]), rate);
+    const cur = priced(supplied(p, supply[p.id], ran), rate);
     const x = byId.get(p.id);
     return withStockOut(x ? { ...merged(cur, p, x), id: p.id } : cur, supply[p.id]);
   });
@@ -191,7 +196,7 @@ export function minimalPatch(x: CatalogPatch): CatalogPatch {
   const code = codeProduct(x.id);
   if (!code || x.isNew) return x;
   // The product without any admin edit, at the rate and supplier prices the site is using now.
-  const live = priced(supplied(code, last.supply[code.id]), last.rate);
+  const live = priced(supplied(code, last.supply[code.id], Object.keys(last.supply).length > 0), last.rate);
   const product: Partial<Product> = {};
   const base: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x.product)) {
