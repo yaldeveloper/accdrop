@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadCatalog } from "@/lib/server/catalog";
 import { PRICES_UPDATED, PRODUCTS, brandOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
+import { publicProduct } from "@/lib/catalog/public";
 import { seoOf } from "@/lib/seo";
 import { CONTENT, contentOf, productHref } from "@/lib/content";
 import { fa, money } from "@/lib/format";
@@ -124,7 +125,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <ProductMark id={p.id} className="pdp-m" />
       </header>
       <div className="pdp-g">
-        <Configurator key={p.id} product={p} />
+        <Configurator key={p.id} product={publicProduct(p)} />
 
         <div className="pdp-b">
           <section aria-labelledby="s-what">
@@ -200,7 +201,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <section className="sec" aria-labelledby="s-rel">
         <div className="sec-h"><h2 id="s-rel">سرویس‌های مشابه</h2></div>
-        <ProductGrid items={related} list="related" />
+        <ProductGrid items={related.map(publicProduct)} list="related" />
       </section>
     </main>
   );

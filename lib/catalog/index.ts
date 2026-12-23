@@ -1,24 +1,16 @@
-// Product catalogue. Each supplier's products live in ./products/<supplier>.ts with their selling price in USDT; Toman prices
-// follow the live Tether rate (lib/server/catalog.ts). Admin edits from the panel are layered on top by lib/catalog-sync.ts.
+// Product catalogue, shared by the server and the browser. Each supplier's products live in ./products/<supplier>.ts with their
+// selling price in USDT; Toman prices follow the live Tether rate (lib/server/catalog.ts). Admin edits from the panel are
+// layered on top by lib/catalog-sync.ts. The browser only gets the finished result (./public.ts), without supplier data.
 import { duration, fa } from "../format";
 import { DELIVERY, type DeliveryType, type Months, type Product, type ProductKind } from "./types";
-import { BASE_RATE, planAt } from "./pricing";
-import { KP } from "./products/kp";
-import { KP_MORE } from "./products/kp-more";
-import { IRMARKET } from "./products/irmarket";
-import { DIRECT } from "./products/direct";
 
 export * from "./types";
 export * from "./pricing";
 
-// The other suppliers' catalogues (products/insight.ts, quickdigi.ts, canboso.ts, cryptorefills.ts) are kept but not listed:
-// for now everything is sold from KP AI. irMarket's catalogue (./products/irmarket.ts) is switched off: add IRMARKET back to
-// ALL_PRODUCTS below (and set IRMARKET_API_KEY) to sell it again.
 /** Every product in catalogue order, including ones hidden from the panel (old orders still need to show them).
- *  PRODUCTS holds only the visible ones. */
-export const ALL_PRODUCTS: Product[] = [...KP, ...KP_MORE, ...DIRECT];
-// Price every USDT option at the build-time rate; the server reprices at the live rate on every catalogue load.
-for (const p of ALL_PRODUCTS) for (const [k, v] of Object.entries(p.usdt ?? {})) p.plans[k] = planAt(p.plans[k], v, BASE_RATE);
+ *  PRODUCTS holds only the visible ones. Both start empty: ./source.ts fills them on the server, CatalogBoot in the browser. */
+export const ALL_PRODUCTS: Product[] = [];
+export const PRODUCTS: Product[] = [];
 
 /** The field «own» activation asks for on this product, and whether a value is valid. */
 export const ownAsk = (p: Product) => p.ask ?? { label: `ایمیل حساب ${p.maker} شما`, placeholder: "you@gmail.com", hint: "فقط ایمیل. هیچ‌وقت رمز عبور شما را نمی‌خواهیم.", pattern: "^\\S+@\\S+\\.\\S+$", short: "ایمیل مشتری" };
@@ -34,7 +26,6 @@ export const etaText = (p: Product) => (p.etaMinutes === 0 ? "خودکار" : p.
 /** Short noun for what is bought: «اشتراک», «گیفت‌کارت»… */
 export const nounOf = (p: Product) => ({ sub: "اشتراک", gift: "گیفت‌کارت", account: "اکانت", qty: "استارز" })[kindOf(p)];
 
-export const PRODUCTS: Product[] = ALL_PRODUCTS.filter((p) => !p.hidden);
 /** A product by id. A product removed from the catalogue (still named in old orders) comes back as a hidden stub. */
 export const productById = (id: string): Product =>
   ALL_PRODUCTS.find((p) => p.id === id) ?? { id, name: id, maker: "", category: "work", monogram: "?", etaMinutes: 0, description: "", use: "", plans: {}, includes: [], hidden: true };

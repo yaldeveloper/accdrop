@@ -2,6 +2,7 @@
 // Set INSIGHT_API_KEY in the environment (never in code). INSIGHT_TEST_MODE=1 sends test orders (TEST- codes, nothing charged).
 // Docs: https://api.insightxpro.store/docs
 import { ALL_PRODUCTS } from "@/lib/catalog";
+import "@/lib/catalog/source"; // fills the catalogue on the server
 import { IRMARKET } from "@/lib/catalog/products/irmarket";
 import { crSupplyLine } from "./cryptorefills";
 import { qdSupplyLine } from "./quickdigi";

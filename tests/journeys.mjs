@@ -71,9 +71,10 @@ await Promise.all([
     }
     await shot("search-m");
     await box.fill("zzzzqqq"); await page.locator(".sr-none").waitFor();
+    // The search is counted once the visitor stops typing for a moment.
+    await page.waitForFunction(() => (window.dataLayer ?? []).some((e) => e.event === "search"));
     await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({ state: "detached" }).catch(() => {});
     assert.equal(await page.locator("dialog[open]").count(), 0);
-    assert.ok((await events(page)).includes("search"));
   }),
   journey("services: category, filter and sort live in the address and survive a reload and Back", DESK, async (page, shot) => {
     await page.goto(`${BASE}/services`);
@@ -205,6 +206,18 @@ await Promise.all([
     await page.keyboard.press("/"); await page.locator("dialog[open] input").waitFor(); await page.keyboard.press("Escape");
     const cart = page.locator(".hd-cart"); await cart.focus(); await page.keyboard.press("Enter"); await page.locator("dialog[open]").waitFor(); await page.keyboard.press("Escape");
     await page.waitForTimeout(100); assert.ok(await cart.evaluate((e) => e === document.activeElement), "focus returns to the cart button");
+  }),
+  journey("supplier costs, ids and links never reach the browser", DESK, async (page) => {
+    // Page data is JSON inside a script (escaped quotes), scripts are minified code (no quotes): this matches both.
+    const PRIVATE = /\bcost\\?"?\s*:\s*[\d.]|\\?"c\\?":[\d.]|\bsrc\\?"?:\s*\\?"(kp|irm|lf)\b|\b(kp|irm|qd|cb|cr|ix|usdt|links)\\?"?:\s*\{\s*\\?"?\d/;
+    const files = new Set();
+    page.on("response", (r) => { if (/\.js(\?|$)/.test(r.url()) && r.url().startsWith(BASE)) files.add(r.url()); });
+    for (const path of ["/", "/services", "/chatgpt-plus", "/checkout", "/login", "/reseller", "/blog"]) {
+      const html = await (await page.goto(BASE + path)).text();
+      assert.equal(html.match(PRIVATE)?.[0], undefined, `supplier data in the page ${path}`);
+    }
+    assert.ok(files.size > 5);
+    for (const url of files) assert.equal((await (await page.request.get(url)).text()).match(PRIVATE)?.[0], undefined, `supplier data in ${url}`);
   }),
   journey("admin panel still opens on every page", DESK, async (page, shot, ctx) => {
     await ctx.request.post(`${BASE}/api/auth/login`, { data: ADMIN });
