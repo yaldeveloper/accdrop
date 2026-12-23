@@ -33,7 +33,7 @@ export function cleanPatch(id: string, isNew: boolean, b: { product?: Record<str
     const l: NonNullable<Product["links"]> = {};
     for (const [k, v] of Object.entries((p.links as Record<string, { src?: unknown; id?: unknown }>) ?? {})) {
       const src = String(v?.src ?? ""), ext = String(v?.id ?? "").trim();
-      if (/^[a-z0-9]{1,12}\|[a-z]{2,10}$/.test(k) && k.split("|")[1] in DELIVERY && (src === "kp" || src === "irm") && /^[A-Za-z0-9_-]{1,40}$/.test(ext)) l[k] = { src, id: ext };
+      if (/^[a-z0-9]{1,12}\|[a-z]{2,10}$/.test(k) && k.split("|")[1] in DELIVERY && (src === "kp" || src === "irm" || src === "lf") && /^[A-Za-z0-9_-]{1,40}$/.test(ext)) l[k] = { src, id: ext };
     }
     out.links = l;
   }

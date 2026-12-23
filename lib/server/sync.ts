@@ -15,20 +15,21 @@ import { alertsConfigured, sendAlerts } from "./alerts";
 import { cbConfigured, cbProducts } from "./canboso";
 import { db, dbUrl } from "./db";
 import { irmBalance, irmConfigured, irmProducts } from "./irmarket";
+import { lfBalance, lfConfigured, lfProducts } from "./littlefox";
 import { kpBalance, kpConfigured, kpProducts } from "./kp";
-import { importNewKp } from "./kp-import";
+import { importNewProducts } from "./kp-import";
 import { qdConfigured, qdProducts } from "./quickdigi";
 import { supplierConfigured, supplierMap, supplierProducts } from "./supplier";
 
 export const syncEvery = () => Math.max(5, Number(process.env.SYNC_EVERY_MINUTES) || 20);
 
-type Src = "ix" | "qd" | "cb" | "kp" | "irm";
-const SOURCES: Src[] = ["ix", "qd", "cb", "kp", "irm"];
-const SRC_NAME: Record<Src, string> = { ix: "Insight", qd: "QuickDigi", cb: "Canboso", kp: "KP AI", irm: "irMarket" };
+type Src = "ix" | "qd" | "cb" | "kp" | "irm" | "lf";
+const SOURCES: Src[] = ["ix", "qd", "cb", "kp", "irm", "lf"];
+const SRC_NAME: Record<Src, string> = { ix: "Insight", qd: "QuickDigi", cb: "Canboso", kp: "KP AI", irm: "irMarket", lf: "LittleFox" };
 /** `plan` is the option key, or «plan~type» for an option the admin linked by hand (Product.links): those only follow the
  *  supplier's stock, never its price, and are not bought automatically. */
 export type Slot = { productId: string; plan: string; src: Src; extId: string; linked?: boolean };
-export type Ext = { id: string; name: string; cost: number | null; available: boolean; stock: number | null; note?: string; info?: string };
+export type Ext = { id: string; name: string; cost: number | null; available: boolean; stock: number | null; note?: string; info?: string; maker?: string };
 
 export type SyncChange = { productId: string; plan: string; kind: "price" | "out" | "back" | "jump"; from?: number; to?: number };
 /** A supplier wallet read during the run (USD). `low` is below KP_LOW_BALANCE / IRM_LOW_BALANCE (default 20). */
@@ -36,7 +37,7 @@ export type SyncWallet = { src: Src; balance: number | null; low: boolean; error
 export type SyncSummary = { at: string; checked: number; out: number; changes: SyncChange[]; errors: string[]; newAtSuppliers: number;
   wallets?: SyncWallet[]; alerts?: string[]; alerted?: boolean };
 
-const lowAt = (src: Src) => Number(process.env[src === "kp" ? "KP_LOW_BALANCE" : "IRM_LOW_BALANCE"]) || 20;
+const lowAt = (src: Src) => Number(process.env[src === "kp" ? "KP_LOW_BALANCE" : src === "lf" ? "LF_LOW_BALANCE" : "IRM_LOW_BALANCE"]) || 20;
 
 /** Options bought automatically, with the supplier that actually fills them (same order as supplyLine). */
 async function slots(): Promise<Slot[]> {
@@ -60,14 +61,14 @@ async function slots(): Promise<Slot[]> {
   // product panel (a link edited there wins over the code's).
   const linked = new Map<string, Slot>();
   for (const p of ALL_PRODUCTS) for (const [slot, l] of Object.entries(p.links ?? {})) {
-    if ((l.src === "kp" || l.src === "irm") && l.id) linked.set(`${p.id}|${linkKey(slot)}`, { productId: p.id, plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
+    if ((l.src === "kp" || l.src === "irm" || l.src === "lf") && l.id) linked.set(`${p.id}|${linkKey(slot)}`, { productId: p.id, plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
   }
   if (dbUrl()) {
     const sql = await db();
     for (const r of await sql`select id, data from products`) {
       const links = (r.data as { product?: Product })?.product?.links ?? {};
       for (const [slot, l] of Object.entries(links)) {
-        if ((l.src === "kp" || l.src === "irm") && l.id) linked.set(`${r.id}|${linkKey(slot)}`, { productId: String(r.id), plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
+        if ((l.src === "kp" || l.src === "irm" || l.src === "lf") && l.id) linked.set(`${r.id}|${linkKey(slot)}`, { productId: String(r.id), plan: linkKey(slot), src: l.src, extId: String(l.id), linked: true });
       }
     }
   }
@@ -85,7 +86,7 @@ async function lists(errors: string[], used: Set<Src>): Promise<Record<Src, Ext[
   const guard = async (src: Src, f: () => Promise<Ext[]>) => {
     try { return await f(); } catch (e) { errors.push(`${src}: ${String((e as Error).message).slice(0, 160)}`); return null; }
   };
-  const [ix, qd, cb, kp, irm] = await Promise.all([
+  const [ix, qd, cb, kp, irm, lf] = await Promise.all([
     supplierConfigured() ? guard("ix", async () => (await supplierProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.cost || null, available: p.available, stock: p.unlimited ? null : p.stock }))) : null,
     qdConfigured() ? guard("qd", async () => (await qdProducts()).map((p) => ({
@@ -105,8 +106,11 @@ async function lists(errors: string[], used: Set<Src>): Promise<Record<Src, Ext[
       id: String(p.id), name: p.name, cost: p.price > 0 && p.perUnit ? p.price : null, stock: p.stock,
       available: p.price > 0 && p.perUnit && p.inStock,
       note: p.needsInput ? "needs_info" : undefined }))) : null,
+    // LittleFox is read whenever it has a key, so new products there are found even before any option is linked to it.
+    lfConfigured() ? guard("lf", async () => (await lfProducts()).map((p) => ({
+      id: String(p.id), name: p.name, maker: p.maker, cost: p.price > 0 ? p.price : null, stock: p.stock, available: p.price > 0 && p.available }))) : null,
   ]);
-  return { ix, qd, cb, kp, irm };
+  return { ix, qd, cb, kp, irm, lf };
 }
 
 /** KP and irMarket wallets (the suppliers in use), for the low-balance alert. */
@@ -118,6 +122,7 @@ async function wallets(used: Set<Src>): Promise<SyncWallet[]> {
   return Promise.all([
     ...(kpConfigured() && used.has("kp") ? [read("kp", async () => (await kpBalance()).balance)] : []),
     ...(irmConfigured() && used.has("irm") ? [read("irm", irmBalance)] : []),
+    ...(lfConfigured() ? [read("lf", lfBalance)] : []),
   ]);
 }
 
@@ -140,7 +145,7 @@ function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], befor
   }
   for (const w of now) {
     const was = before?.find((x) => x.src === w.src);
-    if (w.low && !was?.low) lines.push(`💰 موجودی کیف پول ${SRC_NAME[w.src]} کم است: ${usd(w.balance ?? 0)}. تا شارژ نشود، سفارش‌ها خودکار خریده نمی‌شوند.`);
+    if (w.low && !was?.low) lines.push(`💰 موجودی کیف پول ${SRC_NAME[w.src]} کم است: ${usd(w.balance ?? 0)}. ${w.src === "lf" ? "برای سفارش دستی از ربات LittleFox باید شارژ شود." : "تا شارژ نشود، سفارش‌ها خودکار خریده نمی‌شوند."}`);
   }
   return lines;
 }
@@ -187,8 +192,10 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
     }
 
     // New KP products (not seen on the first read, not on the site) are published straight away with generic text.
-    if (ext.kp) {
-      const added = await importNewKp(sql, ext.kp, all).catch((e) => { errors.push(`import: ${String((e as Error).message).slice(0, 120)}`); return []; });
+    for (const src of ["kp", "lf"] as const) {
+      const l = ext[src];
+      if (!l) continue;
+      const added = await importNewProducts(sql, src, l, all).catch((e) => { errors.push(`import ${src}: ${String((e as Error).message).slice(0, 120)}`); return []; });
       for (const a of added) { all.push(a.slot); importedLines.push(a.line); }
     }
 
@@ -252,7 +259,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
   } finally {
     summary = { ...summary, at: new Date().toISOString() };
     try {
-      summary.alerts = [...importedLines, ...alertLines(changes, all, summary.wallets ?? [], (prevRun?.summary as SyncSummary | undefined)?.wallets)];
+      summary.alerts = [...(importedLines.length > 6 ? [...importedLines.slice(0, 5), `🆕 و ${importedLines.length - 5} محصول جدید دیگر هم روی سایت آمد؛ فهرستشان را در پنل ادمین ببین.`] : importedLines), ...alertLines(changes, all, summary.wallets ?? [], (prevRun?.summary as SyncSummary | undefined)?.wallets)];
       if (summary.alerts.length) summary.alerted = await sendAlerts(summary.alerts);
     } catch (e) { console.error("alerts", e); }
     await sql`update sync_runs set finished_at = now(), summary = ${sql.json(summary as never)} where id = ${runId}`.catch(() => {});
@@ -340,7 +347,7 @@ export async function auditReport() {
     for (const o of ours) { const score = o.w.filter((x) => w.has(x)).length; if (score && (!best || score > best.score)) best = { id: o.id, name: o.name, score }; }
     return best ? { id: best.id, name: best.name } : null;
   };
-  const suppliers = (["kp", "irm"] as Src[]).map((src) => {
+  const suppliers = (["kp", "irm", "lf"] as Src[]).map((src) => {
     const rows = seen.filter((r) => r.src === src);
     const ourRows = mapped.filter((s) => s.src === src);
     return {
@@ -350,18 +357,18 @@ export async function auditReport() {
       lastRead: newest(src) ? new Date(newest(src)).toISOString() : null,
     };
   });
-  const options = mapped.filter((s) => s.src === "kp" || s.src === "irm").map((s) => {
+  const options = mapped.filter((s) => s.src === "kp" || s.src === "irm" || s.src === "lf").map((s) => {
     const code = codeProduct(s.productId);
     const r = seenBy.get(`${s.src}|${s.extId}`);
     const st = stockBy.get(`${s.productId}|${s.plan}`);
-    const codeCost = (s.src === "kp" ? code?.kp?.[s.plan]?.cost : code?.irm?.[s.plan]?.cost) ?? null;
+    const codeCost = (s.src === "kp" ? code?.kp?.[s.plan]?.cost : s.src === "irm" ? code?.irm?.[s.plan]?.cost : undefined) ?? null;
     return {
       option: optName(s.productId, s.plan), src: s.src, extId: s.extId, supplierName: r?.name ?? null,
       gone: !r || (r.last_seen as Date).getTime() <= goneAfter(s.src),
       codeCost, supplierCost: r?.cost === null || r?.cost === undefined ? null : Number(r.cost), inStock: !!r?.available, stock: st?.stock ?? null, note: st?.note ?? null,
     };
   });
-  const unsold = seen.filter((r) => (r.src === "kp" || r.src === "irm") && r.available && !used.has(`${r.src}|${r.ext_id}`) && (r.last_seen as Date).getTime() > goneAfter(r.src))
+  const unsold = seen.filter((r) => (r.src === "kp" || r.src === "irm" || r.src === "lf") && r.available && !used.has(`${r.src}|${r.ext_id}`) && (r.last_seen as Date).getTime() > goneAfter(r.src))
     .map((r) => ({ src: r.src as string, id: r.ext_id as string, name: r.name as string, cost: r.cost === null ? null : Number(r.cost), closest: closest(r.name as string) }))
     .sort((a, b) => Number(!!b.closest) - Number(!!a.closest) || a.name.localeCompare(b.name));
   return { suppliers, options, unsold };

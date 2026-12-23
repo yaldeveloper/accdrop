@@ -75,7 +75,7 @@ export type Product = {
   stockOut?: string[];
   /** Supplier products the admin linked to options that no supplier fills automatically (delivered by hand or on the
    *  customer's own account), keyed «plan|type». Their stock follows the supplier: out there means «ناموجود» here. */
-  links?: Record<string, { src: "kp" | "irm"; id: string }>;
+  links?: Record<string, { src: "kp" | "irm" | "lf"; id: string }>;
 };
 
 export const CATEGORIES: Record<"all" | Category, string> = {

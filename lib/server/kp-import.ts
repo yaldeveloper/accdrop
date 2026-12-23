@@ -1,4 +1,4 @@
-// Publishes products KP starts selling after the first read of its list, with generic text, so the shop keeps up with KP
+// Publishes products KP (or LittleFox) starts selling after the first read of its list, with generic text, so the shop keeps up with KP
 // without anyone adding them by hand. They are hand-delivered (the admin orders them in KP's panel with the customer's
 // details), priced once at cost + ~38% at the current Tether rate, and follow KP's stock through a link (Product.links);
 // edit the text, price or delivery in the admin product panel. Each KP product is imported at most once.
@@ -25,22 +25,29 @@ const categoryOf = (raw: string) => (/AI|هوش مصنوعی|GPT|Gemini|Grok|Cla
 /** Selling price in USDT: cost + 38% + 0.3, up to the next 0.1. */
 export const sellUsdt = (cost: number) => Math.ceil((cost * 1.38 + 0.3) * 10 - 1e-9) / 10;
 
-export async function importNewKp(sql: Sql, list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
-  const used = new Set(mapped.filter((s) => s.src === "kp").map((s) => s.extId));
-  // Same window as the admin's «new at supplier» list: first seen after the first read of KP, within 14 days.
-  const fresh = await sql`select ext_id from supplier_seen s where src = 'kp' and not imported
-    and first_seen > now() - interval '14 days'
-    and first_seen > (select min(first_seen) + interval '1 hour' from supplier_seen s2 where s2.src = 'kp')`;
+/** LittleFox names carry warranty codes: «ChatGPT PLUS for 30 days | UPI (W1H)» → «ChatGPT PLUS for 30 days | UPI». */
+const tidy = (n: string) => n.replace(/\s*\((?:W|FW|NW|BH)[A-Z0-9]*\)/g, "").replace(/\s*\|\s*BH\d*D\b/g, "").trim();
+
+/** `src` is the supplier ("kp" or "lf"). KP: only what appears after its first read (the shop was built from that list).
+ *  LittleFox: everything in stock the first time too, since the shop sold nothing from it yet. */
+export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
+  const used = new Set(mapped.filter((s) => s.src === src).map((s) => s.extId));
+  const fresh = src === "lf"
+    ? await sql`select ext_id from supplier_seen where src = 'lf' and not imported and first_seen > now() - interval '14 days'`
+    : await sql`select ext_id from supplier_seen s where src = 'kp' and not imported
+        and first_seen > now() - interval '14 days'
+        and first_seen > (select min(first_seen) + interval '1 hour' from supplier_seen s2 where s2.src = 'kp')`;
   const ids = new Set(fresh.map((r) => String(r.ext_id)));
-  const todo = list.filter((e) => ids.has(e.id) && !used.has(e.id) && e.cost && e.cost > 0);
+  const todo = list.filter((e) => ids.has(e.id) && !used.has(e.id) && e.cost && e.cost > 0 && (src === "kp" || e.available));
   if (!todo.length) return [];
   const { rate } = await usdtRate({ network: false });
   if (!(rate > 0)) return [];
   const out: { slot: Slot; line: string }[] = [];
   for (const e of todo) {
-    const { name, maker } = titleOf(e.name);
-    const id = `kp-${e.id}`;
-    const t = typeOf(e);
+    const t0 = titleOf(tidy(e.name));
+    const name = t0.name, maker = src === "lf" ? (e.maker || t0.maker).slice(0, 40) : t0.maker;
+    const id = `${src}-${e.id}`;
+    const t = src === "lf" ? "ready" : typeOf(e);
     const toman = Math.ceil((sellUsdt(e.cost!) * rate) / 10_000) * 10_000;
     const patch: Omit<CatalogPatch, "id"> = {
       isNew: true,
@@ -49,15 +56,15 @@ export async function importNewKp(sql: Sql, list: Ext[], mapped: Slot[]): Promis
         description: `${name}، تحویل توسط تیم اکدراپ`, use: name,
         includes: ["تحویل توسط تیم", "پشتیبانی بعد از خرید"],
         plans: { "1": { [t]: toman } }, labels: { "1": name }, axis: "نوع",
-        links: { [`1|${t}`]: { src: "kp", id: e.id } },
+        links: { [`1|${t}`]: { src, id: e.id } },
         warranty: "گارانتی فعال‌سازی", deliver: "بعد از پرداخت، تیم اکدراپ سفارش را انجام می‌دهد؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
       } as CatalogPatch["product"],
       content: { slug: id, faName: name, intro: `${name} را با قیمت مناسب از اکدراپ بخر. بعد از پرداخت، تیم ما سفارش را انجام می‌دهد.`, forWho: ["کسانی که این سرویس را لازم دارند"] },
     };
     const done = await sql`insert into products (id, data) values (${id}, ${sql.json(patch as never)}) on conflict (id) do nothing returning id`;
-    await sql`update supplier_seen set imported = true where src = 'kp' and ext_id = ${e.id}`;
+    await sql`update supplier_seen set imported = true where src = ${src} and ext_id = ${e.id}`;
     if (!done.length) continue;
-    out.push({ slot: { productId: id, plan: `1~${t}`, src: "kp", extId: e.id, linked: true }, line: `🆕 محصول جدید KP روی سایت آمد: ${name} (${Math.round(toman / 1000)} هزار تومان). متن و قیمت را در پنل ادمین بررسی کن.` });
+    out.push({ slot: { productId: id, plan: `1~${t}`, src, extId: e.id, linked: true }, line: `🆕 محصول جدید از ${src === "lf" ? "LittleFox" : "KP"} روی سایت آمد: ${name} (${Math.round(toman / 1000)} هزار تومان). متن و قیمت را در پنل ادمین بررسی کن.` });
   }
   return out;
 }
