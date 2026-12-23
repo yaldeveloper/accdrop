@@ -70,6 +70,31 @@ function buildPatch(src: "kp" | "lf", e: Ext, toman: number): { name: string; pa
   return { name, patch };
 }
 
+/** Keeps the price of an imported product on the supplier's cost (same formula as at import, current Tether rate).
+ *  `autoToman` remembers the price we set last: a price that differs from it was edited in the panel and is never touched.
+ *  Rows saved before the marker existed are adopted only when their price is within 3% of the formula, so a hand-set price stays. */
+async function repriceImported(sql: Sql, src: "kp" | "lf", list: Ext[]) {
+  const { rate } = await usdtRate({ network: false });
+  if (!(rate > 0)) return;
+  const rows = await sql`select id, data from products where id like ${src + "-%"} and data->>'isNew' = 'true'`;
+  for (const r of rows) {
+    const d = r.data as { autoToman?: number; product?: { plans?: Record<string, Record<string, number>>; links?: Record<string, { src: string; id: string }> } };
+    const link = Object.entries(d.product?.links ?? {}).find(([k, v]) => k.startsWith("1|") && v.src === src);
+    if (!link || !d.product?.plans) continue;
+    const t = link[0].slice(2), cur = d.product.plans["1"]?.[t];
+    const e = list.find((x) => x.id === link[1].id);
+    if (!e?.cost || !(e.cost > 0) || !(cur > 0)) continue;
+    const want = Math.ceil((sellUsdt(e.cost) * rate) / 10_000) * 10_000;
+    const off = Math.abs(want - cur) / cur;
+    let next: number | null = null;
+    if (d.autoToman !== undefined) { if (d.autoToman === cur && off >= 0.02) next = want; }
+    else if (off <= 0.03) { await sql`update products set data = ${sql.json({ ...d, autoToman: cur } as never)} where id = ${r.id}`; continue; }
+    if (next === null) continue;
+    const data = { ...d, autoToman: next, product: { ...d.product, plans: { ...d.product.plans, "1": { ...d.product.plans["1"], [t]: next } } } };
+    await sql`update products set data = ${sql.json(data as never)} where id = ${r.id}`;
+  }
+}
+
 /** VPNs that an earlier import already published are hidden (the order history keeps them). */
 async function hideVpns(sql: Sql, src: "kp" | "lf") {
   const rows = await sql`select id, data from products where id like ${src + "-%"} and coalesce(data->'product'->>'hidden', 'false') <> 'true'`;
@@ -99,6 +124,7 @@ async function refreshOldCopy(sql: Sql, src: "kp" | "lf", list: Ext[]) {
 export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
   await refreshOldCopy(sql, src, list).catch(() => {});
   await hideVpns(sql, src).catch(() => {});
+  await repriceImported(sql, src, list).catch(() => {});
   const used = new Set(mapped.filter((s) => s.src === src).map((s) => s.extId));
   const fresh = src === "lf"
     ? await sql`select ext_id from supplier_seen where src = 'lf' and not imported and first_seen > now() - interval '14 days'`
@@ -116,7 +142,7 @@ export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[],
     const toman = Math.ceil((sellUsdt(e.cost!) * rate) / 10_000) * 10_000;
     const id = `${src}-${e.id}`;
     const { name, patch } = buildPatch(src, e, toman);
-    const done = await sql`insert into products (id, data) values (${id}, ${sql.json(patch as never)}) on conflict (id) do nothing returning id`;
+    const done = await sql`insert into products (id, data) values (${id}, ${sql.json({ ...patch, autoToman: toman } as never)}) on conflict (id) do nothing returning id`;
     await sql`update supplier_seen set imported = true where src = ${src} and ext_id = ${e.id}`;
     if (!done.length) continue;
     out.push({ slot: { productId: id, plan: `1~${t}`, src, extId: e.id, linked: true }, line: `🆕 محصول جدید از ${src === "lf" ? "LittleFox" : "KP"} روی سایت آمد: ${name} (${Math.round(toman / 1000)} هزار تومان). متن و قیمت را در پنل ادمین بررسی کن.` });
