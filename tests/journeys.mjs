@@ -23,7 +23,14 @@ async function journey(name, opts, run) {
   page.setDefaultTimeout(12_000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of (4\d\d)|favicon/.test(m.text())) errors.push(m.text()); });
-  const shot = async (n, full = false) => { if (SHOTS) { await page.waitForTimeout(350); await page.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: full }); } };
+  // A full page is taken in a window as tall as the page, so the fixed bars stay at its edges.
+  const shot = async (n, full = false) => {
+    if (!SHOTS) return;
+    const size = page.viewportSize();
+    if (full) { await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); }); await page.setViewportSize({ ...size, height: await page.evaluate(() => document.documentElement.scrollHeight) }); }
+    await page.waitForTimeout(350); await page.screenshot({ path: `${SHOTS}/${n}.png` });
+    if (full) await page.setViewportSize(size);
+  };
   try { await run(page, shot, ctx); assert.deepEqual(errors, [], "browser errors"); results.push([name, true]); console.log("✓", name); }
   catch (e) { results.push([name, false]); console.log("✗", name, "\n   ", String(e.message).split("\n").slice(0, 6).join("\n    ")); if (SHOTS) await page.screenshot({ path: `${SHOTS}/FAIL-${results.length}.png` }).catch(() => {}); }
   await ctx.close();
