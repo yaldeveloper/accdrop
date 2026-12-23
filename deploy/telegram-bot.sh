@@ -6,7 +6,8 @@
 # Reads TELEGRAM_BOT_TOKEN (or ALERT_TELEGRAM_TOKEN), SITE_URL and ALERT_TELEGRAM_API from .env.local. Creates
 # TELEGRAM_WEBHOOK_SECRET there when it is missing and restarts the site so it is loaded.
 # Once the webhook is set, getUpdates no longer works for this bot (Telegram allows one way of receiving updates).
-set -euo pipefail
+# No pipefail: envget on a key that is not in .env.local is an empty value, not a failure.
+set -eu
 . "$(dirname "$0")/lib.sh"
 tok=$(envget TELEGRAM_BOT_TOKEN); [ -n "$tok" ] || tok=$(envget ALERT_TELEGRAM_TOKEN)
 api=$(envget ALERT_TELEGRAM_API); api=${api:-https://api.telegram.org}
@@ -32,4 +33,4 @@ tg setWebhook "{\"url\":\"${site%/}/api/telegram\",\"secret_token\":\"$secret\",
 tg setMyCommands '{"commands":[{"command":"start","description":"منوی اصلی"},{"command":"shop","description":"فروشگاه"},{"command":"orders","description":"سفارش‌های من"},{"command":"help","description":"پشتیبانی"}]}'
 tg setMyDescription '{"description":"اشتراک ChatGPT، Claude، Gemini و سرویس‌های پرمیوم با قیمت و گارانتی اک‌دراپ. سفارش، پرداخت و تحویل همین‌جا."}'
 tg setMyShortDescription '{"short_description":"خرید اشتراک هوش مصنوعی و سرویس‌های پرمیوم | accdrop.ir"}'
-tg getWebhookInfo
+tg getWebhookInfo '{}'
