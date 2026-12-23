@@ -45,6 +45,9 @@ export function durationLabel(raw: string): string | undefined {
 
 /** `src` is the supplier ("kp" or "lf"). KP: only what appears after its first read (the shop was built from that list).
  *  LittleFox: everything in stock the first time too, since the shop sold nothing from it yet. */
+/** The store does not sell VPNs: never imported, whatever the supplier lists. */
+export const isVpn = (name: string) => /vpn|surfshark|windscribe|express\s?vpn|\bhma\b|nord|proton|\bwarp\b|proxy|فیلترشکن|وی\s?پی\s?ان/i.test(name);
+
 /** The copy of an auto-imported product, from the supplier's own data. */
 function buildPatch(src: "kp" | "lf", e: Ext, toman: number): { name: string; patch: Omit<CatalogPatch, "id"> } {
   const t0 = titleOf(noWarranty(tidy(e.name)));
@@ -67,6 +70,16 @@ function buildPatch(src: "kp" | "lf", e: Ext, toman: number): { name: string; pa
   return { name, patch };
 }
 
+/** VPNs that an earlier import already published are hidden (the order history keeps them). */
+async function hideVpns(sql: Sql, src: "kp" | "lf") {
+  const rows = await sql`select id, data from products where id like ${src + "-%"} and coalesce(data->'product'->>'hidden', 'false') <> 'true'`;
+  for (const r of rows) {
+    const d = r.data as { product?: Record<string, unknown> };
+    if (!d.product || !isVpn(`${d.product.name ?? ""} ${d.product.maker ?? ""}`)) continue;
+    await sql`update products set data = ${sql.json({ ...d, product: { ...d.product, hidden: true } } as never)} where id = ${r.id}`;
+  }
+}
+
 /** Rows saved before the copy was cleaned up still carry the old generic intro. Rewrite their text only (never price, links or
  *  anything an admin may have edited: a row whose intro was changed by hand no longer matches and is left alone). */
 async function refreshOldCopy(sql: Sql, src: "kp" | "lf", list: Ext[]) {
@@ -85,6 +98,7 @@ async function refreshOldCopy(sql: Sql, src: "kp" | "lf", list: Ext[]) {
 
 export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
   await refreshOldCopy(sql, src, list).catch(() => {});
+  await hideVpns(sql, src).catch(() => {});
   const used = new Set(mapped.filter((s) => s.src === src).map((s) => s.extId));
   const fresh = src === "lf"
     ? await sql`select ext_id from supplier_seen where src = 'lf' and not imported and first_seen > now() - interval '14 days'`
@@ -92,7 +106,7 @@ export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[],
         and first_seen > now() - interval '14 days'
         and first_seen > (select min(first_seen) + interval '1 hour' from supplier_seen s2 where s2.src = 'kp')`;
   const ids = new Set(fresh.map((r) => String(r.ext_id)));
-  const todo = list.filter((e) => ids.has(e.id) && !used.has(e.id) && e.cost && e.cost > 0 && (src === "kp" || e.available));
+  const todo = list.filter((e) => ids.has(e.id) && !used.has(e.id) && e.cost && e.cost > 0 && !isVpn(`${e.name} ${e.maker ?? ""}`) && (src === "kp" || e.available));
   if (!todo.length) return [];
   const { rate } = await usdtRate({ network: false });
   if (!(rate > 0)) return [];
