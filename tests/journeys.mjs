@@ -103,18 +103,18 @@ await Promise.all([
     await gp.locator(".btn").click(); await page.locator(".cf").waitFor();
     assert.equal(digits(await page.locator(".cf-buy .price").first().innerText()), now);
   }),
-  journey("home: a goal shows its products, and what is left in goes to the cart together", PHONE, async (page) => {
+  journey("home: the price list filters by category, opens fully and adds the exact plan to the cart", PHONE, async (page) => {
     await page.goto(BASE);
-    const gk = page.locator(".gk"), goal = gk.locator(".gk-g button"), row = gk.locator(".gk-k li"), total = async () => digits(await gk.locator(".gk-b .price b").innerText());
-    const first = await row.first().innerText();
-    await goal.nth(1).click(); assert.notEqual(await row.first().innerText(), first);
-    const sum = (await row.locator(".price b").allInnerTexts()).map(digits).reduce((a, b) => a + b, 0), count = await row.count();
-    assert.equal(await total(), sum); assert.ok(count > 1);
-    await row.first().locator("button").click();
-    const left = await total(); assert.ok(left < sum);
-    await gk.locator(".gk-b .btn").click(); await page.locator("dialog[open]").waitFor();
-    const cart = JSON.parse(await page.evaluate(() => localStorage.getItem("accdrop-cart"))); assert.equal(cart.length, count - 1);
-    assert.ok((await page.locator("dialog[open]").innerText()).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[^\d]+/g, " ").includes(String(left).replace(/\B(?=(\d{3})+$)/g, " ")), "the cart shows the same total");
+    const pb = page.locator(".pb"), rows = pb.locator(".pb-l li"), tab = pb.locator(".pb-t button");
+    const some = await rows.count(); await pb.locator(".pb-m").click(); const every = await rows.count(); assert.ok(every > some, `${some} → ${every}`);
+    await tab.nth(1).click(); assert.ok((await tab.nth(1).getAttribute("aria-pressed")) === "true" && (await rows.count()) < every);
+    const price = digits(await rows.first().locator(".pb-p .sr").innerText()), href = await rows.first().locator("a").getAttribute("href");
+    await rows.first().locator("button").click(); await rows.first().locator("button.on").waitFor();
+    const [line] = JSON.parse(await page.evaluate(() => localStorage.getItem("accdrop-cart")));
+    assert.ok(href.includes(`plan=${line.plan}&type=${line.type}`), `${href} is the line in the cart`);
+    await rows.first().locator("button").click(); await page.locator("dialog[open]").waitFor(); await page.keyboard.press("Escape");
+    await rows.first().locator("a").click(); await page.locator(".cf").waitFor();
+    assert.equal(digits(await page.locator(".cf-buy .price b").first().innerText()), price, "the board's price is the product page's price");
   }),
   journey("footer: its links work and it opens the support chat", DESK, async (page) => {
     await page.goto(`${BASE}/faq`);
