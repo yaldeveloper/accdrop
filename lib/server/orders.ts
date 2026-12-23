@@ -1,13 +1,14 @@
 import { randomInt } from "node:crypto";
 import { DELIVERY, STATIC_IP, maxUnits, linePrice, productById, PRODUCTS, sellable, type DeliveryType, validOwn } from "@/lib/catalog";
 import { loadCatalog } from "./catalog";
-import { normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
+import { RESELLER_RATE, cancelable, normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
 import { db } from "./db";
 import { cardInfo } from "./card";
 import { cryptoConfigured, startCrypto } from "./crypto";
 import { type LegalInfo, type PayMethod } from "@/lib/billing";
 import { supplyLine } from "./supplier";
 import { orderAlert } from "./alerts";
+import { createTicket } from "./tickets";
 
 type Sql = Awaited<ReturnType<typeof db>>;
 const ms = (d: Date | null) => (d ? new Date(d).getTime() : null);
@@ -63,6 +64,12 @@ export async function discountRate(code: string): Promise<number> {
   return d ? Number(d.rate) : 0;
 }
 
+/** True for a reseller the admin approved. */
+export async function isPartner(mobile: string) {
+  const sql = await db();
+  return (await sql`select 1 from resellers where mobile = ${mobile} and status = 'approved'`).length > 0;
+}
+
 /** An unpaid order for exactly these lines that this customer placed in the last two minutes. */
 async function sameRecentOrder(sql: Sql, mobile: string, lines: OrderLine[], total: number) {
   const sig = (id: string, plan: string, type: string, target: string, seats: number, ip: string) => [id, plan, type, target, seats, ip].join("|");
@@ -83,8 +90,11 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
   if ("error" in priced) return priced;
   // Every product stays on sale: a line the supplier can't cover right now is delivered by hand after payment.
   const sql = await db();
-  const code = discountCode.trim().toUpperCase();
-  const rate = await discountRate(code);
+  const entered = discountCode.trim().toUpperCase();
+  let rate = await discountRate(entered);
+  let code = rate ? entered : null;
+  // An approved reseller pays the partner price; a discount code is used instead only when it takes off more.
+  if (RESELLER_RATE > rate && await isPartner(mobile)) { rate = RESELLER_RATE; code = null; }
   const subtotal = priced.lines.reduce((s, l) => s + l.price, 0);
   const discount = Math.round((subtotal * rate) / 1000) * 1000;
   const total = subtotal - discount;
@@ -99,7 +109,7 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
       orderCode = `AD-${randomInt(100000, 1000000)}`;
       const r = await tx`
         insert into orders (code, mobile, status, subtotal, discount, total, discount_code, invoice)
-        values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total}, ${rate ? code : null},
+        values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total}, ${code},
           ${opts.invoice ? sql.json(opts.invoice) : null})
         on conflict do nothing returning code`;
       if (r.length) break;
@@ -212,7 +222,7 @@ async function markPaid(code: string, refId: string, cardPan?: string) {
 export async function fulfilInstant(sql: Sql, onlyOrder?: string) {
   const waiting = await sql`
     select l.id, l.product_id, l.plan, l.order_code, l.seats from order_lines l join orders o on o.code = l.order_code
-    where o.status in ('paid', 'activating') and l.delivery = 'code' and l.secret is null
+    where o.status in ('paid', 'activating') and l.delivery = 'code' and l.secret is null and o.cancel_requested_at is null
       ${onlyOrder ? sql`and o.code = ${onlyOrder}` : sql``}
     order by o.paid_at, l.idx`;
   const touched = new Set<string>(onlyOrder ? [onlyOrder] : []);
@@ -247,6 +257,34 @@ export async function fulfilInstant(sql: Sql, onlyOrder?: string) {
   for (const code of touched) await completeIfDelivered(sql, code);
 }
 
+/**
+ * The customer cancels an order that is paid (or whose receipt is waiting for review) and has nothing delivered, as the
+ * guarantee page promises: automatic delivery stops at once, a ticket opens for the refund and the admin is alerted.
+ * The admin then refunds it (status «refunded») or, if the customer changes their mind, delivers by hand.
+ */
+export async function requestCancel(code: string, mobile: string, reason: string) {
+  const sql = await db();
+  const [o] = await loadOrders({ code, mobile });
+  if (!o) return { error: "not_found" as const };
+  if (!cancelable(o)) return { error: o.cancelRequestedAt ? "already" as const : "not_cancelable" as const };
+  const r = await sql`update orders set cancel_requested_at = now() where code = ${code} and mobile = ${mobile} and cancel_requested_at is null
+    and status in ('review', 'paid', 'activating')
+    and not exists (select 1 from order_lines l where l.order_code = orders.code and (l.secret is not null or l.delivered_at is not null))
+    returning code`;
+  if (!r.length) return { error: "not_cancelable" as const };
+  const why = reason.trim().slice(0, 300);
+  const t = await createTicket(mobile, {
+    topic: "order", orderCode: code, subject: "انصراف و بازگشت وجه",
+    body: [`سفارش ${code} را قبل از تحویل لغو کردم و بازگشت کامل مبلغ (${o.total.toLocaleString("en-US")} تومان) را می‌خواهم.`,
+      why ? `دلیل: ${why}` : "", "شماره کارت یا شبای مقصد بازگشت وجه را در پاسخ همین تیکت می‌نویسم."].filter(Boolean).join("\n"),
+  });
+  orderAlert("↩️ اک‌دراپ: مشتری قبل از تحویل انصراف داد", code, [
+    `مبلغ: ${o.total.toLocaleString("en-US")} تومان • وضعیت: ${o.status}`, why ? `دلیل: ${why}` : "",
+    "تحویل خودکار این سفارش متوقف شد. مبلغ را برگردان و در پنل «بازپرداخت شد» بزن.",
+  ].filter(Boolean));
+  return { ok: true as const, ticket: "id" in t ? t.id : null };
+}
+
 /** Run by the scheduled sync: tries again every paid line still waiting for its automatic delivery (a supplier that was
  *  out of stock, unreachable or short of balance a moment ago), and alerts the admin once about each line that has
  *  waited more than LATE_MINUTES since payment (a supplier error was already alerted when it happened). Also cancels
@@ -259,7 +297,7 @@ export async function retryWaitingLines() {
   const late = await sql`
     update order_lines l set late_alerted_at = now() from orders o
     where o.code = l.order_code and o.status in ('paid', 'activating') and l.delivery = 'code' and l.secret is null
-      and l.late_alerted_at is null and coalesce(l.supply_ref, '') not like '%ERR%' and o.paid_at < now() - make_interval(mins => ${LATE_MINUTES})
+      and l.late_alerted_at is null and o.cancel_requested_at is null and coalesce(l.supply_ref, '') not like '%ERR%' and o.paid_at < now() - make_interval(mins => ${LATE_MINUTES})
     returning l.order_code, l.product_id, l.plan, l.supply_ref`;
   for (const l of late) orderAlert("⏳ اک‌دراپ: سفارش پرداخت‌شده هنوز تحویل نشده", l.order_code, [
     `محصول: ${l.product_id} (${l.plan})، بیش از ${LATE_MINUTES} دقیقه از پرداخت گذشته`,
@@ -295,7 +333,7 @@ export async function loadOrders(where: { mobile?: string; code?: string; status
     subtotal: Number(o.subtotal), discount: Number(o.discount), total: Number(o.total),
     refId: o.ref_id ?? undefined, adminNote: o.admin_note, payMethod: o.pay_method,
     transfer: o.transfer ?? null,
-    invoice: o.invoice ?? null, taxId: o.tax_id || undefined,
+    invoice: o.invoice ?? null, taxId: o.tax_id || undefined, cancelRequestedAt: ms(o.cancel_requested_at),
     lines: lines.filter((l) => l.order_code === o.code).map((l) => ({
       lineId: l.id, id: l.product_id, plan: l.plan, type: l.delivery as DeliveryType, price: Number(l.price),
       email: l.email ?? undefined, username: l.username ?? undefined,

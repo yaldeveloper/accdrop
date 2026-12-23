@@ -14,7 +14,7 @@ export default function OrderPage() {
   const router = useRouter();
   const { ready, user, now } = useAccount();
   const { notify } = useStore();
-  const { order, state } = useOrder(code);
+  const { order, state, reload } = useOrder(code);
   const [paying, setPaying] = useState(false);
   if (!ready || (user && state === "loading")) return <div className="wrap od-wrap dash-wait" />;
 
@@ -25,10 +25,18 @@ export default function OrderPage() {
     if (r.payUrl.startsWith("/")) router.push(r.payUrl); else window.location.href = r.payUrl;
   };
 
+  const cancel = async (reason: string) => {
+    const r = await api<{ ok: boolean }>(`/api/orders/${encodeURIComponent(code)}/cancel`, { method: "POST", body: { reason } });
+    if (!r.ok) { notify(r.error === "not_cancelable" ? "بخشی از این سفارش تحویل شده؛ برای بازگشت وجه تیکت بزن." : "ثبت نشد. دوباره امتحان کن یا تیکت بزن."); return false; }
+    notify("انصراف ثبت شد؛ پیگیری بازگشت وجه در تیکت‌ها");
+    await reload();
+    return true;
+  };
+
   return (
     <div className="wrap od-wrap">
       <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><Link href="/account/orders">سفارش‌ها</Link><span>/</span><span className="en">{code}</span></nav>
-      {order ? <OrderDetail order={order} now={now} onPay={pay} paying={paying} /> : (
+      {order ? <OrderDetail order={order} now={now} onPay={pay} paying={paying} onCancel={cancel} /> : (
         <div className="co-empty">
           <h1>سفارش پیدا نشد</h1>
           <p className="muted">{user ? "کد را دوباره بررسی کن یا به پشتیبانی پیام بده." : "برای دیدن سفارش‌هایت وارد حسابت شو."}</p>

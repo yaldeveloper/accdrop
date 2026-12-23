@@ -7,7 +7,7 @@ import type { LegalInfo, PayMethod } from "@/lib/billing";
 
 export type Me = User & { isAdmin: boolean };
 export type PlaceLine = { id: string; plan: string; type: DeliveryType; email?: string; username?: string; seats?: number; ip?: string };
-export type ApiError = { error: string; index?: number; wait?: number; field?: string };
+export type ApiError = { error: string; index?: number; wait?: number; field?: string; prices?: number[]; rate?: number };
 
 type Account = {
   ready: boolean;
@@ -21,8 +21,9 @@ type Account = {
   changePassword: (current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
   updateProfile: (patch: Partial<Pick<User, "name" | "email">>) => Promise<boolean>;
   logout: () => Promise<void>;
-  /** Creates the order on the server and returns where to send the customer to pay. */
-  placeOrder: (lines: PlaceLine[], discountCode: string, method?: PayMethod, invoice?: LegalInfo | null) => Promise<{ code: string; payUrl: string } | ApiError>;
+  /** Creates the order on the server and returns where to send the customer to pay. `expect` is the total the customer saw:
+   *  when prices have moved since, nothing is created and the new prices come back («price_changed»). */
+  placeOrder: (lines: PlaceLine[], discountCode: string, method: PayMethod, invoice: LegalInfo | null, expect: number) => Promise<{ code: string; payUrl: string } | ApiError>;
   refreshOrders: () => Promise<void>;
   reseller: ResellerApp | null;
   applyReseller: (a: Omit<ResellerApp, "mobile" | "createdAt" | "status">) => Promise<boolean>;
@@ -68,7 +69,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadMe().finally(() => setReady(true));
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(Date.now()), 60_000); // days left and lateness; seconds are never shown
     return () => clearInterval(t);
   }, [loadMe]);
 
@@ -90,9 +91,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return !!r.user;
     },
     logout: async () => { await api("/api/auth/logout", { method: "POST", body: {} }); setUser(null); setOrders([]); setReseller(null); },
-    placeOrder: async (lines, discount, method = "card", invoice = null) => {
-      const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice } });
-      return r.error || !r.code ? { error: r.error ?? "server_error", index: r.index, field: r.field } : { code: r.code, payUrl: r.payUrl };
+    placeOrder: async (lines, discount, method, invoice, expect) => {
+      const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice, expect } });
+      return r.error || !r.code ? { error: r.error ?? "server_error", index: r.index, field: r.field, prices: r.prices, rate: r.rate } : { code: r.code, payUrl: r.payUrl };
     },
     refreshOrders: loadMine,
     applyReseller: async (a) => {

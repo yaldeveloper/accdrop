@@ -10,9 +10,9 @@ import { api } from "./account";
 import { BrandLogo, Icon } from "./brand";
 import { useStore } from "./store";
 
-type SupplierItem = { src: "kp" | "irm"; id: string; name: string; cost: number | null; available: boolean };
+type SupplierItem = { src: "kp" | "irm" | "lf"; id: string; name: string; cost: number | null; available: boolean };
 type Snapshot = { products: Product[]; content: Record<string, ProductContent>; edited: string[]; added: string[]; suppliers?: SupplierItem[] };
-const SRC_FA = { kp: "KP AI", irm: "irMarket" } as const;
+const SRC_FA = { kp: "KP AI", irm: "irMarket", lf: "LittleFox" } as const;
 
 const KIND: Record<ProductKind, string> = { sub: "اشتراک ماهانه", gift: "گیفت‌کارت", account: "اکانت آماده", qty: "تعدادی (استارز…)" };
 const TYPES = Object.keys(DELIVERY) as DeliveryType[];

@@ -168,6 +168,9 @@ export function AdminOrder({ code }: { code: string }) {
         <div><h1 className="en">{o.code}</h1><p className="muted">ثبت {faDate(o.createdAt)}{o.paidAt ? ` • پرداخت ${faDate(o.paidAt)}` : ""}{o.refId ? ` • کد پیگیری ${o.refId}` : ""}</p></div>
         <StatusChip order={o} />
       </header>
+      {o.cancelRequestedAt && !["refunded", "canceled"].includes(o.status) && (
+        <p className="adm-split warn">مشتری در {faDate(o.cancelRequestedAt)} قبل از تحویل انصراف داد و تحویل خودکار متوقف شد. مبلغ را برگردان (تیکتش باز است) و وضعیت را «بازپرداخت شد» بگذار{o.status === "review" ? "؛ اگر واریز نرسیده، «لغو» بزن" : ""}. اگر نظرش عوض شد، دستی تحویل بده.</p>
+      )}
       {o.transfer && (
         <div className={`adm-split ${o.status === "review" ? "warn" : ""}`}>
           <b>کارت به کارت: <span className="num">{money(o.total)}</span> تومان{o.transfer.last4 ? <> از کارت <span className="en sel" dir="ltr">****{o.transfer.last4}</span></> : null}{o.transfer.ref ? <> • پیگیری <span className="en sel">{o.transfer.ref}</span></> : null}{o.transfer.time ? <> • ساعت <span className="en">{o.transfer.time}</span></> : null}</b>

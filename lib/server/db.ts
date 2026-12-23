@@ -206,6 +206,7 @@ create table if not exists supplier_seen (
   last_seen timestamptz not null default now(),
   primary key (src, ext_id)
 );
+alter table supplier_seen add column if not exists imported boolean not null default false;
 create table if not exists sync_runs (
   id serial primary key,
   started_at timestamptz not null default now(),
@@ -220,6 +221,8 @@ alter table order_lines add column if not exists combo text;
 alter table users add column if not exists password_hash text;
 -- Card-to-card payments: what the customer reported (card digits, tracking number, time) and the admin's decision.
 alter table orders add column if not exists transfer jsonb;
+-- The customer asked to cancel before delivery (guarantee page): automatic delivery stops and the admin refunds.
+alter table orders add column if not exists cancel_requested_at timestamptz;
 create table if not exists order_receipts (
   order_code text primary key references orders(code) on delete cascade,
   mime text not null,

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DELIVERY, STATIC_IP, extrasLabel, ipPrice, optionLabel, productById, deliveryOf, ownAsk, validOwn } from "@/lib/catalog";
-import { emailTypo, normalizeUsername, validUsername } from "@/lib/account";
+import { RESELLER_RATE, emailTypo, normalizeUsername, validUsername } from "@/lib/account";
 import { fa, money } from "@/lib/format";
 import { BrandLogo, Dots, Icon } from "@/components/brand";
 import { LoginFlow } from "@/components/login";
@@ -17,7 +17,7 @@ import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, removeLine, removeLines, updateLine, notify } = useStore();
-  const { ready, user, placeOrder, pay: payOptions } = useAccount();
+  const { ready, user, placeOrder, pay: payOptions, reseller } = useAccount();
   const [emails, setEmails] = useState<Record<number, string>>({});
   const [code, setCode] = useState("");
   const [applied, setApplied] = useState("");
@@ -58,7 +58,9 @@ export default function CheckoutPage() {
   }, [user?.email, cart]);
 
   const subtotal = rows.reduce((s, { l }) => s + l.price, 0);
-  const discount = Math.round((subtotal * rate) / 1000) * 1000;
+  // Same rule as the server: an approved reseller's partner price, unless the entered code takes off more.
+  const partner = reseller?.status === "approved" && RESELLER_RATE > rate;
+  const discount = Math.round((subtotal * (partner ? RESELLER_RATE : rate)) / 1000) * 1000;
   const total = subtotal - discount;
   const due = total;
 
@@ -269,7 +271,7 @@ export default function CheckoutPage() {
           </div>
           <dl className="co-totals">
             <div><dt>جمع</dt><dd className="num">{money(subtotal)}</dd></div>
-            {discount > 0 && <div className="disc"><dt>تخفیف ({applied})</dt><dd className="num">−{money(discount)}</dd></div>}
+            {discount > 0 && <div className="disc"><dt>{partner ? `قیمت همکاری (${fa(Math.round(RESELLER_RATE * 100))}٪)` : `تخفیف (${applied})`}</dt><dd className="num">−{money(discount)}</dd></div>}
             <div className="tot"><dt>قابل پرداخت</dt><dd><b className="num">{money(due)}</b> <small>تومان</small></dd></div>
           </dl>
           <label className="co-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span><Link className="link" href="/terms">قوانین</Link> و <Link className="link" href="/guarantee">گارانتی هر محصول</Link> را خواندم و می‌پذیرم.</span></label>

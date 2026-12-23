@@ -20,9 +20,10 @@ export type CatalogPatch = {
   contentBase?: Record<string, unknown>;
 };
 
-/** Supplier sync, per product and option key: the supplier's current cost (`c`), out of stock (`o`) and, for options
+/** Supplier sync, per product and option key: the supplier's current cost (`c`), out of stock (`o`), our supplier wallet
+ *  too low to buy it (`w`) and, for options
  *  without a cost in code (Insight Store), the cost (`b`) and code price (`p`) the selling price was set against. */
-export type SupplyState = Record<string, Record<string, { c?: number; o?: 1; b?: number; p?: number }>>;
+export type SupplyState = Record<string, Record<string, { c?: number; o?: 1; w?: 1; b?: number; p?: number }>>;
 /** A supplier price move beyond these limits is not followed automatically: a big rise stops the option (no selling at
  *  a loss), a big drop keeps our price. Both show up in the admin panel. */
 export const MAX_RISE = 1.6, MAX_DROP = 0.5;
@@ -61,14 +62,18 @@ export function planSig(p: Product): Record<string, number> {
 /** Applies the supplier sync to a code product: follows the supplier's cost on auto-bought options and marks the ones
  *  it can't deliver (out at the supplier with none of our own codes left, gone from its list, or a price jump we hold)
  *  as out, so they can't be bought. Supplier options are always the «code» delivery type. */
-function supplied(p: Product, s: SupplyState[string] | undefined): Product {
-  if (!s) return p;
+function supplied(p: Product, s: SupplyState[string] | undefined, ran = false): Product {
+  // Once the sync has run at all, an auto-bought option it has no row for yet (just added to the catalogue) is closed until
+  // its first sync confirms stock, so it is never shown as available by default.
+  const unsynced = !ran ? [] : Object.keys(p.plans).filter((k) => "code" in (p.plans[k] ?? {}) && !p.cr?.[k] && (p.kp?.[k] || p.irm?.[k] || p.qd?.[k] || p.cb?.[k]) && !s?.[k]);
+  if (!s && !unsynced.length) return p;
   const c = structuredClone(p);
-  const out: string[] = [];
+  const out: string[] = unsynced.map((k) => `${k}|code`);
+  if (!s) { c.out = out; return c; }
   for (const [k, x] of Object.entries(s)) {
     if (k.includes("~") || c.plans[k]?.code === undefined) continue; // «plan~type»: an admin link, see withStockOut
     const r = costRatio(p, k, x);
-    if (x.o || r > MAX_RISE) { out.push(`${k}|code`); continue; }
+    if (x.o || x.w || r > MAX_RISE) { out.push(`${k}|code`); continue; }
     // A cost jump that looks like a broken feed (or none at all): keep the last price.
     if (r === 1 || r < MAX_DROP) continue;
     if (c.qd?.[k]) c.qd[k].cost = x.c!;
@@ -145,9 +150,10 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
   if (key === applied) return;
   applied = key;
   last = { rate, supply };
+  const ran = Object.keys(supply).length > 0;
   const byId = new Map(patches.map((x) => [x.id, x]));
   const next: Product[] = BASE.map((p) => {
-    const cur = priced(supplied(p, supply[p.id]), rate);
+    const cur = priced(supplied(p, supply[p.id], ran), rate);
     const x = byId.get(p.id);
     return withStockOut(x ? { ...merged(cur, p, x), id: p.id } : cur, supply[p.id]);
   });
@@ -191,7 +197,7 @@ export function minimalPatch(x: CatalogPatch): CatalogPatch {
   const code = codeProduct(x.id);
   if (!code || x.isNew) return x;
   // The product without any admin edit, at the rate and supplier prices the site is using now.
-  const live = priced(supplied(code, last.supply[code.id]), last.rate);
+  const live = priced(supplied(code, last.supply[code.id], Object.keys(last.supply).length > 0), last.rate);
   const product: Partial<Product> = {};
   const base: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(x.product)) {
