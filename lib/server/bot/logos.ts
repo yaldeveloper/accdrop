@@ -1,12 +1,35 @@
-// The service logos (ChatGPT, Gemini, Spotify…) as the shop's own premium-emoji pack, shown beside products in the bot.
-// Telegram needs every custom emoji to belong to a pack, so the bot makes one from public/bot-emoji/*.png (the site's logos,
+// The service logos (ChatGPT, Gemini, Spotify…) shown beside products in the bot, as premium emoji. Most come from the pack
+// the shop chose (PACK, from t.me/addemoji/IconsEmoji_JABA). A product without a logo there shows an icon for its category
+// (SHELF_ICONS, from t.me/addemoji/tgmacicons).
+//
+// Optional: the shop's own pack for the services PACK doesn't have. Telegram needs every custom emoji to belong to a pack, so the bot makes one from public/bot-emoji/*.png (the site's logos,
 // 100×100 on a white tile, so black marks stay readable on a dark theme). The admin sends /emojilogos once, and again after
 // logos are added here. The pack belongs to the admin who sent the command and anyone can add it: t.me/addemoji/<name>.
 import type { Product } from "@/lib/catalog";
 import { logoOf } from "@/lib/logos";
+import { shelfOf, type Shelf } from "@/lib/shelves";
 import { siteUrl } from "../crypto";
 import { db } from "../db";
 import { call } from "./telegram";
+
+/** Custom emoji ids of the chosen pack, by logo name (public/logos). They win over the shop's own pack. */
+const PACK: Record<string, string> = {
+  youtube: "5321505140199418151", instagram: "5364310996179503764", tiktok: "5391044040860906456",
+  x: "5233376087777501917", telegram: "5364125616801073577", discord: "5233582387941630314",
+  twitch: "5233333563306301418", pinterest: "5368456936700263949", linkedin: "5321272434576355870",
+  github: "5319084384962248505", chatgpt: "5310259124817134249", gemini: "5321197740800120767",
+  grok: "5319288443153445517", midjourney: "5310161156613110960", claude: "5321196473784773037",
+  perplexity: "5321199630585732877", figma: "5352668512366115705", google: "5321244246705989720",
+  apple: "5318795767454923927", playstation: "5363934885893389858", xbox: "5366104999724072406",
+  steam: "5318801707394695066", googleplay: "5366085865644768099", netflix: "5366477429223209600",
+  spotify: "5233578612665375810", applemusic: "5318890501548570977", soundcloud: "5366186127361326004",
+  amazon: "5319204558147188648",
+};
+const SHELF_ICONS: Record<Shelf, string> = {
+  ai: "5258093637450866522", design: "5258215635996908355", music: "5258289810082111221",
+  learn: "5258334872878980409", soft: "5258330865674494479", social: "5258513401784573443",
+  vpn: "5258476306152038031", gift: "5470041305616759456", other: "5226513232549664618",
+};
 
 /** Names in public/bot-emoji. The position is the position in the pack: only ever add at the end. */
 const LOGOS = [
@@ -37,7 +60,10 @@ export async function logoIds(): Promise<Ids> {
   return ids;
 }
 
-export const logoName = (p: Product) => logoOf(p)?.replace(/^.*\/|\.svg$/g, "") ?? "";
+const logoName = (p: Product) => logoOf(p)?.replace(/^.*\/|\.svg$/g, "") ?? "";
+
+/** The custom emoji of a product: its logo, or the icon of its category. */
+export const productIcon = (p: Product, own: Ids) => PACK[logoName(p)] ?? own[logoName(p)] ?? SHELF_ICONS[shelfOf(p)];
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** One Bot API call that waits when Telegram asks to slow down. */

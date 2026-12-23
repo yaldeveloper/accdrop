@@ -455,7 +455,7 @@ async function emojiCommand(k: Kit, c: Chat, m: TgMessage) {
     "تغییر یکی: <code>/emoji cart</code> و بعد ایموجی پرمیوم",
     "چند تا با هم: <code>/emoji</code> و بعد چند ایموجی پرمیوم (هرکدام به جایگاه هم‌شکل خودش می‌رود)",
     "از یک پک: <code>/emojipack NAME</code>",
-    "لوگوی سرویس‌ها کنار محصولات: <code>/emojilogos</code>",
+    "لوگوی سرویس‌هایی که در پک نیست: <code>/emojilogos</code>",
     "برگرداندن: <code>/emoji cart -</code>",
     "", "ایموجی پرمیوم فقط وقتی دیده می‌شود که صاحب ربات تلگرام پرمیوم داشته باشد.",
   ].join("\n"));
