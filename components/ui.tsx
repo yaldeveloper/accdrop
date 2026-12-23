@@ -51,7 +51,7 @@ export function CopyButton({ value, label = "کپی", className = "btn btn-line 
 
 /** A modal on the native <dialog>: focus stays inside, Escape and the backdrop close it, focus returns to the opener. */
 export function Dialog({ open, onClose, label, kind, children, focusRef }: {
-  open: boolean; onClose: () => void; label: string; kind: "side" | "sheet" | "search"; children: ReactNode; focusRef?: RefObject<HTMLElement | null>;
+  open: boolean; onClose: () => void; label: string; kind: "side" | "sheet" | "search" | "menu"; children: ReactNode; focusRef?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

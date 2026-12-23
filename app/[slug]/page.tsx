@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { CSSProperties } from "react";
 import { loadCatalog } from "@/lib/server/catalog";
 import { PRICES_UPDATED, PRODUCTS, brandOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
@@ -11,7 +12,10 @@ import { SHELVES, shelfOf } from "@/lib/shelves";
 import { termOf } from "@/lib/terms";
 import { versionsOf } from "@/lib/versions";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
+import { logoOf } from "@/lib/logos";
+import { lookOf } from "@/lib/looks";
 import { Icon, ProductMark } from "@/components/brand";
+import { ProductWall } from "@/components/product-wall";
 import { Configurator } from "@/components/configurator";
 import { ProductGrid } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
@@ -79,7 +83,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   await loadCatalog();
   const p = bySlug((await params).slug);
   if (!p) notFound();
-  const c = contentOf(p), shelf = shelfOf(p), seo = seoOf(p.id);
+  const c = contentOf(p), shelf = shelfOf(p), seo = seoOf(p.id), logo = logoOf(p), [bg, ink, mark] = lookOf(shelf);
   const months = planKeys(p), types = deliveryTypes(p), versions = versionsOf(p);
   const rows = versions.flatMap((v) => v.offers.map((o) => ({ v, o })));
   // Delivery speed is stated once, from the measured time (whenOf), not as a slogan in the list.
@@ -118,19 +122,29 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <main className="wrap pdp">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <header className="band pdp-h" data-l={nameSize(p.name)}>
-        <Crumbs items={[[SHELVES[shelf], `/services?c=${shelf}`], [p.name]]} />
-        <h1><bdi>{p.name}</bdi></h1>
-        <p>{p.description || c.intro}</p>
-        <ProductMark id={p.id} className="pdp-m" />
-      </header>
+      {/* The page's header and the site's read as one surface, from the first paint. */}
+      <style>{`:root{--hd-bg:${bg};--hd-ink:${ink}}`}</style>
       <div className="pdp-g">
+        <header className="pdp-h" data-l={nameSize(p.name)} style={{ "--b": bg, "--i": ink, "--m": mark } as CSSProperties}>
+          {logo ? <ProductWall logo={logo} color={mark} /> : <ProductMark id={p.id} className="pdp-m" />}
+          <Crumbs items={[[SHELVES[shelf], `/services?c=${shelf}`], [p.name]]} />
+          <h1><bdi>{p.name}</bdi></h1>
+          <p>{p.description || c.intro}</p>
+          {included.length > 0 && <>
+            <h2 className="sr">آنچه دریافت می‌کنید</h2>
+            <ul>{included.map((x) => <li key={x}><Icon id="check" /><span>{x}</span></li>)}</ul></>}
+        </header>
         <Configurator key={p.id} product={publicProduct(p)} />
 
         <div className="pdp-b">
-          <section aria-labelledby="s-what">
-            <h2 id="s-what">آنچه دریافت می‌کنید</h2>
-            <ul className="ticks">{included.map((x) => <li key={x}><Icon id="check" />{x}</li>)}</ul>
+          <section aria-labelledby="s-del">
+            <h2 id="s-del">نحوه تحویل و فعال‌سازی</h2>
+            {types.map((t) => (
+              <div key={t} className="way">
+                {types.length > 1 && <h3>{deliveryOf(p, t).title}</h3>}
+                <ol>{stepsFor(p, t).map((x) => <li key={x}>{x}</li>)}</ol>
+              </div>
+            ))}
           </section>
 
           {rows.length > 1 && (
@@ -154,19 +168,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </section>
           )}
 
-          <section aria-labelledby="s-del">
-            <h2 id="s-del">نحوه تحویل و فعال‌سازی</h2>
-            {types.map((t) => (
-              <div key={t} className="way">
-                {types.length > 1 && <h3>{deliveryOf(p, t).title}</h3>}
-                <ol>{stepsFor(p, t).map((x) => <li key={x}>{x}</li>)}</ol>
-              </div>
-            ))}
-          </section>
-
-          <section aria-labelledby="s-war">
+          <section className="war" aria-labelledby="s-war">
             <h2 id="s-war">گارانتی و بازگشت وجه</h2>
-            <p><b>{warrantyOf(p).label}.</b> {warrantyOf(p).note}</p>
+            <b>{warrantyOf(p).label}</b>
+            <p>{warrantyOf(p).note}</p>
             <p>تا پیش از تحویل می‌توانید انصراف دهید و کل مبلغ بازمی‌گردد. <Link className="link" href="/guarantee">شرایط کامل گارانتی</Link></p>
           </section>
 
