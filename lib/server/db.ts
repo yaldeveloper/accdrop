@@ -235,6 +235,20 @@ create table if not exists rate_limits (
   window_start timestamptz not null default now(),
   hits int not null default 0
 );
+-- Anonymous visits and shop steps (lib/server/stats.ts). No IP, account or personal data; kept 90 days.
+create table if not exists site_events (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  vid text not null,
+  sid text not null,
+  name text not null,
+  path text not null default '',
+  item text,
+  source text,
+  device text not null default '',
+  value bigint
+);
+create index if not exists site_events_at on site_events(at);
 create table if not exists settings (
   key text primary key,
   value jsonb not null,

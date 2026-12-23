@@ -13,6 +13,7 @@ import { useStore } from "./store";
 
 const NAV = [
   ["/admin", "خلاصه"],
+  ["/admin/traffic", "آمار بازدید"],
   ["/admin/orders", "سفارش‌ها"],
   ["/admin/products", "محصولات"],
   ["/admin/supplier", "تأمین‌کننده"],

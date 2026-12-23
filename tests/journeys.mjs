@@ -268,7 +268,7 @@ await Promise.all([
   }),
   journey("admin panel still opens on every page", DESK, async (page, shot, ctx) => {
     await ctx.request.post(`${BASE}/api/auth/login`, { data: ADMIN });
-    for (const p of ["", "/orders", "/products", "/supplier", "/chat", "/reviews", "/blog", "/tickets", "/codes", "/resellers", "/users", "/discounts"]) {
+    for (const p of ["", "/orders", "/products", "/supplier", "/chat", "/reviews", "/blog", "/tickets", "/codes", "/resellers", "/users", "/discounts", "/traffic"]) {
       await page.goto(`${BASE}/admin${p}`); await page.locator(".dash-main h1").first().waitFor(); await shot(`admin${p.replace("/", "-")}`);
     }
   }),

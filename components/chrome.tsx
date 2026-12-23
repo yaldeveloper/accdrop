@@ -12,6 +12,7 @@ import { Footer } from "./footer";
 import { SearchDialog } from "./search";
 import { useAccount } from "./account";
 import { useStore } from "./store";
+import { TrackPages } from "./track";
 
 /** Site-wide shell shared by every page. */
 export function SiteChrome({ children }: { children: ReactNode }) {
@@ -26,6 +27,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
       <SearchDialog />
       <ChatWidget />
       <Toast />
+      <TrackPages />
     </>
   );
 }
