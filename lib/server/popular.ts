@@ -1,4 +1,5 @@
 import { brandOf, productById } from "@/lib/catalog";
+import "@/lib/catalog/source"; // fills the catalogue on the server
 import { db, dbUrl } from "./db";
 
 /** Fewer paid orders than this say nothing about what is popular. */

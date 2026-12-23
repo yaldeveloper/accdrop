@@ -1,11 +1,13 @@
 // The live catalog = the built-in catalog (code) + supplier sync (prices and stock) + admin edits (the `products` table).
-// The same layers are applied on the server (lib/server/catalog.ts) and in the browser (components/catalog-boot.tsx),
-// so every component that reads PRODUCTS sees the same catalog.
+// Applied on the server only (lib/server/catalog.ts); the browser gets the finished products (lib/catalog/public.ts), because
+// these layers hold supplier costs.
 //
 // Admin edits are three-way merged with the code: a saved edit remembers what the code said when it was saved (`base`).
 // When a later deploy changes that same field in code, the code wins, so new versions, options and prices that ship in
 // code are never hidden by an old edit. Fields the code did not touch keep the admin's value.
 import { ALL_PRODUCTS, PRODUCTS, planAt, type DeliveryType, type Product } from "./catalog";
+import { CODE_PRODUCTS } from "./catalog/source";
+import { publicProduct, type PublicCatalog } from "./catalog/public";
 import { CONTENT, type ProductContent } from "./content";
 
 export type CatalogPatch = {
@@ -38,7 +40,7 @@ export function costRatio(code: Product, plan: string, x: SupplyState[string][st
 /** The code's selling price of an option's «code» delivery (USDT when it has one). */
 export const slotPrice = (p: Product, plan: string) => planSig(p)[`${plan}|code`];
 
-const BASE: Product[] = structuredClone(ALL_PRODUCTS);
+const BASE: Product[] = structuredClone([...CODE_PRODUCTS]);
 const BASE_CONTENT: Record<string, ProductContent> = structuredClone(CONTENT);
 let applied = "";
 let last: { rate: number; supply: SupplyState } = { rate: 0, supply: {} };
@@ -179,6 +181,12 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
     CONTENT[x.id] = { ...(base ?? fallback), ...c };
   }
 }
+
+/** The catalog as it stands now, for the browser. */
+export const publicCatalog = (): PublicCatalog => ({
+  products: ALL_PRODUCTS.map(publicProduct),
+  content: Object.fromEntries(Object.entries(CONTENT).filter(([k, c]) => !eq(c, BASE_CONTENT[k]))),
+});
 
 /** Same options and prices as `b`. Options priced in USDT may differ by 3% (the rate moves while the form is open). */
 function samePrices(code: Product, a: Product["plans"], b: Product["plans"]) {

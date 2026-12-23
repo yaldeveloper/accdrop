@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { brandOf, familySoldOut, listed, type Product } from "@/lib/catalog";
+import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa } from "@/lib/format";
 import { shelfOf, shelves, SHELF_ICON, type Shelf } from "@/lib/shelves";
@@ -68,7 +69,7 @@ export default async function Home() {
             <div><h2 id="top-h">{ranked ? "محبوب‌ترین اشتراک‌ها" : "پیشنهاد اک‌دراپ"}</h2>{ranked && <p>بر اساس سفارش‌های ۹۰ روز گذشته</p>}</div>
             <Link className="more" href="/services">همه {fa(all.length)} سرویس<Icon id="left" /></Link>
           </div>
-          <ProductGrid items={top} list="home_top" />
+          <ProductGrid items={top.map(publicProduct)} list="home_top" />
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
         </section>
 
@@ -84,7 +85,7 @@ export default async function Home() {
         {rows.map((r) => (
           <section className="sec" key={r.key} aria-labelledby={`r-${r.key}`}>
             <div className="sec-h"><h2 id={`r-${r.key}`}>{r.title}</h2><Link className="more" href={`/services?c=${r.key}`}>مشاهده همه<Icon id="left" /></Link></div>
-            <ProductGrid items={r.items.slice(0, 4)} list={`home_${r.key}`} />
+            <ProductGrid items={r.items.slice(0, 4).map(publicProduct)} list={`home_${r.key}`} />
           </section>
         ))}
 

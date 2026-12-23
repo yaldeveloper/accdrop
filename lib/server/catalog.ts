@@ -9,10 +9,6 @@ const TTL = 15_000;
 
 let rate = 0;
 let supply: SupplyState = {};
-/** The Tether rate the catalog was last priced at (passed to the browser so both sides show the same prices). */
-export const catalogRate = () => rate;
-/** The supplier prices and stock the catalog was last built with (passed to the browser too). */
-export const catalogSupply = () => supply;
 /** Makes the next loadCatalog read the database again (after a supplier sync). */
 export const dropCatalogCache = () => { g.__acc_cat = undefined; };
 
