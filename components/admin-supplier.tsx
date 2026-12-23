@@ -146,7 +146,7 @@ function RateCard({ r, onDone }: { r: { rate: number; source: string; at: number
 type SyncChange = { productId: string; plan: string; kind: "price" | "out" | "back" | "jump"; from?: number; to?: number };
 type SyncWallet = { src: string; balance: number | null; low: boolean; error?: string };
 type SyncRun = { id: number; trigger: string; startedAt: string; finishedAt: string | null; summary: { checked: number; out: number; changes: SyncChange[]; errors: string[]; newAtSuppliers: number; wallets?: SyncWallet[]; alerts?: string[]; alerted?: boolean } | null };
-type SyncOption = { productId: string; plan: string; name: string; src: string; extId: string; cost: number | null; available: boolean; stock: number | null; note: string | null; out: boolean; ratio: number; held: boolean };
+type SyncOption = { productId: string; plan: string; name: string; src: string; extId: string; cost: number | null; available: boolean; stock: number | null; note: string | null; out: boolean; walletShort?: boolean; ratio: number; held: boolean };
 type SyncData = { every: number; telegram?: boolean; runs: SyncRun[]; options: SyncOption[]; fresh: { src: string; id: string; name: string; cost: number | null; available: boolean; since: string }[] };
 
 const SRC: Record<string, string> = { ix: "اینسایت", qd: "QuickDigi", cb: "Canboso", kp: "KP AI", irm: "irMarket" };
@@ -200,7 +200,7 @@ function SyncCard() {
       {!s.telegram && <p className="muted">برای گرفتن این هشدارها در تلگرام، <span className="en sel">ALERT_TELEGRAM_TOKEN</span> و <span className="en sel">ALERT_TELEGRAM_CHAT</span> را در تنظیمات سرور بگذار.</p>}
       {errors.length > 0 && <p className="adm-split warn">خطا در آخرین اجرا: <span className="en">{errors.join(" • ")}</span></p>}
       {held.length > 0 && <p className="adm-split warn">تغییر قیمت خیلی بزرگ (بیش از ۶۰٪ گران‌تر یا نصف شده) و خودکار اعمال نشد؛ گران‌شده‌ها تا بررسی تو ناموجودند: {held.map((o) => `${optName(o.productId, o.plan)} (×${fa(o.ratio.toFixed(2))})`).join("، ")}. قیمت جدید را در کد یا پنل محصول بگذار.</p>}
-      {closed.length > 0 && <p className="muted">ناموجود و غیرقابل خرید در سایت ({fa(closed.length)}): {closed.map((o) => `${optName(o.productId, o.plan)} از ${SRC[o.src] ?? o.src}${o.note === "missing" ? " (در لیست تأمین‌کننده نیست)" : o.note === "over_15" ? " (بالای ۱۵ تتر)" : ""}`).join("، ")}</p>}
+      {closed.length > 0 && <p className="muted">ناموجود و غیرقابل خرید در سایت ({fa(closed.length)}): {closed.map((o) => `${optName(o.productId, o.plan)} از ${SRC[o.src] ?? o.src}"${o.walletShort ? " (کیف پول کافی نیست؛ بعد از شارژ برمی‌گردد)" : o.note === "missing" ? " (در لیست تأمین‌کننده نیست)" : o.note === "over_15" ? " (بالای ۱۵ تتر)" : ""}`).join("، ")}</p>}
       {changes.length > 0 && <p className="muted">تغییرات اخیر: {changes.map((c) => `${optName(c.productId, c.plan)}: ${c.kind === "out" ? "ناموجود شد" : c.kind === "back" ? "دوباره موجود شد" : `هزینه ${fa(c.from ?? 0)} ← ${fa(c.to ?? 0)} تتر${c.kind === "jump" ? " (اعمال نشد)" : ""}`}`).join("، ")}</p>}
       {s.fresh.length > 0 && (
         <details>

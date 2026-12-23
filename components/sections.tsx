@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORIES, DELIVERY, PRODUCTS, listed, familySoldOut, soldOut, tiersLabel, variantsOf, minPrice, optionLabel, productById, type Category, type Product, deliveryOf } from "@/lib/catalog";
 import { duration, fa, money, pad2 } from "@/lib/format";
 import { BrandLogo, Dots, Eyebrow, Glyph, Icon, Wordmark } from "./brand";
+import { ProofStrip } from "./proof";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
@@ -310,11 +311,14 @@ export function Shield() {
           </form>
           <div className={`status ${tracked ? "on" : ""}`}><span className="pulse" /><span>کد <b className="en">{tracked}</b> درست نیست. کد سفارش مثل AD-482137 است. <Link className="link" href="/login?next=/account/orders">وارد حسابت شو</Link></span></div>
         </div>
-        <ol className="promises reveal">
+        <div className="reveal">
+        <ol className="promises">
           {promises.map(([h, p], i) => (
             <li key={h}><span className="k">{String(i + 1).padStart(2, "0")}</span><div><h4>{h}</h4><p>{p}</p></div></li>
           ))}
         </ol>
+        <ProofStrip />
+        </div>
       </div>
     </section>
   );

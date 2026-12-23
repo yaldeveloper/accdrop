@@ -25,6 +25,8 @@ export type Order = {
   invoice?: LegalInfo | null;
   /** Unique tax id from the national taxpayer system, once the invoice is registered there. */
   taxId?: string;
+  /** When the customer asked to cancel and get a refund before delivery. */
+  cancelRequestedAt?: number | null;
 };
 
 export type Stage = 0 | 1 | 2; // paid, activating, active
@@ -32,6 +34,10 @@ export const STAGES = ["پرداخت شد", "در حال تحویل", "تحوی�
 export const STATUS_TITLE: Record<OrderStatus, string> = {
   pending: "در انتظار پرداخت", review: "در انتظار تأیید پرداخت", paid: "پرداخت شد", activating: "در حال تحویل", active: "تحویل شد", canceled: "پرداخت نشد", refunded: "بازپرداخت شد",
 };
+/** Nothing of the order has been handed over yet, so the customer may still cancel it for a full refund. */
+export const undelivered = (o: Order) => o.lines.every((l) => !l.secret && !l.deliveredAt);
+/** Paid (or receipt sent) and nothing delivered: the guarantee page lets the customer cancel for a full refund. */
+export const cancelable = (o: Order) => ["review", "paid", "activating"].includes(o.status) && undelivered(o) && !o.cancelRequestedAt;
 export const isPaid = (o: Order) => o.status === "paid" || o.status === "activating" || o.status === "active";
 
 const DAY = 86_400_000;
@@ -80,18 +86,21 @@ export const validEmail = (e: string) => /^\S+@\S+\.\S+$/.test(e.trim());
 export const validUsername = (u: string) => /^@?[A-Za-z][A-Za-z0-9_]{4,31}$/.test(u.trim());
 export const normalizeUsername = (u: string) => "@" + u.trim().replace(/^@/, "");
 
-// ----- Reseller program (sample terms; confirm the real percentages before launch) -----
+// ----- Reseller program -----
 export type ResellerApp = {
   mobile: string; business: string; kind: string; link: string; volume: string; note: string;
   createdAt: number; status: "pending" | "approved" | "rejected";
 };
 
-export const RESELLER_TIERS = [
-  { key: "bronze", title: "برنزی", rate: 0.08, need: "از اولین فروش" },
-  { key: "silver", title: "نقره‌ای", rate: 0.12, need: "فروش ماهانه بالای ۲۰ میلیون تومان" },
-  { key: "gold", title: "طلایی", rate: 0.16, need: "فروش ماهانه بالای ۸۰ میلیون تومان" },
-] as const;
-
+/**
+ * The partner discount an approved reseller gets on every order, below the site price (0.08 = 8%). Set by the owner in
+ * NEXT_PUBLIC_RESELLER_RATE; while it is not set the program promises no percentage anywhere and nothing is taken off.
+ * Read at build time in the browser, so a change needs a deploy.
+ */
+export const RESELLER_RATE = (() => {
+  const r = Number(process.env.NEXT_PUBLIC_RESELLER_RATE);
+  return r > 0 && r <= 0.3 ? r : 0;
+})();
 export const RESELLER_KINDS = ["کانال تلگرام یا پیج اینستاگرام", "فروشگاه اینترنتی", "فروشگاه حضوری یا کافی‌نت", "فریلنسر یا آژانس", "سایر"];
 export const RESELLER_VOLUMES = ["کمتر از ۱۰ سفارش در ماه", "۱۰ تا ۵۰ سفارش در ماه", "بیشتر از ۵۰ سفارش در ماه"];
 
