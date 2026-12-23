@@ -5,6 +5,7 @@ import { usdtRate } from "@/lib/server/crypto";
 import { dbUrl } from "@/lib/server/db";
 import { runSync, syncEvery } from "@/lib/server/sync";
 import { retryWaitingLines } from "@/lib/server/orders";
+import { purgeEvents } from "@/lib/server/stats";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -26,5 +27,7 @@ export async function GET(req: Request) {
   if (summary?.changes.length) revalidatePath("/", "layout");
   // Paid orders still waiting for a supplier: try again (e.g. after a wallet top-up) and alert about late ones.
   const late = visit ? 0 : await retryWaitingLines().catch((e) => { console.error("retry waiting lines", e); return 0; });
+  // Visit statistics older than 90 days are dropped, so the table stays small.
+  if (!visit) await purgeEvents().catch((e) => console.error("purge events", e));
   return NextResponse.json({ ok: true, ran: !!summary, summary, late }, { headers: { "cache-control": "no-store" } });
 }
