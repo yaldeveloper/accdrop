@@ -16,6 +16,8 @@ type Store = {
   toast: string | null;
   /** Returns false when the same line is already in the cart. */
   addLine: (sel: Selection) => boolean;
+  /** Adds the lines that are on sale and not in the cart yet, and says how many that was. */
+  addLines: (sels: Selection[]) => number;
   removeLine: (i: number) => void;
   /** Removes several lines at once (the ones just ordered). */
   removeLines: (is: number[]) => void;
@@ -85,6 +87,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Store>(() => ({
     cart, total, cartReady, cartOpen, searchOpen, toast,
+    addLines: (sels) => {
+      const fresh = sels.filter((s, i) => onSale(s) && !lines.some((l) => sameLine(l, s)) && sels.findIndex((x) => sameLine(x, s)) === i);
+      if (!fresh.length) return 0;
+      persist([...lines, ...fresh]);
+      const added = pricedLines(fresh);
+      track("add_to_cart", { currency: "IRT", value: added.reduce((s, l) => s + l.price, 0), items: added.map((l) => itemOf(l)) });
+      return fresh.length;
+    },
     addLine: (sel) => {
       if (lines.some((l) => sameLine(l, sel)) || !onSale(sel)) return false;
       persist([...lines, sel]);

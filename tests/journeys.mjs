@@ -103,6 +103,19 @@ await Promise.all([
     await gp.locator(".btn").click(); await page.locator(".cf").waitFor();
     assert.equal(digits(await page.locator(".cf-buy .price").first().innerText()), now);
   }),
+  journey("home: a goal shows its products, and what is left in goes to the cart together", PHONE, async (page) => {
+    await page.goto(BASE);
+    const gk = page.locator(".gk"), goal = gk.locator(".gk-g button"), row = gk.locator(".gk-k li"), total = async () => digits(await gk.locator(".gk-b .price b").innerText());
+    const first = await row.first().innerText();
+    await goal.nth(1).click(); assert.notEqual(await row.first().innerText(), first);
+    const sum = (await row.locator(".price b").allInnerTexts()).map(digits).reduce((a, b) => a + b, 0), count = await row.count();
+    assert.equal(await total(), sum); assert.ok(count > 1);
+    await row.first().locator("button").click();
+    const left = await total(); assert.ok(left < sum);
+    await gk.locator(".gk-b .btn").click(); await page.locator("dialog[open]").waitFor();
+    const cart = JSON.parse(await page.evaluate(() => localStorage.getItem("accdrop-cart"))); assert.equal(cart.length, count - 1);
+    assert.ok((await page.locator("dialog[open]").innerText()).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[^\d]+/g, " ").includes(String(left).replace(/\B(?=(\d{3})+$)/g, " ")), "the cart shows the same total");
+  }),
   journey("footer: its links work and it opens the support chat", DESK, async (page) => {
     await page.goto(`${BASE}/faq`);
     const n = await page.locator(".ft-cats a").count(); assert.ok(n > 3);
@@ -126,12 +139,12 @@ await Promise.all([
   journey("services: category, filter and sort live in the address and survive a reload and Back", DESK, async (page, shot) => {
     await page.goto(`${BASE}/services`);
     const all = await page.locator(".pc").count();
-    await page.goto(`${BASE}/services?c=vpn`); await page.locator(".pc").first().waitFor();
-    const vpn = await page.locator(".pc").count();
-    assert.ok(vpn > 0 && vpn < all);
+    await page.goto(`${BASE}/services?c=soft`); await page.locator(".pc").first().waitFor();
+    const soft = await page.locator(".pc").count();
+    assert.ok(soft > 0 && soft < all);
     await page.locator(".pc").first().click(); await page.locator(".cf").waitFor(); await page.goBack();
-    await page.waitForURL(/c=vpn/); await page.locator(".pc").first().waitFor();
-    assert.equal(await page.locator(".pc").count(), vpn);
+    await page.waitForURL(/c=soft/); await page.locator(".pc").first().waitFor();
+    assert.equal(await page.locator(".pc").count(), soft);
     await shot("services-d");
   }),
   journey("product: versions, delivery and price change together and never preselect a dearer plan", PHONE, async (page, shot) => {

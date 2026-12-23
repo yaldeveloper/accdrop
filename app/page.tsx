@@ -5,11 +5,13 @@ import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
 import { heroSlides } from "@/lib/hero";
+import { goalKits } from "@/lib/goals";
 import { logoOf } from "@/lib/logos";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
+import { GoalKit } from "@/components/goal-kit";
 import { GiftPicker } from "@/components/gift-picker";
 import { HeroWall } from "@/components/hero-wall";
 import { ProductGrid } from "@/components/product-card";
@@ -74,6 +76,8 @@ export default async function Home() {
         </section>
 
         {gifts.length > 0 && <GiftPicker ids={gifts.map((p) => p.id)} />}
+
+        <GoalKit goals={goalKits(open)} />
 
         <section className="sec trust trust-lime" aria-labelledby="t-h">
           <h2 id="t-h">خرید از اک‌دراپ چگونه انجام می‌شود؟</h2>
