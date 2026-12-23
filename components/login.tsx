@@ -1,85 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { MIN_PASSWORD, normalizeMobile, validMobile } from "@/lib/account";
+import { track } from "@/lib/analytics";
 import { fa } from "@/lib/format";
 import { Icon } from "./brand";
 import { useAccount } from "./account";
 
 const ERRORS: Record<string, string> = {
-  wrong: "شماره یا رمز عبور درست نیست.",
-  exists: "این شماره قبلاً ثبت‌نام کرده. وارد شو.",
-  weak: `رمز عبور باید دست‌کم ${fa(MIN_PASSWORD)} حرف باشد.`,
-  blocked: "این حساب مسدود شده. با پشتیبانی تماس بگیر.",
-  reserved: "این شماره قابل ثبت‌نام نیست.",
-  bad_input: "شماره موبایل یا رمز را درست وارد کن.",
+  wrong: "شماره موبایل یا رمز عبور درست نیست.",
+  exists: "با این شماره قبلاً حساب ساخته شده است. لطفاً وارد شوید.",
+  weak: `رمز عبور باید دست‌کم ${fa(MIN_PASSWORD)} نویسه باشد.`,
+  blocked: "این حساب مسدود شده است. لطفاً با پشتیبانی تماس بگیرید.",
+  reserved: "ساخت حساب با این شماره ممکن نیست.",
+  bad_input: "شماره موبایل یا رمز عبور درست وارد نشده است.",
+  network: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.",
 };
+
+/** A password field with a button that shows what was typed. */
+export function PasswordInput({ id, label, value, onChange, autoComplete, hint, bad }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; autoComplete: string; hint?: ReactNode; bad?: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="fld">
+      <label htmlFor={id}>{label}</label>
+      <div className="pw"><input id={id} className="ltr" type={show ? "text" : "password"} autoComplete={autoComplete} maxLength={128} value={value} aria-invalid={!!bad} aria-describedby={hint || bad ? `${id}-h` : undefined} onChange={(e) => onChange(e.target.value)} />
+        <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"} aria-pressed={show}><Icon id={show ? "eye-off" : "eye"} /></button></div>
+      {(bad || hint) && <small id={`${id}-h`} className={bad ? "err" : ""}>{bad || hint}</small>}
+    </div>
+  );
+}
+
+type Bad = { mobile?: string; password?: string; form?: string };
 
 /** Mobile + password sign-in, with a tab for creating an account. No SMS is involved. */
 export function LoginFlow({ onDone, compact = false }: { onDone: () => void; compact?: boolean }) {
   const { signIn } = useAccount();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [up, setUp] = useState(false);
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
   const [name, setName] = useState("");
-  const [err, setErr] = useState("");
+  const [bad, setBad] = useState<Bad>({});
   const [busy, setBusy] = useState(false);
-  const up = mode === "up";
 
   const submit = async () => {
-    if (!validMobile(mobile)) { setErr("شماره موبایل را درست وارد کن، مثل ۰۹۱۲۱۲۳۴۵۶۷"); return; }
-    if (up && password.length < MIN_PASSWORD) { setErr(ERRORS.weak); return; }
-    if (up && password !== repeat) { setErr("تکرار رمز عبور یکی نیست."); return; }
-    if (!password) { setErr("رمز عبور را وارد کن."); return; }
-    setErr(""); setBusy(true);
+    const b: Bad = {};
+    if (!validMobile(mobile)) b.mobile = "شماره موبایل را کامل وارد کنید؛ مانند ۰۹۱۲۱۲۳۴۵۶۷";
+    if (!password) b.password = "رمز عبور را وارد کنید."; else if (up && password.length < MIN_PASSWORD) b.password = ERRORS.weak;
+    setBad(b);
+    if (b.mobile || b.password) { document.getElementById(b.mobile ? "lg-m" : "lg-p")?.focus(); return; }
+    setBusy(true);
     const r = await signIn(normalizeMobile(mobile), password, up ? { name: name.trim() } : undefined);
     setBusy(false);
-    if (r.ok) { onDone(); return; }
-    setErr(r.error === "too_many" ? `تلاش‌ها زیاد بود. ${r.wait ? `${fa(Math.ceil(r.wait / 60))} دقیقه` : "کمی"} دیگر امتحان کن.` : ERRORS[r.error ?? ""] ?? "مشکلی پیش آمد. چند لحظه دیگر دوباره امتحان کن.");
-    if (r.error === "exists") setMode("in");
+    if (r.ok) { track("login_completed", { method: up ? "register" : "password" }); onDone(); return; }
+    setBad({ form: r.error === "too_many" ? `تعداد تلاش‌ها زیاد بود. ${r.wait ? `${fa(Math.ceil(r.wait / 60))} دقیقه` : "کمی"} دیگر دوباره امتحان کنید.` : ERRORS[r.error ?? ""] ?? "مشکلی پیش آمد. لطفاً چند لحظه دیگر دوباره تلاش کنید." });
+    if (r.error === "exists") setUp(false);
   };
-
-  const swap = (m: "in" | "up") => { setMode(m); setErr(""); setRepeat(""); };
+  const swap = (v: boolean) => { setUp(v); setBad({}); };
 
   return (
-    <div className={`login ${compact ? "compact" : ""}`}>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-        {!compact && <h1>{up ? "ساخت حساب" : "ورود"}</h1>}
-        <div className="opts lg-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={!up} className={`opt ${!up ? "on" : ""}`} onClick={() => swap("in")}><b>ورود</b></button>
-          <button type="button" role="tab" aria-selected={up} className={`opt ${up ? "on" : ""}`} onClick={() => swap("up")}><b>ساخت حساب</b></button>
-        </div>
-        <div className="fld">
-          <label htmlFor="lg-m">شماره موبایل</label>
-          <input id="lg-m" className={`ltr ${err ? "bad" : ""}`} type="tel" inputMode="numeric" autoComplete="username" placeholder="09xx xxx xxxx"
-            value={mobile} onChange={(e) => { setMobile(e.target.value); setErr(""); }} autoFocus={!compact} />
-        </div>
-        {up && (
-          <div className="fld">
-            <label htmlFor="lg-n">نام و نام خانوادگی <small className="muted">اختیاری</small></label>
-            <input id="lg-n" type="text" autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-        )}
-        <div className="fld">
-          <label htmlFor="lg-p">رمز عبور</label>
-          <input id="lg-p" className={`ltr ${err ? "bad" : ""}`} type="password" autoComplete={up ? "new-password" : "current-password"} maxLength={128}
-            value={password} onChange={(e) => { setPassword(e.target.value); setErr(""); }} />
-          {up && <small className="muted">دست‌کم {fa(MIN_PASSWORD)} حرف. رمز را جایی نگه دار؛ برای بازیابی باید به پشتیبانی پیام بدهی.</small>}
-        </div>
-        {up && (
-          <div className="fld">
-            <label htmlFor="lg-r">تکرار رمز عبور</label>
-            <input id="lg-r" className="ltr" type="password" autoComplete="new-password" maxLength={128} value={repeat} onChange={(e) => { setRepeat(e.target.value); setErr(""); }} />
-          </div>
-        )}
-        {err && <small className="err" role="alert">{err}</small>}
-        <button className="btn btn-paper btn-block" disabled={busy}>{busy ? "صبر کن…" : up ? "ساخت حساب" : "ورود"} {!busy && <Icon id="arrow" className="arrow" />}</button>
-        <small className="muted fine">
-          {up ? <>با ساخت حساب، <Link className="link" href="/terms">قوانین اک‌دراپ</Link> را می‌پذیری.</> : <>رمز را فراموش کردی؟ <Link className="link" href="/contact">به پشتیبانی پیام بده</Link>.</>}
-        </small>
-      </form>
-    </div>
+    <form className="login" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+      {!compact && <h1>{up ? "ساخت حساب" : "ورود به حساب"}</h1>}
+      <div className="seg" role="group" aria-label="ورود یا ساخت حساب">
+        <button type="button" aria-pressed={!up} className={!up ? "on" : ""} onClick={() => swap(false)}>ورود</button>
+        <button type="button" aria-pressed={up} className={up ? "on" : ""} onClick={() => swap(true)}>ساخت حساب</button>
+      </div>
+      <div className="fld">
+        <label htmlFor="lg-m">شماره موبایل</label>
+        <input id="lg-m" className="ltr" type="tel" inputMode="numeric" autoComplete="username" placeholder="0912 123 4567" value={mobile} aria-invalid={!!bad.mobile} aria-describedby={bad.mobile ? "lg-m-e" : undefined}
+          onChange={(e) => { setMobile(e.target.value); setBad({}); }} />
+        {bad.mobile && <small className="err" id="lg-m-e">{bad.mobile}</small>}
+      </div>
+      {up && <div className="fld"><label htmlFor="lg-n">نام و نام خانوادگی <small>اختیاری</small></label><input id="lg-n" type="text" autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></div>}
+      <PasswordInput id="lg-p" label="رمز عبور" autoComplete={up ? "new-password" : "current-password"} value={password} onChange={(v) => { setPassword(v); setBad({}); }} bad={bad.password}
+        hint={up ? `دست‌کم ${fa(MIN_PASSWORD)} نویسه. آن را در جای امنی نگه دارید.` : undefined} />
+      {bad.form && <p className="note bad" role="alert"><Icon id="alert" /><span>{bad.form}</span></p>}
+      <button className="btn btn-dark btn-block" disabled={busy} data-busy={busy}>{up ? "ساخت حساب و ادامه" : "ورود"}</button>
+      <small className="muted">{up ? <>با ساخت حساب، <Link className="link" href="/terms">قوانین</Link> و <Link className="link" href="/privacy">حریم خصوصی</Link> را می‌پذیرید.</> : <>رمز را فراموش کرده‌اید؟ <Link className="link" href="/contact">به پشتیبانی پیام دهید</Link>.</>}</small>
+    </form>
   );
 }

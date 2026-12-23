@@ -36,7 +36,6 @@ h1{font-size:var(--f-h1)}h2{font-size:var(--f-h2)}h3{font-size:var(--f-h3)}
 .on-dark :focus-visible{outline-color:var(--brand)}
 .wrap{width:100%;max-width:calc(var(--page) + 2*var(--gut));margin-inline:auto;padding-inline:var(--gut)}
 .en{font-family:"Inter Variable","Vazirmatn Variable",system-ui,sans-serif;unicode-bidi:isolate;direction:ltr}
-.num{font-variant-numeric:tabular-nums}
 .muted{color:var(--text-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:fixed;inset-block-start:-60px;inset-inline-start:16px;z-index:100;background:var(--text);color:#fff;padding:10px 16px;border-radius:var(--r-s)}
@@ -107,7 +106,7 @@ img.blogo{object-fit:contain}
 
 /* ---------- price, badges, states ---------- */
 .price{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
-.price b{font-weight:700;font-variant-numeric:tabular-nums}
+.price b{font-weight:700}
 .price small{font-size:.76em;color:var(--text-2);font-weight:400}
 .bdg{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600;line-height:1.7;background:var(--sunk);color:var(--text-2);white-space:nowrap}
 .bdg svg.i{width:14px;height:14px}

@@ -1,289 +1,335 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DELIVERY, STATIC_IP, extrasLabel, ipPrice, optionLabel, productById, deliveryOf, ownAsk, validOwn } from "@/lib/catalog";
-import { RESELLER_RATE, emailTypo, normalizeUsername, validUsername } from "@/lib/account";
+import { STATIC_IP, deliveryOf, extrasLabel, ipPrice, ownAsk, productById, validOwn, type Product, type Selection } from "@/lib/catalog";
+import { RESELLER_RATE, emailTypo, normalizeUsername, validEmail, validUsername } from "@/lib/account";
+import { itemOf, track } from "@/lib/analytics";
+import { cleanLegal, type LegalInfo, type PayMethod } from "@/lib/billing";
+import { clearDraft, readDraft, saveDraft } from "@/lib/draft";
+import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { fa, money } from "@/lib/format";
-import { BrandLogo, Dots, Icon } from "@/components/brand";
+import { termOf } from "@/lib/terms";
+import { Icon } from "@/components/brand";
 import { LoginFlow } from "@/components/login";
 import { api, useAccount } from "@/components/account";
-import { lineKey, useStore } from "@/components/store";
 import { EMPTY_LEGAL, LegalForm, useLegal } from "@/components/legal";
-import { type LegalInfo, type PayMethod } from "@/lib/billing";
-import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
+import { lineKey, useStore, type CartLine } from "@/components/store";
+import { Crumbs, EmptyState, Price, ProductLogo } from "@/components/ui";
+
+type Row = { l: CartLine; i: number; key: string; p: Product };
+type Field = "main" | "pass";
+const needsInput = (l: Selection) => l.type === "own" || l.type === "username";
+const asksPassword = (l: Selection, p: Product) => l.type === "own" && !!p.ask?.password;
+const inputId = (r: Row, f: Field = "main") => `co-${f}-${r.i}`;
+
+const FAILED: Record<string, string> = {
+  crypto_unavailable: "پرداخت با ارز دیجیتال در حال حاضر فعال نیست. لطفاً کارت به کارت را انتخاب کنید.",
+  card_unavailable: "پرداخت کارت به کارت در حال حاضر فعال نیست. لطفاً به پشتیبانی پیام دهید.",
+  bad_item: "یکی از موارد سفارش دیگر موجود نیست. لطفاً آن را حذف کنید و دوباره ادامه دهید.",
+  network: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.",
+};
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, removeLine, removeLines, updateLine, notify } = useStore();
+  const { cart, cartReady, removeLine, removeLines, updateLine } = useStore();
   const { ready, user, placeOrder, pay: payOptions, reseller } = useAccount();
-  const [emails, setEmails] = useState<Record<number, string>>({});
+
+  /** «خرید و ادامه» on a product page sends ?only=<line>: that line is paid alone and the rest of the cart stays. */
+  const [only, setOnly] = useState<string | null>(null);
+  const rows = useMemo(() => {
+    const seen: Record<string, number> = {};
+    const all: Row[] = cart.map((l, i) => { const k = lineKey(l); seen[k] = (seen[k] ?? 0) + 1; return { l, i, key: `${k}#${seen[k]}`, p: productById(l.id) }; });
+    const one = only ? all.filter(({ l }) => lineKey(l) === only) : [];
+    return one.length ? one : all;
+  }, [cart, only]);
+  const others = cart.length - rows.length;
+
+  // ----- what the customer types -----
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  /** Lines whose email looked like a typo and the customer said it is right. */
+  const [typoOk, setTypoOk] = useState<Record<string, string>>({});
   const [code, setCode] = useState("");
-  const [applied, setApplied] = useState("");
-  const [rate, setRate] = useState(0);
-  const [agree, setAgree] = useState(true);
-  const [paying, setPaying] = useState(false);
+  const [applied, setApplied] = useState<{ code: string; rate: number } | null>(null);
+  const [codeErr, setCodeErr] = useState("");
+  const [agree, setAgree] = useState(false);
   const [method, setMethod] = useState<PayMethod>("card");
-  /** Official invoice («فاکتور رسمی»): buyer's legal details, prefilled from the profile. */
   const [wantInvoice, setWantInvoice] = useState(false);
   const saved = useLegal(!!user);
   const [legal, setLegal] = useState<LegalInfo>(EMPTY_LEGAL);
   const [badLegal, setBadLegal] = useState<keyof LegalInfo | "">("");
-  useEffect(() => { if (saved) setLegal(saved); }, [saved]);
+  const [failed, setFailed] = useState("");
+  const [moved, setMoved] = useState<{ prices: number[]; rate: number; was: number; sig: string } | null>(null);
+  const [paying, setPaying] = useState(false);
+  const busy = useRef(false);
   const [usdt, setUsdt] = useState(0);
+  useEffect(() => { if (saved) setLegal(saved); }, [saved]);
   useEffect(() => { if (method === "crypto" && !usdt) api<{ rate: number }>("/api/rate").then((r) => r.rate && setUsdt(r.rate)); }, [method, usdt]);
-  const [bad, setBad] = useState<number[]>([]);
-  /** Lines whose email looked like a typo and the customer said it is right. */
-  const [typoOk, setTypoOk] = useState<number[]>([]);
-  const typoOf = (i: number, own: boolean) => (own && !typoOk.includes(i) ? emailTypo(emails[i] ?? "") : null);
-  // Keep the login form mounted until it finishes (it may still ask a new user for their name).
-  const [inFlow, setInFlow] = useState(false);
-  useEffect(() => { if (ready && !user) setInFlow(true); }, [ready, user]);
-  /** «ادامه خرید» on a product page sends ?only=<line>: pay for that line alone and leave the rest of the cart for later. */
-  const [only, setOnly] = useState<string | null>(null);
-  useEffect(() => { setOnly(new URLSearchParams(location.search).get("only")); }, []);
-  const indexed = cart.map((l, i) => ({ l, i }));
-  const focused = only ? indexed.filter(({ l }) => lineKey(l) === only) : [];
-  const rows = focused.length ? focused : indexed;
-  const others = cart.length - rows.length;
-  const payAll = () => { setOnly(null); history.replaceState(null, "", "/checkout"); };
-  /** Pay was pressed before signing in: continue to the gateway as soon as sign-in finishes. */
-  const [wantPay, setWantPay] = useState(false);
 
-  // Prefill activation emails from the profile.
-  useEffect(() => {
-    if (!user?.email) return;
-    setEmails((e) => Object.fromEntries(cart.map((l, i) => [i, e[i] ?? (l.type === "own" && !productById(l.id).ask ? user.email : "")])));
-  }, [user?.email, cart]);
-
-  const subtotal = rows.reduce((s, { l }) => s + l.price, 0);
-  // Same rule as the server: an approved reseller's partner price, unless the entered code takes off more.
-  const partner = reseller?.status === "approved" && RESELLER_RATE > rate;
-  const discount = Math.round((subtotal * (partner ? RESELLER_RATE : rate)) / 1000) * 1000;
-  const total = subtotal - discount;
-  const due = total;
-
-  const apply = async () => {
-    const c = code.trim().toUpperCase();
+  const checkCode = async (raw: string, quiet = false) => {
+    const c = raw.trim().toUpperCase();
     if (!c) return;
     const r = await api<{ rate: number }>(`/api/discount?code=${encodeURIComponent(c)}`);
-    if (r.rate) { setApplied(c); setRate(r.rate); notify(`کد ${c} اعمال شد`); } else { setApplied(""); setRate(0); notify("این کد معتبر نیست"); }
+    if (r.rate) { setApplied({ code: c, rate: r.rate }); setCodeErr(""); } else { setApplied(null); if (!quiet) setCodeErr(r.error === "too_many" ? "تعداد تلاش‌ها زیاد بود. کمی بعد دوباره امتحان کنید." : r.error === "network" ? FAILED.network : "این کد تخفیف معتبر نیست یا منقضی شده است."); }
   };
 
-  const pay = async () => {
-    const ok = (id: string, t: string, v: string) => (t === "own" ? validOwn(productById(id), v) : t === "username" ? validUsername(v) : true);
-    const missing = rows.map(({ l, i }) => (!ok(l.id, l.type, emails[i] ?? "") ? i : -1)).filter((i) => i >= 0);
-    if (missing.length) {
-      setBad(missing);
-      notify(cart[missing[0]]?.type === "username" ? "یوزرنیم تلگرام را درست وارد کن" : "ایمیل اکانت را درست وارد کن");
-      document.getElementById(`co-em-${missing[0]}`)?.focus();
-      return;
-    }
-    const typo = rows.find(({ l, i }) => l.type === "own" && typoOf(i, !productById(l.id).ask));
-    if (typo) {
-      setBad([typo.i]);
-      notify("ایمیل را یک بار دیگر چک کن؛ اشتراک روی همین ایمیل فعال می‌شود");
-      document.getElementById(`co-em-${typo.i}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    if (!agree) { notify("قوانین را بپذیر"); return; }
-    if (!user || inFlow) {
-      // Sign-in is the last step: ask for the mobile number now, then go straight on to the gateway.
-      setWantPay(true);
-      notify("برای پرداخت، شماره موبایلت را وارد کن");
-      document.getElementById("co-account")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => document.getElementById("lg-m")?.focus(), 350);
-      return;
-    }
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    setOnly(new URLSearchParams(location.search).get("only"));
+    const d = readDraft();
+    if (d.values) setValues(d.values);
+    if (d.invoice) setWantInvoice(true);
+    if (d.code) { setCode(d.code); checkCode(d.code, true); }
+    setRestored(true);
+  }, []);
+  useEffect(() => { if (restored) saveDraft({ values, code: applied?.code ?? "", invoice: wantInvoice }); }, [restored, values, applied, wantInvoice]);
+
+  // The profile's email is offered for plain-email activations until the customer types something else.
+  const valueOf = (r: Row) => values[r.key] ?? (r.l.type === "own" && !r.p.ask ? user?.email ?? "" : "");
+  const typoOf = (r: Row) => { const v = valueOf(r); return r.l.type === "own" && (!r.p.ask || r.p.ask.password) && typoOk[r.key] !== v ? emailTypo(v) : null; };
+  const problem = (r: Row, f: Field): string => {
+    const v = valueOf(r).trim();
+    if (f === "pass") return asksPassword(r.l, r.p) && !(passwords[r.key] ?? "").trim() ? `رمز حساب ${r.p.maker} را وارد کنید.` : "";
+    if (r.l.type === "username") return validUsername(v) ? "" : v ? "نام کاربری تلگرام باید با حرف انگلیسی شروع شود و دست‌کم ۵ نویسه داشته باشد." : "نام کاربری تلگرام گیرنده را وارد کنید.";
+    if (r.l.type !== "own") return "";
+    if (!v) return !r.p.ask || r.p.ask.password ? "ایمیل حساب را وارد کنید." : `${r.p.ask.short} را وارد کنید.`;
+    if (r.p.ask?.password ? validEmail(v) : validOwn(r.p, v)) return "";
+    return !r.p.ask || r.p.ask.password || /ایمیل/.test(r.p.ask.short) ? "ایمیل را کامل وارد کنید؛ مانند name@gmail.com" : `${r.p.ask.short} درست به نظر نمی‌رسد. قالب آن را بررسی کنید.`;
+  };
+  const setErr = (k: string, m: string) => setErrs((e) => { const n = { ...e }; if (m) n[k] = m; else delete n[k]; return n; });
+  const check = (r: Row, f: Field) => { const filled = f === "pass" ? passwords[r.key] : valueOf(r); if (filled) setErr(`${r.key}/${f}`, problem(r, f)); };
+
+  // ----- money -----
+  const sig = JSON.stringify(rows.map(({ l }) => [l.id, l.plan, l.type, l.seats, l.ip]));
+  const live = moved?.sig === sig ? moved : null; // the prices the server answered with, for exactly these lines
+  const priceAt = (n: number) => live?.prices[n] ?? rows[n].l.price;
+  const subtotal = rows.reduce((s, _, n) => s + priceAt(n), 0);
+  // Same rule as the server: an approved reseller's partner price, unless the entered code takes off more.
+  const partner = reseller?.status === "approved" && RESELLER_RATE > (applied?.rate ?? 0);
+  const rate = partner ? RESELLER_RATE : applied?.rate ?? 0;
+  const discount = Math.round((subtotal * rate) / 1000) * 1000;
+  const total = subtotal - discount;
+
+  const items = () => rows.map(({ l }, n) => itemOf({ ...l, price: priceAt(n) }));
+  const begun = useRef(false);
+  useEffect(() => {
+    if (begun.current || !cartReady || !restored || !rows.length) return;
+    begun.current = true;
+    track("begin_checkout", { currency: "IRT", value: total, items: items() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartReady, restored, rows]);
+
+  // Keep the login form mounted until it finishes.
+  const [inFlow, setInFlow] = useState(false);
+  useEffect(() => { if (ready && !user) setInFlow(true); }, [ready, user]);
+  const signedIn = !!user && !inFlow;
+  /** The order button was pressed before signing in: the order goes on by itself once sign-in finishes. */
+  const [wantPay, setWantPay] = useState(false);
+
+  const goTo = (id: string) => { const el = document.getElementById(id); el?.scrollIntoView({ block: "center" }); el?.focus({ preventScroll: true }); };
+
+  const submit = async () => {
+    if (busy.current || !rows.length) return;
+    setFailed("");
+    const found: [string, string, string][] = [];
+    for (const r of rows) for (const f of ["main", "pass"] as Field[]) { const m = problem(r, f); if (m) found.push([`${r.key}/${f}`, m, inputId(r, f)]); }
+    if (found.length) { setErrs(Object.fromEntries(found.map(([k, m]) => [k, m]))); goTo(found[0][2]); return; }
+    const typo = rows.find(typoOf);
+    if (typo) { setErr(`${typo.key}/main`, "لطفاً نشانی ایمیل را یک بار دیگر بررسی کنید."); goTo(inputId(typo)); return; }
+    if (wantInvoice) { const c = cleanLegal(legal); if ("error" in c) { setBadLegal(c.error); goTo(`leg-${c.error}`); return; } }
+    if (!agree) { setErr("agree", "برای ثبت سفارش، پذیرش قوانین و شرایط گارانتی لازم است."); goTo("co-agree"); return; }
+    if (!signedIn) { setWantPay(true); goTo("lg-m"); return; }
+
+    busy.current = true;
     setPaying(true);
-    const r = await placeOrder(rows.map(({ l, i }) => ({ id: l.id, plan: l.plan, type: l.type,
-      email: l.type === "own" ? emails[i]?.trim() : undefined,
-      username: l.type === "username" ? normalizeUsername(emails[i] ?? "") : undefined,
-      seats: l.seats, ip: l.ip })), applied, method, wantInvoice ? legal : null);
-    if ("error" in r) {
-      setPaying(false);
-      if (r.error === "bad_legal") {
-        setBadLegal((r.field as keyof LegalInfo) ?? "name");
-        notify("اطلاعات فاکتور رسمی را کامل کن");
-        document.getElementById(`leg-${r.field ?? "name"}`)?.focus();
-        return;
-      }
-      if (r.index !== undefined && (r.error === "bad_email" || r.error === "bad_username")) { setBad([r.index]); document.getElementById(`co-em-${r.index}`)?.focus(); }
-      notify(r.error === "crypto_unavailable" ? "پرداخت با ارز دیجیتال فعلاً فعال نیست؛ کارت به کارت را انتخاب کن." : r.error === "card_unavailable" ? "پرداخت کارت به کارت هنوز راه‌اندازی نشده؛ به پشتیبانی پیام بده."
-        : r.error === "bad_item" ? "یکی از اقلام سبد دیگر موجود نیست. حذفش کن و دوباره امتحان کن." : r.error === "unauthorized" ? "اول وارد حسابت شو" : "ثبت سفارش انجام نشد. دوباره امتحان کن.");
+    track("add_payment_info", { currency: "IRT", value: total, payment_type: method, items: items() });
+    const r = await placeOrder(rows.map((x) => ({ id: x.l.id, plan: x.l.plan, type: x.l.type, seats: x.l.seats, ip: x.l.ip,
+      email: x.l.type === "own" ? (asksPassword(x.l, x.p) ? `${valueOf(x).trim()} ${passwords[x.key].trim()}` : valueOf(x).trim()) : undefined,
+      username: x.l.type === "username" ? normalizeUsername(valueOf(x)) : undefined })), applied?.code ?? "", method, wantInvoice ? legal : null, total);
+    if (!("error" in r)) {
+      clearDraft();
+      if (r.payUrl.startsWith("/")) router.push(r.payUrl); else window.location.href = r.payUrl;
+      setTimeout(() => removeLines(rows.map((x) => x.i)), 0);
       return;
     }
-    removeLines(rows.map(({ i }) => i));
-    if (r.payUrl.startsWith("/")) router.push(r.payUrl); else window.location.href = r.payUrl;
+    busy.current = false;
+    setPaying(false);
+    if (r.error === "price_changed" && r.prices) {
+      const was = total;
+      setMoved({ prices: r.prices, rate: r.rate ?? 0, was, sig });
+      if (!r.rate && applied) { setApplied(null); setCodeErr("این کد تخفیف دیگر معتبر نیست."); }
+      goTo("co-moved");
+      return;
+    }
+    if (r.error === "bad_legal") { const f = (r.field as keyof LegalInfo) ?? "name"; setBadLegal(f); goTo(`leg-${f}`); return; }
+    const bad = r.index === undefined ? undefined : rows[r.index];
+    if (bad && (r.error === "bad_email" || r.error === "bad_username")) { setErr(`${bad.key}/main`, "این مقدار پذیرفته نشد. لطفاً آن را بررسی کنید."); goTo(inputId(bad)); return; }
+    if (r.error === "unauthorized") { setInFlow(true); setWantPay(true); setFailed("ورود شما منقضی شده است. لطفاً دوباره وارد شوید."); return; }
+    setFailed(FAILED[r.error] ?? "ثبت سفارش انجام نشد. اطلاعات شما حفظ شده است؛ لطفاً دوباره تلاش کنید.");
   };
 
   useEffect(() => {
-    if (!wantPay || !user || inFlow) return;
+    if (!wantPay || !signedIn) return;
     setWantPay(false);
-    pay();
+    submit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantPay, user, inFlow]);
+  }, [wantPay, signedIn]);
 
+  if (!cartReady || !restored) return <div className="wrap co2-wait" aria-busy="true"><div className="sk" /><div className="sk" /></div>;
   if (!cart.length && !paying) {
     return (
-      <div className="wrap co-empty">
-        <Dots size={8} />
-        <h1>سبد خرید خالی است</h1>
-        <p className="muted">یک ابزار انتخاب کن تا اینجا برگردیم.</p>
-        <Link className="btn btn-paper" href="/services">دیدن همه سرویس‌ها <Icon id="arrow" className="arrow" /></Link>
+      <div className="wrap narrow">
+        <h1 className="sr">تسویه حساب</h1>
+        <EmptyState icon="bag" title="سبد خرید شما خالی است" text="برای ادامه، سرویس مورد نظرتان را انتخاب کنید.">
+          <Link className="btn btn-main" href="/services">مشاهده سرویس‌ها</Link>
+        </EmptyState>
       </div>
     );
   }
 
-  const signedIn = !!user && !inFlow;
-  const hasIp = rows.some(({ l }) => ipPrice(productById(l.id), l.plan) > 0);
-  const n = (k: number) => fa(k);
+  const withInput = rows.filter(({ l }) => needsInput(l)), without = rows.filter(({ l }) => !needsInput(l));
+  const ipRows = rows.filter(({ l, p }) => ipPrice(p, l.plan) > 0);
+  let step = 0;
+  const head = (t: string, extra?: string) => <header><span className="co-n" aria-hidden="true">{fa(++step)}</span><h2>{t}{extra && <small> {extra}</small>}</h2></header>;
+  const label = paying ? "در حال ثبت سفارش" : "ثبت سفارش و پرداخت";
   return (
-    <div className="wrap co">
-      <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><span>تسویه حساب</span></nav>
-      <h1 className="co-h">تسویه حساب</h1>
+    <div className="wrap co2">
+      <Crumbs items={[["تسویه حساب"]]} />
+      <h1>تسویه حساب</h1>
       <div className="co-g">
-        <div className="co-steps">
-          {others > 0 && (
-            <p className="co-only"><span>{fa(others)} مورد دیگر هم در سبدت هست که در این پرداخت نیست.</span> <button type="button" className="link" onClick={payAll}>همه را با هم پرداخت کن</button></p>
-          )}
-          {signedIn && user && (
-            <section className="co-step done" id="co-account">
-              <header><span className="co-n">✓</span><h2>حساب کاربری</h2></header>
-              <p className="co-who"><span>{user.name || "کاربر اک‌دراپ"}</span><span className="num muted">{fa(user.mobile)}</span></p>
-            </section>
-          )}
-
-          <section className="co-step on">
-            <header><span className="co-n">{n(1)}</span><h2>{rows.some(({ l }) => l.type === "own" || l.type === "username") ? "اطلاعات فعال‌سازی" : "چه چیزی تحویل می‌گیری"}</h2></header>
-            <div className="co-lines">
-              {rows.map(({ l, i }) => {
-                const p = productById(l.id);
-                return (
-                  <div className="co-act" key={i}>
-                    <div className="co-act-h"><span className="mono"><BrandLogo id={p.id} size={22} /></span><b className="en">{p.name}</b><small className="muted">{deliveryOf(p, l.type).title}</small></div>
-                    {l.type === "own" ? (
-                      <div className="fld">
-                        <label htmlFor={`co-em-${i}`}>{ownAsk(p).label}</label>
-                        <input id={`co-em-${i}`} type={p.ask ? "text" : "email"} className={`ltr ${bad.includes(i) ? "bad" : ""}`} placeholder={ownAsk(p).placeholder}
-                          value={emails[i] ?? ""} onChange={(e) => { setEmails({ ...emails, [i]: e.target.value }); setBad(bad.filter((x) => x !== i)); setTypoOk(typoOk.filter((x) => x !== i)); }} />
-                        {(() => {
-                          const fix = typoOf(i, !p.ask);
-                          return fix ? (
-                            <p className="co-typo" role="alert">
-                              <span>منظورت <b className="ltr">{fix}</b> بود؟</span>
-                              <button type="button" className="link" onClick={() => { setEmails({ ...emails, [i]: fix }); setBad(bad.filter((x) => x !== i)); }}>بله، اصلاح کن</button>
-                              <button type="button" className="link" onClick={() => { setTypoOk([...typoOk, i]); setBad(bad.filter((x) => x !== i)); }}>نه، درست است</button>
-                            </p>
-                          ) : <small className="muted">{ownAsk(p).hint}</small>;
-                        })()}
-                      </div>
-                    ) : l.type === "username" ? (
-                      <div className="fld">
-                        <label htmlFor={`co-em-${i}`}>یوزرنیم تلگرام گیرنده</label>
-                        <input id={`co-em-${i}`} type="text" autoCapitalize="off" spellCheck={false} className={`ltr ${bad.includes(i) ? "bad" : ""}`} placeholder="@username"
-                          value={emails[i] ?? ""} onChange={(e) => { setEmails({ ...emails, [i]: e.target.value }); setBad(bad.filter((x) => x !== i)); }} />
-                        <small className="muted">می‌توانی آیدی خودت یا دوستت را بزنی. کد ورود و رمز نمی‌خواهیم.</small>
-                      </div>
-                    ) : (
-                      <p className="muted co-note"><b>{receiveOf(p, l.type).title}</b>، {whenOf(p, l.type)}. {receiveOf(p, l.type).detail}؛ در صفحه سفارش. چیزی لازم نیست وارد کنی.</p>
-                    )}
-                    {(() => { const w = warrantyOf(p, l.plan); return <p className={`co-war w-${w.level}`}><Icon id="shield" /><span><b>{w.label}</b> {w.level === "none" || w.level === "short" ? w.note : ""}</span></p>; })()}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {hasIp && (
-            <section className="co-step on">
-              <header><span className="co-n">{n(2)}</span><h2>افزودنی‌ها <small className="muted">اختیاری</small></h2></header>
-              <div className="co-addons">
-                {rows.map(({ l, i }) => {
-                  const p = productById(l.id), cost = ipPrice(p, l.plan);
-                  if (!cost) return null;
-                  return (
-                    <div key={i} className={`co-ad ${l.ip ? "on" : ""}`}>
-                      <label className="co-ad-h">
-                        <input type="checkbox" checked={!!l.ip} onChange={(e) => updateLine(i, { ip: e.target.checked ? "de" : undefined })} />
-                        <span className="co-ck" aria-hidden="true"><Icon id="check" /></span>
-                        <span><b>{STATIC_IP.title} برای <span className="en">{p.name}</span></b><small>یک آی‌پی خارج فقط برای تو؛ ورود پایدار و کمتر بسته شدن اکانت. مشخصات اتصال بعد از فعال‌سازی در صفحه سفارش.</small></span>
-                        <span className="num co-ad-p">+{money(cost)}</span>
-                      </label>
-                      {l.ip && (
-                        <div className="co-ip" role="radiogroup" aria-label="کشور">
-                          {Object.entries(STATIC_IP.countries).map(([k, v]) => (
-                            <button key={k} type="button" role="radio" aria-checked={l.ip === k} className={l.ip === k ? "on" : ""} onClick={() => updateLine(i, { ip: k })}>{v}</button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          <section className="co-step on">
-            <header><span className="co-n">{n(hasIp ? 3 : 2)}</span><h2>روش پرداخت</h2></header>
-            <div className="opts v co-pay">
-              <button className={`opt ${method === "card" ? "on" : ""}`} type="button" aria-pressed={method === "card"} onClick={() => setMethod("card")}><span className="opt-logo ic"><Icon id="lock" /></span><b>کارت به کارت</b><small>واریز به کارت اک‌دراپ و ثبت شماره پیگیری؛ بعد از تأیید، سفارش تحویل می‌شود</small></button>
-              {payOptions.crypto && <button className={`opt ${method === "crypto" ? "on" : ""}`} type="button" aria-pressed={method === "crypto"} onClick={() => setMethod("crypto")}>
-                <span className="opt-logo ic usdt">₮</span><b>ارز دیجیتال</b><small>تتر، بیت‌کوین و بیشتر{method === "crypto" && usdt ? <> • <span className="num">{fa(Math.ceil((due / usdt) * 100) / 100)}</span> تتر (هر تتر <span className="num">{money(usdt)}</span> تومان)</> : null}</small>
-              </button>}
-            </div>
-          </section>
-          {!signedIn && ready && (
-            <section className={`co-step on ${wantPay ? "co-ask" : ""}`} id="co-account">
-              <header><span className="co-n">{n(hasIp ? 4 : 3)}</span><h2>شماره موبایل</h2></header>
-              <p className="muted co-why">با شماره موبایل و رمز عبور وارد شو یا حساب بساز؛ سفارش‌ها و تحویل‌ها در حسابت می‌ماند.</p>
-              <LoginFlow compact onDone={() => { setInFlow(false); notify("وارد شدی"); }} />
-            </section>
-          )}
-          <section className={`co-step co-inv on ${wantInvoice ? "open" : ""}`}>
-            <label className="co-inv-h">
-              <input type="checkbox" checked={wantInvoice} onChange={(e) => setWantInvoice(e.target.checked)} />
-              <span className="co-ck" aria-hidden="true"><Icon id="check" /></span>
-              <span><b>فاکتور رسمی می‌خواهم</b><small>به نام شرکت یا شخص، با کد اقتصادی، برای حسابداری</small></span>
-            </label>
-            {wantInvoice && <LegalForm value={legal} onChange={(v) => { setLegal(v); setBadLegal(""); }} bad={badLegal} />}
-          </section>
-        </div>
-
-        <aside className="co-sum">
-          <h2>سفارش تو</h2>
-          <ul className="co-items">
-            {rows.map(({ l, i }) => {
-              const p = productById(l.id);
+        <aside className="co-sum panel" aria-label="خلاصه سفارش">
+          <h2>خلاصه سفارش</h2>
+          <ul>
+            {rows.map(({ l, i, p, key }, n) => {
+              const w = warrantyOf(p, l.plan);
               return (
-                <li key={i}>
-                  <span className="mono"><BrandLogo id={p.id} size={20} /></span>
-                  <div><b className="en">{p.name}</b><small>{optionLabel(p, l.plan)} • {deliveryOf(p, l.type).title}</small>{extrasLabel(l) && <small className="co-x">{extrasLabel(l)}</small>}</div>
-                  <div className="r"><span className="num">{money(l.price)}</span><button className="rm" onClick={() => removeLine(i)} aria-label={`حذف ${p.name}`}>حذف</button></div>
+                <li key={key}>
+                  <ProductLogo id={p.id} size={44} />
+                  <div><b><bdi>{p.name}</bdi></b><small>{termOf(p, l.plan)}، {deliveryOf(p, l.type).title}</small>{extrasLabel(l) && <small>{extrasLabel(l)}</small>}
+                    <small className={`w-${w.level}`}>{w.label}{w.level === "none" || w.level === "short" ? `: ${w.note}` : ""}</small></div>
+                  <div className="r"><Price value={priceAt(n)} /><button type="button" className="icon-btn" onClick={() => removeLine(i)} aria-label={`حذف ${p.name}`}><Icon id="trash" /></button></div>
                 </li>
               );
             })}
           </ul>
-          <div className="co-code">
-            <input placeholder="کد تخفیف" value={code} onChange={(e) => setCode(e.target.value)} aria-label="کد تخفیف" className="ltr" />
-            <button onClick={apply} type="button">اعمال</button>
-          </div>
-          <dl className="co-totals">
-            <div><dt>جمع</dt><dd className="num">{money(subtotal)}</dd></div>
-            {discount > 0 && <div className="disc"><dt>{partner ? `قیمت همکاری (${fa(Math.round(RESELLER_RATE * 100))}٪)` : `تخفیف (${applied})`}</dt><dd className="num">−{money(discount)}</dd></div>}
-            <div className="tot"><dt>قابل پرداخت</dt><dd><b className="num">{money(due)}</b> <small>تومان</small></dd></div>
+          {others > 0 && <p className="note"><Icon id="bag" /><span>{fa(others)} مورد دیگر در سبد خرید شما می‌ماند. <button type="button" className="link" onClick={() => { setOnly(null); history.replaceState(null, "", "/checkout"); }}>پرداخت همه با هم</button></span></p>}
+          {applied ? (
+            <p className="co-applied"><Icon id="tag" /><span>کد <bdi className="en">{applied.code}</bdi> اعمال شد{partner ? "، اما قیمت همکاری شما تخفیف بیشتری دارد" : ""}.</span>
+              <button type="button" className="link" onClick={() => { setApplied(null); setCode(""); }}>حذف</button></p>
+          ) : (
+            <details className="co-code" open={!!codeErr || undefined}>
+              <summary>کد تخفیف دارید؟<Icon id="down" /></summary>
+              <form className="fld" onSubmit={(e) => { e.preventDefault(); checkCode(code); }}>
+                <label className="sr" htmlFor="co-code">کد تخفیف</label>
+                <div><input id="co-code" className={`ltr ${codeErr ? "bad" : ""}`} autoComplete="off" autoCapitalize="characters" value={code} aria-invalid={!!codeErr} aria-describedby={codeErr ? "co-code-e" : undefined}
+                  onChange={(e) => { setCode(e.target.value); setCodeErr(""); }} /><button className="btn btn-line">اعمال کد</button></div>
+                {codeErr && <small className="err" id="co-code-e" role="alert">{codeErr}</small>}
+              </form>
+            </details>
+          )}
+          <dl className="tot">
+            {discount > 0 && <><div><dt>جمع</dt><dd><Price value={subtotal} /></dd></div>
+              <div className="off"><dt>{partner ? `قیمت همکاری (${fa(Math.round(rate * 100))}٪)` : `تخفیف (${fa(Math.round(rate * 100))}٪)`}</dt><dd><Price value={-discount} /></dd></div></>}
+            <div className="sum"><dt>مبلغ قابل پرداخت</dt><dd><Price value={total} /></dd></div>
           </dl>
-          <label className="co-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span><Link className="link" href="/terms">قوانین</Link> و <Link className="link" href="/guarantee">گارانتی هر محصول</Link> را خواندم و می‌پذیرم.</span></label>
-          <p className="co-trust"><Icon id="shield" /> مبلغ را بعد از ثبت سفارش می‌دهی. اگر تحویل کار نکرد، جایگزین یا بازگشت وجه.</p>
-          <button className="btn btn-paper btn-block co-btn" onClick={pay} disabled={paying}>
-            {paying ? "در حال ثبت سفارش…" : method === "crypto" ? <>پرداخت با ارز دیجیتال</> : <>ثبت سفارش و کارت به کارت <span className="num">{money(due)}</span> تومان</>}
-          </button>
-          <div className="co-bar" aria-hidden="true">
-            <div><small>قابل پرداخت</small><b className="num">{money(due)} <small>تومان</small></b></div>
-            <button className="btn btn-paper" onClick={pay} disabled={paying} tabIndex={-1}>{paying ? "…" : "ثبت سفارش"}</button>
-          </div>
         </aside>
+
+        <div className="co-steps">
+          {live && live.was !== total && (
+            <div className="note warn" id="co-moved" tabIndex={-1} role="alert"><Icon id="alert" /><span><b>قیمت به‌روز شده است.</b> مبلغ سفارش از {money(live.was)} به {money(total)} تومان تغییر کرد. در صورت تأیید، دوباره دکمه ثبت سفارش را بزنید.</span></div>
+          )}
+          {(withInput.length > 0 || ipRows.length > 0) && (
+            <section className="panel">
+              {head("اطلاعات فعال‌سازی")}
+              {withInput.map((r) => {
+                const { l, p } = r, id = inputId(r), err = errs[`${r.key}/main`], fix = typoOf(r), withPass = asksPassword(l, p), perr = errs[`${r.key}/pass`];
+                const mail = l.type === "own" && (!p.ask || withPass);
+                return (
+                  <div className="co-act" key={r.key}>
+                    {rows.length > 1 && <p className="co-for"><ProductLogo id={p.id} size={32} /><b><bdi>{p.name}</bdi></b></p>}
+                    <div className="fld">
+                      <label htmlFor={id}>{l.type === "username" ? "نام کاربری تلگرام گیرنده" : mail ? `ایمیل حساب ${p.maker}` : ownAsk(p).label}</label>
+                      <input id={id} type={mail ? "email" : "text"} inputMode={mail ? "email" : undefined} autoComplete={mail ? "email" : "off"} autoCapitalize="off" spellCheck={false}
+                        className={`ltr ${err ? "bad" : ""}`} placeholder={l.type === "username" ? "@username" : mail ? "you@gmail.com" : ownAsk(p).placeholder} value={valueOf(r)} aria-invalid={!!err} aria-describedby={`${id}-h`}
+                        onChange={(e) => { setValues({ ...values, [r.key]: e.target.value }); setErr(`${r.key}/main`, ""); }} onBlur={() => check(r, "main")} />
+                      <div id={`${id}-h`}>
+                        {err && <small className="err" role="alert">{err}</small>}
+                        {!err && !fix && <small>{l.type === "username" ? "نام کاربری خودتان یا گیرنده هدیه. کد ورود و رمز لازم نیست." : withPass ? `اشتراک روی همین حساب ${p.maker} فعال می‌شود.` : p.ask ? ownAsk(p).hint : "اشتراک روی همین حساب فعال می‌شود. رمز حساب لازم نیست."}</small>}
+                      </div>
+                      {fix && (
+                        <div className="note warn" role="alert"><Icon id="alert" /><span>منظور شما <bdi className="en">{fix}</bdi> است؟
+                          <span className="co-fix"><button type="button" className="btn btn-sm btn-dark" onClick={() => { setValues({ ...values, [r.key]: fix }); setErr(`${r.key}/main`, ""); }}>بله، اصلاح شود</button>
+                            <button type="button" className="btn btn-sm btn-line" onClick={() => { setTypoOk({ ...typoOk, [r.key]: valueOf(r) }); setErr(`${r.key}/main`, ""); }}>نشانی درست است</button></span></span></div>
+                      )}
+                    </div>
+                    {withPass && (
+                      <div className="fld">
+                        <label htmlFor={inputId(r, "pass")}>رمز حساب {p.maker}</label>
+                        <input id={inputId(r, "pass")} type="password" autoComplete="off" className={`ltr ${perr ? "bad" : ""}`} value={passwords[r.key] ?? ""} aria-invalid={!!perr} aria-describedby={`${inputId(r, "pass")}-h`}
+                          onChange={(e) => { setPasswords({ ...passwords, [r.key]: e.target.value }); setErr(`${r.key}/pass`, ""); }} />
+                        <small id={`${inputId(r, "pass")}-h`} className={perr ? "err" : ""}>{perr || "فعال‌سازی این سرویس فقط با ورود به حساب ممکن است. پس از تحویل، رمز را تغییر دهید."}</small>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {ipRows.map(({ l, i, p, key }) => (
+                <div className="co-ip" key={`ip${key}`}>
+                  <label className="ckb"><input type="checkbox" checked={!!l.ip} onChange={(e) => updateLine(i, { ip: e.target.checked ? Object.keys(STATIC_IP.countries)[0] : undefined })} />
+                    <span><b>{STATIC_IP.title} برای <bdi>{p.name}</bdi></b> <span className="muted">(اختیاری، {money(ipPrice(p, l.plan))} تومان)</span><small>یک آی‌پی خارجی اختصاصی برای ورود پایدارتر. مشخصات اتصال در صفحه سفارش نمایش داده می‌شود.</small></span></label>
+                  {l.ip && <div className="fld"><label htmlFor={`ip-${i}`}>کشور آی‌پی</label><select id={`ip-${i}`} value={l.ip} onChange={(e) => updateLine(i, { ip: e.target.value })}>{Object.entries(STATIC_IP.countries).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>}
+                </div>
+              ))}
+            </section>
+          )}
+          {without.length > 0 && (
+            <section className="panel">
+              {head("آنچه دریافت می‌کنید")}
+              <ul className="co-get">{without.map(({ l, p, key }) => (
+                <li key={key}><Icon id="box" /><div><b>{receiveOf(p, l.type).title}{rows.length > 1 && <> برای <bdi>{p.name}</bdi></>}</b><small>{whenOf(p, l.type)}، پس از تأیید پرداخت در صفحه سفارش نمایش داده می‌شود.</small></div></li>
+              ))}</ul>
+            </section>
+          )}
+
+          <section className="panel">
+            {head("روش پرداخت")}
+            <div className="co-pay">
+              {payOptions.card && <label className={`optn ${method === "card" ? "on" : ""}`}><input type="radio" name="pay" checked={method === "card"} onChange={() => setMethod("card")} /><span className="dot" aria-hidden="true" />
+                <span className="tx"><b>کارت به کارت</b><small>شماره کارت و مبلغ دقیق در مرحله بعد نمایش داده می‌شود. پس از واریز، رسید را همان‌جا ثبت می‌کنید.</small></span></label>}
+              {payOptions.crypto && <label className={`optn ${method === "crypto" ? "on" : ""}`}><input type="radio" name="pay" checked={method === "crypto"} onChange={() => setMethod("crypto")} /><span className="dot" aria-hidden="true" />
+                <span className="tx"><b>ارز دیجیتال</b><small>تتر، بیت‌کوین و چند ارز دیگر{method === "crypto" && usdt ? <>؛ حدود <span className="num">{fa(Math.ceil((total / usdt) * 100) / 100)}</span> تتر</> : null}</small></span></label>}
+              {!payOptions.card && !payOptions.crypto && <p className="note warn"><Icon id="alert" /><span>در حال حاضر هیچ روش پرداختی فعال نیست. لطفاً <Link className="link" href="/contact">با پشتیبانی تماس بگیرید</Link>.</span></p>}
+            </div>
+            <label className="ckb"><input type="checkbox" checked={wantInvoice} onChange={(e) => setWantInvoice(e.target.checked)} /><span>فاکتور رسمی به نام شرکت یا شخص نیاز دارم</span></label>
+            {wantInvoice && <LegalForm value={legal} onChange={(v) => { setLegal(v); setBadLegal(""); }} bad={badLegal} />}
+          </section>
+
+          {!ready ? null : signedIn && user ? (
+            <section className="panel co-me"><Icon id="user" /><p><b>{user.name || "حساب شما"}</b><small className="num">{fa(user.mobile)}</small></p><span className="bdg ok"><Icon id="check" />وارد شده‌اید</span></section>
+          ) : (
+            <section className="panel" id="co-account">
+              {head("حساب کاربری")}
+              <p className="muted co-why">{wantPay ? "برای تکمیل سفارش وارد شوید یا حساب بسازید؛ سفارش پس از ورود خودکار ثبت می‌شود." : "سفارش و اطلاعات تحویل در حساب شما نگهداری می‌شود."}</p>
+              <LoginFlow compact onDone={() => setInFlow(false)} />
+            </section>
+          )}
+
+          <div className="co-end">
+            <label className="ckb"><input id="co-agree" type="checkbox" checked={agree} aria-invalid={!!errs.agree} aria-describedby={errs.agree ? "co-agree-e" : undefined} onChange={(e) => { setAgree(e.target.checked); setErr("agree", ""); }} />
+              <span><Link className="link" href="/terms" target="_blank">قوانین</Link> و <Link className="link" href="/guarantee" target="_blank">شرایط گارانتی</Link> را خوانده‌ام و می‌پذیرم.</span></label>
+            {errs.agree && <small className="err" id="co-agree-e" role="alert">{errs.agree}</small>}
+            {failed && <p className="note bad" role="alert"><Icon id="alert" /><span>{failed}</span></p>}
+            <button type="button" className="btn btn-main btn-block co-btn" onClick={submit} disabled={paying} data-busy={paying}>{label}</button>
+            <p className="co-safe"><Icon id="shield" />تا پیش از تحویل می‌توانید سفارش را لغو کنید و کل مبلغ را پس بگیرید.</p>
+          </div>
+        </div>
+      </div>
+      <div className="co-bar2" role="region" aria-label="ثبت سفارش">
+        <div><small>مبلغ قابل پرداخت</small><Price value={total} /></div>
+        <button type="button" className="btn btn-main" onClick={submit} disabled={paying} data-busy={paying}>{paying ? "در حال ثبت" : "ثبت سفارش"}</button>
       </div>
     </div>
   );

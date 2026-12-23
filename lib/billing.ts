@@ -54,7 +54,7 @@ export function cleanLegal(x: Partial<LegalInfo> | null | undefined): { info: Le
 }
 
 export const LEGAL_ERRORS: Record<keyof LegalInfo, string> = {
-  kind: "", name: "نام را کامل بنویس",
-  nationalId: "شناسه ملی / کد ملی درست نیست", economicCode: "کد اقتصادی ۱۱ تا ۱۴ رقم است",
-  regNo: "", postal: "کد پستی ۱۰ رقم است", address: "نشانی را کامل بنویس", phone: "تلفن را با کد شهر بنویس",
+  kind: "", name: "نام را کامل وارد کنید.",
+  nationalId: "شناسه ملی یا کد ملی درست نیست.", economicCode: "کد اقتصادی باید ۱۱ تا ۱۴ رقم باشد.",
+  regNo: "", postal: "کد پستی باید ۱۰ رقم باشد.", address: "نشانی را کامل وارد کنید.", phone: "شماره تلفن را با کد شهر وارد کنید.",
 };

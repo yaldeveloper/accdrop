@@ -183,7 +183,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <Reviews productId={p.id} name={p.name} />
 
           <section aria-labelledby="s-faq">
-            <h2 id="s-faq">پرسش‌های متداول</h2>
+            <h2 id="s-faq">سؤالات متداول</h2>
             <div className="qa">{faq.map(([q, a]) => <details key={q}><summary>{q}<Icon id="down" /></summary><p>{a}</p></details>)}</div>
           </section>
         </div>

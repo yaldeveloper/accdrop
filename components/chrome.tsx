@@ -129,9 +129,9 @@ function Footer() {
           <nav aria-label="دسته‌بندی سرویس‌ها"><h2>سرویس‌ها</h2><ul>{shelves().map((s) => <li key={s.key}><Link href={`/services?c=${s.key}`}>{s.title}</Link></li>)}</ul></nav>
           <nav aria-label="خدمات مشتریان"><h2>خدمات مشتریان</h2><ul>
             <li><Link href="/account/orders">پیگیری سفارش</Link></li><li><Link href="/guarantee">گارانتی و بازگشت وجه</Link></li>
-            <li><Link href="/faq">پرسش‌های متداول</Link></li><li><Link href="/contact">تماس با ما</Link></li></ul></nav>
+            <li><Link href="/faq">سؤالات متداول</Link></li><li><Link href="/contact">تماس با ما</Link></li></ul></nav>
           <nav aria-label="اک‌دراپ"><h2>اک‌دراپ</h2><ul>
-            <li><Link href="/about">درباره ما</Link></li><li><Link href="/blog">مجله</Link></li><li><Link href="/reseller">همکاری در فروش</Link></li>
+            <li><Link href="/about">درباره ما</Link></li><li><Link href="/blog">بلاگ</Link></li><li><Link href="/reseller">همکاری در فروش</Link></li>
             <li><Link href="/terms">قوانین و مقررات</Link></li><li><Link href="/privacy">حریم خصوصی</Link></li></ul></nav>
         </div>
         <div className="ft-end">

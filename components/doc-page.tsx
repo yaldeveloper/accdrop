@@ -1,26 +1,25 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Crumbs } from "./ui";
 
-/** Simple, readable text page for policies (guarantee, terms, contact). */
-export function DocPage({ title, lead, updated, children }: { title: string; lead: string; updated?: string; children: ReactNode }) {
+const PAGES = [["/about", "درباره ما"], ["/faq", "سؤالات متداول"], ["/guarantee", "گارانتی و بازگشت وجه"], ["/terms", "قوانین و مقررات"], ["/privacy", "حریم خصوصی"], ["/contact", "تماس با ما"]] as const;
+
+/** Text pages (about, policies, contact): the same frame and a menu of the others. */
+export function DocPage({ title, lead, updated, children }: { title: string; lead?: string; updated?: string; children: ReactNode }) {
+  const path = usePathname();
   return (
-    <main className="doc">
-      <div className="wrap doc-g">
-        <aside className="doc-side">
-          <nav aria-label="صفحه‌های راهنما">
-            <Link href="/guarantee">گارانتی و بازگشت وجه</Link>
-            <Link href="/terms">قوانین و مقررات</Link>
-            <Link href="/contact">تماس و پشتیبانی</Link>
-            <Link href="/reseller">نمایندگی فروش</Link>
-          </nav>
-        </aside>
-        <article className="doc-body">
-          <h1>{title}</h1>
-          <p className="doc-lead">{lead}</p>
-          {updated && <small className="muted">آخرین به‌روزرسانی: {updated}</small>}
-          {children}
-        </article>
-      </div>
+    <main className="wrap doc2">
+      <Crumbs items={[[title]]} />
+      <nav className="doc-nav" aria-label="صفحه‌های راهنما">{PAGES.map(([href, t]) => <Link key={href} href={href} className={path === href ? "on" : ""} aria-current={path === href ? "page" : undefined}>{t}</Link>)}</nav>
+      <article className="doc-b">
+        <h1>{title}</h1>
+        {lead && <p className="lead">{lead}</p>}
+        {updated && <small className="muted">آخرین به‌روزرسانی: {updated}</small>}
+        {children}
+      </article>
     </main>
   );
 }

@@ -7,7 +7,8 @@ import { shelfOf, shelves, SHELF_ICON, type Shelf } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
-import { cardHref, nameOf, ProductGrid } from "@/components/product-card";
+import { ProductGrid } from "@/components/product-card";
+import { cardHref, nameOf } from "@/lib/cards";
 import { ProductLogo } from "@/components/ui";
 import { TrackList } from "@/components/track";
 
@@ -98,7 +99,7 @@ export default async function Home() {
         </section>
 
         <section className="sec faq2" aria-labelledby="f-h">
-          <div className="sec-h"><h2 id="f-h">پرسش‌های متداول</h2><Link className="more" href="/faq">همه پرسش‌ها<Icon id="left" /></Link></div>
+          <div className="sec-h"><h2 id="f-h">سؤالات متداول</h2><Link className="more" href="/faq">همه سؤالات<Icon id="left" /></Link></div>
           <div className="qa">{faq.map(([q, a]) => <details key={q}><summary>{q}<Icon id="down" /></summary><p>{a}</p></details>)}</div>
         </section>
       </div>

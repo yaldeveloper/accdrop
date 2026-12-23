@@ -47,7 +47,7 @@ body:has(.pdp) .hd-help{display:none}
   .bnav .on::before{content:"";position:absolute;top:-1px;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--brand-line)}
   .bnav>*{position:relative}
   .bnav .on::before{inset-inline:0;margin-inline:auto}
-  body{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
+  .ft2{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
   /* one fixed bar at a time: pages with a purchase bar replace the navigation */
   body:has(.pdp,.co2,.pay2) .bnav{display:none}
   :root:has(.pdp,.co2,.pay2){--nav-h:0px}
@@ -105,6 +105,7 @@ body:has(.pdp) .hd-help{display:none}
 .hero3-v>span:nth-child(3){grid-column:1/3;justify-self:center}
 .hero3-v .plogo{--s:var(--t)!important;border:0;border-radius:calc(var(--t)*.2)}
 .hero3-v>span:nth-child(2) .plogo{background:var(--brand)}
+@media (max-width:767px){.hero3 h1{font-size:23px}}
 @media (max-width:359px){.hero3-v{display:none}}
 @media (min-width:768px){.hero3{min-height:300px;padding:40px 56px;border-radius:20px}.hero3 p{font-size:18px;max-width:none}.hero3-t{gap:12px}.hero3-v{--t:92px;margin-inline-end:24px}.hero3 .btn{margin-top:12px;min-height:52px;padding-inline:28px}.home>.wrap{padding-top:24px}}
 @media (min-width:1200px){.hero3{min-height:336px;padding-inline:72px}.hero3 h1{font-size:46px}.hero3-v{--t:108px;margin-inline-end:56px}}
@@ -303,8 +304,7 @@ small.w-period,dd.w-period{color:var(--ok)!important}small.w-none,small.w-short,
   .pdp-g{grid-template-columns:minmax(0,1fr) 440px;grid-template-rows:auto 1fr;gap:28px 56px;align-items:start}
   .pdp-h{align-items:center;gap:22px;padding-top:12px}.pdp-h .plogo{--s:84px!important}.pdp-h h1{font-size:38px}.pdp-h p{font-size:17px}
   .cf{grid-column:2;grid-row:1/3;position:sticky;top:calc(var(--hd-h) + 16px);padding:22px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
-  .cf{max-height:calc(100dvh - var(--hd-h) - 32px);overflow-y:auto;scrollbar-width:thin}
   .cf-steps{gap:16px}.cf-sum{gap:12px}.cf-f>div{padding-block:7px}
-  .cf-buy{position:sticky;bottom:-22px;background:var(--card);padding-block:10px 22px;margin-bottom:-12px;border-top:1px solid var(--line)}
+  .cf-sum .cf-f{order:1;border-top:1px solid var(--line);padding-top:6px}.cf-help{order:2}
   .pdp-b{grid-column:1;margin-top:0;gap:48px}.buybar2{display:none}
 }

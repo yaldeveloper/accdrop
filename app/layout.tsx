@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/vazirmatn";
 import "@fontsource-variable/inter";
-import "./legacy.css";
+import "./admin.css";
 import "./ui.css";
 import "./shop.css";
 import "./flow.css";

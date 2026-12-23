@@ -2,32 +2,28 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Dots, Wordmark } from "@/components/brand";
 import { LoginFlow } from "@/components/login";
 import { useAccount } from "@/components/account";
 
+/** Only a page of this site: a link like /login?next=https://… must not carry a customer elsewhere after signing in. */
+const inside = (v: string | null) => {
+  try { const u = new URL(v || "/account", location.origin); return u.origin === location.origin ? u.pathname + u.search + u.hash : "/account"; } catch { return "/account"; }
+};
+
 function Login() {
   const router = useRouter();
-  const next = useSearchParams().get("next") || "/account";
+  const next = useSearchParams().get("next");
   const { ready, user } = useAccount();
-  // Already signed in when the page opened: skip the form. (Not on later changes, so new users still see the name step.)
   const checked = useRef(false);
   useEffect(() => {
     if (!ready || checked.current) return;
     checked.current = true;
-    if (user) router.replace(next);
+    if (user) router.replace(inside(next));
   }, [ready, user, next, router]);
   return (
-    <div className="auth wrap">
-      <div className="auth-card">
-        <div className="auth-top"><Wordmark /><Dots size={4} /></div>
-        <LoginFlow onDone={() => router.replace(next)} />
-      </div>
-      <ul className="auth-why">
-        <li><b>پاس‌هایت یک‌جا</b><span>روزهای باقی‌مانده هر اشتراک و تمدید با یک کلیک.</span></li>
-        <li><b>پیگیری لحظه‌ای</b><span>از پرداخت تا فعال‌سازی، قدم‌به‌قدم.</span></li>
-        <li><b>پشتیبانی و تیکت</b><span>سؤال‌ها و پیگیری‌هایت، همه در یک جا.</span></li>
-      </ul>
+    <div className="wrap auth">
+      <div className="panel"><LoginFlow onDone={() => router.replace(inside(next))} /></div>
+      <p className="muted">در حساب کاربری، وضعیت سفارش‌ها، اطلاعات تحویل، زمان پایان اشتراک‌ها و تیکت‌های پشتیبانی را می‌بینید.</p>
     </div>
   );
 }

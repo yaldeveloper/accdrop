@@ -13,7 +13,7 @@ import { fa } from "@/lib/format";
 import { Icon } from "./brand";
 import { Dialog, Price, ProductLogo } from "./ui";
 import { useStore } from "./store";
-import { cardHref, nameOf, useOf } from "./product-card";
+import { cardHref, nameOf, useOf } from "@/lib/cards";
 
 const MAX = 7;
 
