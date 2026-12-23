@@ -53,14 +53,61 @@ const order = (page) => page.locator(".co-btn:visible, .co-bar2 .btn:visible").f
 const READY = "/capcut-pro";
 
 await Promise.all([
-  journey("home: a purchasable product with its price is visible on a phone without scrolling", PHONE, async (page, shot) => {
+  journey("home: categories come first on a phone, and a product is one tap away", PHONE, async (page, shot) => {
     await page.goto(BASE);
-    const price = await page.locator(".pc .price").first().boundingBox();
     const nav = await page.locator(".bnav").boundingBox();
-    assert.ok(price.y + price.height <= nav.y, `price at ${price.y}, navigation at ${nav.y}`);
+    for (const what of [".hw-i", ".hw-n", "#cat-h"]) { const b = await page.locator(what).boundingBox(); assert.ok(b.y + b.height <= nav.y, `${what} ends at ${b.y + b.height}, navigation at ${nav.y}`); }
+    const y = async (what) => (await page.locator(what).first().boundingBox()).y;
+    assert.ok((await y(".cats")) < (await y(".pg")), "categories before products");
+    assert.equal(await page.locator('main a[href*="vpn"]').count(), 0, "no VPN on the home page");
     await shot("home-m");
     await page.locator(".pc").first().click(); await page.waitForURL(/chatgpt|gemini|\/[a-z]/);
     await page.locator(".cf").waitFor();
+  }),
+  journey("home hero: a category shows its products, and choosing one changes the price, the wall and the link", PHONE, async (page) => {
+    await page.goto(BASE);
+    const tab = page.locator(".hw-n button"), item = page.locator(".hw-i button"), buy = page.locator(".hw-t .btn");
+    await page.locator(".ic-pause").waitFor(); // it runs by itself until someone chooses
+    await tab.nth(1).click(); await page.locator(".ic-play").waitFor(); await page.locator(".hw h2").waitFor();
+    const count = await tab.count(); assert.ok(count > 3, `${count} tabs`);
+    let tried = 0;
+    for (let i = 1; i < count; i++) {
+      await tab.nth(i).click(); await page.locator(`.hw-n button:nth-child(${i + 1}).on`).waitFor();
+      if ((await item.count()) < 2) continue;
+      const first = await buy.getAttribute("href");
+      await item.nth(1).click(); await page.locator('.hw-i button:nth-child(2)[aria-pressed="true"]').waitFor();
+      assert.notEqual(await buy.getAttribute("href"), first); tried++;
+    }
+    assert.ok(tried > 0, "a category with several products");
+    await tab.nth(1).click(); await item.last().click();
+    const price = digits(await item.last().locator(".price b").innerText());
+    // The wall really draws: some of its pixels are filled once the logo is built.
+    await page.waitForFunction(() => { const c = document.querySelector(".hw canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 400) n += d[i] > 0; return n > 200; });
+    await buy.click(); await page.locator(".cf").waitFor();
+    assert.equal(digits(await page.locator(".cf-buy .price b").first().innerText()), price, "the hero's price is the product page's price");
+  }),
+  journey("home hero: a swipe changes the category", PHONE, async (page) => {
+    await page.goto(BASE); await page.locator(".ic-pause").waitFor();
+    await page.evaluate(() => { const el = document.querySelector(".hw-s"); const e = (type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch", clientX: x, clientY: 300 })); e("pointerdown", 100); e("pointerup", 260); });
+    await page.locator(".hw-n button:nth-child(2).on").waitFor(); await page.locator(".ic-play").waitFor();
+  }),
+  journey("home hero: stays still for visitors who asked for less motion", { ...PHONE, reducedMotion: "reduce" }, async (page) => {
+    await page.goto(BASE); await page.waitForTimeout(800);
+    assert.equal(await page.locator(".ic-pause").count(), 0); assert.equal(await page.locator(".hw i[aria-hidden]").count(), 0);
+  }),
+  journey("home: the gift card amount changes the price", PHONE, async (page) => {
+    await page.goto(BASE);
+    const gp = page.locator(".gp"), price = gp.locator(".gp-b .price"), was = digits(await price.innerText());
+    await gp.locator(".rng button").last().click();
+    const now = digits(await price.innerText()); assert.ok(now > was, `${was} → ${now}`);
+    await gp.locator(".btn").click(); await page.locator(".cf").waitFor();
+    assert.equal(digits(await page.locator(".cf-buy .price").first().innerText()), now);
+  }),
+  journey("footer: its links work and it opens the support chat", DESK, async (page) => {
+    await page.goto(`${BASE}/faq`);
+    const n = await page.locator(".ft-cats a").count(); assert.ok(n > 3);
+    await page.locator(".ft-chat").click(); await page.locator(".chat").first().waitFor(); await page.keyboard.press("Escape");
+    await page.locator(".ft-cats a").first().click(); await page.waitForURL(/services\?c=/);
   }),
   journey("search: Persian, English and mistyped names find the product", PHONE, async (page, shot) => {
     await page.goto(BASE);
