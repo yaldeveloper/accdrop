@@ -25,6 +25,7 @@ import { db } from "../db";
 import { hit } from "../limit";
 import { PAY_HOURS, createOrder, discountRate, forCustomer, isPartner, loadOrders, payOrder, submitTransfer } from "../orders";
 import { SLOTS, emojiKit, saveEmoji, type Kit, type Slot } from "./emoji";
+import { buildLogos } from "./logos";
 import { answer, call, download, edit, esc, send, type Keyboard } from "./telegram";
 
 // ----- Telegram update shapes (only the fields used here) -----
@@ -118,7 +119,7 @@ function shelf(k: Kit, key: Shelf, page: number): Screen {
     const name = onlyOpen(p)?.name ?? familyName(p);
     const out = variantsOf(p).every(soldOut);
     const { price, from } = cardPrice(p);
-    return [k.b(null, `${name} · ${out ? "ناموجود" : `${from ? "از " : ""}${toman(price)}`}`, cb("f", p.id))];
+    return [k.prod(p, `${name} · ${out ? "ناموجود" : `${from ? "از " : ""}${toman(price)}`}`, cb("f", p.id))];
   });
   const nav = [];
   if (page > 0) nav.push(k.b("prev", "قبلی", cb("s", key, page - 1)));
@@ -133,9 +134,9 @@ function family(k: Kit, p: Product): Screen {
   const vs = variantsOf(p);
   if (vs.length <= 1) return product(k, vs[0] ?? p);
   return {
-    html: `${k.e("star")} <b>${esc(familyName(p))}</b>\n${esc(p.use || SHELF_NOUN[shelfOf(p)])}\n\nنسخه را انتخاب کنید:`,
+    html: `${k.logo(p)} <b>${esc(familyName(p))}</b>\n${esc(p.use || SHELF_NOUN[shelfOf(p)])}\n\nنسخه را انتخاب کنید:`,
     kb: [
-      ...vs.map((v) => [k.b(null, `${v.tier ?? v.name} · ${soldOut(v) ? "ناموجود" : `از ${toman(minPrice(v))}`}`, cb("v", v.id))]),
+      ...vs.map((v) => [k.prod(v, `${v.tier ?? v.name} · ${soldOut(v) ? "ناموجود" : `از ${toman(minPrice(v))}`}`, cb("v", v.id))]),
       [k.b("back", "بازگشت", cb("s", shelfOf(p), 0))],
     ],
   };
@@ -143,7 +144,7 @@ function family(k: Kit, p: Product): Screen {
 
 function productHead(k: Kit, p: Product) {
   return [
-    `${k.e("star")} <b>${esc(p.name)}</b>`,
+    `${k.logo(p)} <b>${esc(p.name)}</b>`,
     esc(p.use || SHELF_NOUN[shelfOf(p)]),
     p.description ? `\n${esc(short(p.description, 400))}` : null,
     "",
@@ -196,7 +197,7 @@ async function summary(k: Kit, c: Chat): Promise<Screen> {
   return {
     html: [
       `${k.e("cart")} <b>خلاصه سفارش</b>`, "",
-      `محصول: <b>${esc(p.name)}</b>`,
+      `محصول: ${k.logo(p, "")} <b>${esc(p.name)}</b>`,
       `گزینه: ${esc(optName(p, s.plan))}`,
       `تحویل: ${esc(offer?.title ?? DELIVERY[s.type].title)}`,
       s.email ? `${esc(ownAsk(p).short)}: <code>${esc(s.email)}</code>` : null,
@@ -255,7 +256,7 @@ export function orderText(k: Kit, raw: Order, title?: string, secrets = true): s
   const lines = o.lines.map((l) => {
     const p = productById(l.id);
     return [
-      `• <b>${esc(p.name)}</b> | ${esc(optName(p, l.plan))}${(l.seats ?? 1) > 1 ? ` × ${fa(l.seats!)}` : ""}`,
+      `${k.logo(p, "•")} <b>${esc(p.name)}</b> | ${esc(optName(p, l.plan))}${(l.seats ?? 1) > 1 ? ` × ${fa(l.seats!)}` : ""}`,
       l.email ? `  ${esc(ownAsk(p).short)}: <code>${esc(l.email)}</code>` : "",
       l.username ? `  آیدی: ${esc(l.username)}` : "",
       l.secret ? `  ${k.e("key")} تحویل: ${secrets ? `<tg-spoiler><code>${esc(l.secret)}</code></tg-spoiler>` : "در صفحه سفارش در سایت"}` : "",
@@ -413,6 +414,13 @@ async function emojiCommand(k: Kit, c: Chat, m: TgMessage) {
   const [cmd, arg] = text.split(/\s+/);
   const customs = (m.entities ?? []).filter((x) => x.type === "custom_emoji" && x.custom_emoji_id);
   const base = (s: string) => s.replace(/[\uFE0F\u200D]/g, "");
+  if (cmd.startsWith("/emojilogos")) {
+    await send(c.id, `${k.e("wait")} لوگوی سرویس‌ها به ایموجی تبدیل می‌شود. یکی دو دقیقه طول می‌کشد.`);
+    // Not awaited: Telegram would send the command again if the webhook took this long to answer.
+    void buildLogos(c.from.id).then((r) => send(c.id, "error" in r ? `${k.e("warn")} ساخته نشد: ${esc(r.error)}`
+      : `${k.e("ok")} ${fa(r.count)} لوگو از ${fa(r.total)} آماده است: t.me/addemoji/${r.name}`)).catch((e) => console.error("[bot] logo pack", e));
+    return;
+  }
   if (cmd.startsWith("/emojipack")) {
     if (!arg) return send(c.id, "نام پک را بنویسید: /emojipack NAME (از لینک t.me/addemoji/NAME)");
     const r = await call<{ stickers: { emoji?: string; custom_emoji_id?: string }[] }>("getStickerSet", { name: arg.replace(/^.*addemoji\//, "") });
@@ -447,6 +455,7 @@ async function emojiCommand(k: Kit, c: Chat, m: TgMessage) {
     "تغییر یکی: <code>/emoji cart</code> و بعد ایموجی پرمیوم",
     "چند تا با هم: <code>/emoji</code> و بعد چند ایموجی پرمیوم (هرکدام به جایگاه هم‌شکل خودش می‌رود)",
     "از یک پک: <code>/emojipack NAME</code>",
+    "لوگوی سرویس‌هایی که در پک نیست: <code>/emojilogos</code>",
     "برگرداندن: <code>/emoji cart -</code>",
     "", "ایموجی پرمیوم فقط وقتی دیده می‌شود که صاحب ربات تلگرام پرمیوم داشته باشد.",
   ].join("\n"));
