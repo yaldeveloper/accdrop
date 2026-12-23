@@ -160,6 +160,7 @@ await Promise.all([
     assert.ok((await adm.request.patch(api, { data: { transfer: { ok: false, reason: "مبلغ واریز کمتر است" } } })).ok());
     await page.reload(); await page.locator(".od-h .bdg", { hasText: "نیازمند بررسی" }).waitFor(); await page.locator(".od-pay .btn").click(); await page.waitForURL(/\/pay$/);
     await page.fill("#pay-ref", "۱۲۳۴۵۶"); await page.locator(".rcpt button.btn-main").click(); await page.waitForURL(new RegExp(`${code}$`));
+    await page.locator(".od-h .bdg", { hasText: "در انتظار تأیید پرداخت" }).waitFor(); // else the approval may already be in this page's first load
     assert.ok((await adm.request.patch(api, { data: { transfer: { ok: true } } })).ok());
     await page.reload(); await page.locator(".od-h .bdg", { hasText: "در حال آماده‌سازی" }).waitFor(); await page.waitForFunction(() => window.dataLayer?.some((e) => e.event === "purchase"));
     const o = (await (await adm.request.get(api)).json()).order;
