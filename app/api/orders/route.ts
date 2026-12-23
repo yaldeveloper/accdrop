@@ -5,7 +5,7 @@ import { saveLegal } from "@/lib/server/legal";
 export const GET = route(async () => withUser(async (u) => json({ orders: (await loadOrders({ mobile: u.mobile })).map(forCustomer) })));
 
 export const POST = route(async (req: Request) => withUser(async (u) => {
-  const { lines, discount, method, invoice } = await body<{ lines: LineInput[]; discount: string; method: string; invoice: unknown }>(req);
+  const { lines, discount, method, invoice, expect } = await body<{ lines: LineInput[]; discount: string; method: string; invoice: unknown; expect: number }>(req);
   // Official invoice requested: validate and remember the buyer's legal details before creating the order.
   let legal = null;
   if (invoice) {
@@ -13,8 +13,8 @@ export const POST = route(async (req: Request) => withUser(async (u) => {
     if ("error" in c) return fail("bad_legal", 400, { field: c.error });
     legal = c.info;
   }
-  const r = await createOrder(u.mobile, lines ?? [], String(discount ?? ""), { invoice: legal });
-  if ("error" in r) return fail(r.error, 400, { index: r.index });
+  const r = await createOrder(u.mobile, lines ?? [], String(discount ?? ""), { invoice: legal, expect: typeof expect === "number" ? expect : undefined });
+  if ("error" in r) return "prices" in r ? fail(r.error, 409, { prices: r.prices, rate: r.rate }) : fail(r.error, 400, { index: r.index });
   const p = await payOrder(r.code, u.mobile, asMethod(method));
   return "error" in p ? fail(p.error) : json({ code: r.code, payUrl: p.url });
 }));

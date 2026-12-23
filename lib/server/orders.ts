@@ -32,7 +32,8 @@ export function priceLines(input: LineInput[]): { lines: OrderLine[] } | { error
     lines.push({
       id: p.id, plan: l.plan, type: l.type, seats, ip,
       price: linePrice({ id: p.id, plan: l.plan, type: l.type, seats, ip }),
-      email: need === "email" ? l.email!.trim().toLowerCase() : undefined, // or the product's own field, e.g. a Claude Organization ID
+      // An email is stored in lower case; a product's own field («email password», an Organization ID) exactly as typed.
+      email: need === "email" ? (p.ask ? l.email!.trim() : l.email!.trim().toLowerCase()) : undefined,
       username: need === "username" ? normalizeUsername(l.username!) : undefined,
     });
   }
@@ -69,7 +70,21 @@ export async function isPartner(mobile: string) {
   return (await sql`select 1 from resellers where mobile = ${mobile} and status = 'approved'`).length > 0;
 }
 
-export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null } = {}) {
+/** An unpaid order for exactly these lines that this customer placed in the last two minutes. */
+async function sameRecentOrder(sql: Sql, mobile: string, lines: OrderLine[], total: number) {
+  const sig = (id: string, plan: string, type: string, target: string, seats: number, ip: string) => [id, plan, type, target, seats, ip].join("|");
+  const want = lines.map((l) => sig(l.id, l.plan, l.type, l.email ?? l.username ?? "", l.seats ?? 1, l.ip ?? "")).join("\n");
+  const rows = await sql`select o.code, l.product_id, l.plan, l.delivery, l.email, l.username, l.seats, l.ip from orders o
+    join order_lines l on l.order_code = o.code
+    where o.mobile = ${mobile} and o.status = 'pending' and o.total = ${total} and o.created_at > now() - interval '2 minutes'
+    order by o.created_at desc, l.idx`;
+  const byCode = new Map<string, string[]>();
+  for (const r of rows) byCode.set(r.code, [...(byCode.get(r.code) ?? []), sig(r.product_id, r.plan, r.delivery, r.email ?? r.username ?? "", Number(r.seats ?? 1), r.ip ?? "")]);
+  return [...byCode].find(([, v]) => v.join("\n") === want)?.[0];
+}
+
+export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null; expect?: number } = {}):
+  Promise<{ code: string; total: number } | { error: string; index?: number } | { error: string; prices: number[]; rate: number }> {
   await loadCatalog(false, { live: true });
   const priced = priceLines(input);
   if ("error" in priced) return priced;
@@ -83,6 +98,11 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
   const subtotal = priced.lines.reduce((s, l) => s + l.price, 0);
   const discount = Math.round((subtotal * rate) / 1000) * 1000;
   const total = subtotal - discount;
+  // The price moved between opening checkout and this request: nothing is ordered until the customer sees the new one.
+  if (opts.expect !== undefined && opts.expect !== total) return { error: "price_changed", prices: priced.lines.map((l) => l.price), rate };
+  // The same order sent twice (a second tap, or a retry after a lost answer) opens the first one again.
+  const again = await sameRecentOrder(sql, mobile, priced.lines, total);
+  if (again) return { code: again, total };
   let orderCode = "";
   await sql.begin(async (tx) => {
     for (let tries = 0; ; tries++) {
@@ -100,7 +120,8 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
         values (${orderCode}, ${i}, ${l.id}, ${l.plan}, ${l.type}, ${l.price}, ${l.email ?? null}, ${l.username ?? null},
           ${l.seats ?? 1}, ${l.ip ?? null})`;
     }
-    const email = priced.lines.find((l) => l.email)?.email;
+    // Only a plain email goes to the profile, never a product's own field (it may hold a password).
+    const email = priced.lines.find((l) => l.email && !productById(l.id).ask)?.email;
     if (email) await tx`update users set email = ${email} where mobile = ${mobile} and email = ''`;
   });
   return { code: orderCode, total };
@@ -259,7 +280,7 @@ export async function requestCancel(code: string, mobile: string, reason: string
   });
   orderAlert("↩️ اک‌دراپ: مشتری قبل از تحویل انصراف داد", code, [
     `مبلغ: ${o.total.toLocaleString("en-US")} تومان • وضعیت: ${o.status}`, why ? `دلیل: ${why}` : "",
-    "تحویل خودکار این سفارش متوقف شد. مبلغ را برگردان و در پنل «بازپرداخت شد» بزن.",
+    "تحویل خودکار این سفارش متوقف شد. مبلغ را برگردان و در پنل «بازگشت وجه» بزن.",
   ].filter(Boolean));
   return { ok: true as const, ticket: "id" in t ? t.id : null };
 }

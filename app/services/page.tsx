@@ -1,32 +1,32 @@
-import { loadCatalog } from "@/lib/server/catalog";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
-import { ServiceBrowser } from "@/components/browser";
-import { Eyebrow } from "@/components/brand";
-import { CATEGORIES, PRODUCTS } from "@/lib/catalog";
+import { listed } from "@/lib/catalog";
 import { fa } from "@/lib/format";
+import { shelves } from "@/lib/shelves";
+import { loadCatalog } from "@/lib/server/catalog";
+import { popularIds } from "@/lib/server/popular";
+import { ServiceBrowser, ServiceBrowserShell } from "@/components/browser";
+import { Crumbs } from "@/components/ui";
 
-export const metadata: Metadata = {
-  title: "همه سرویس‌ها: هوش مصنوعی، موزیک و استریم و ابزارهای کار و طراحی",
-  description: `خرید ${fa(PRODUCTS.length)} سرویس دیجیتال با تومان: ${Object.values(CATEGORIES).slice(1).join("، ")}. جست‌وجو بر اساس نام یا کاری که می‌خواهی انجام بدهی.`,
-  alternates: { canonical: "/services" },
-};
+export const revalidate = 60;
+
+export async function generateMetadata(): Promise<Metadata> {
+  await loadCatalog();
+  return {
+    title: "همه سرویس‌ها: خرید اشتراک، اکانت و گیفت کارت با تومان",
+    description: `${fa(listed().length)} سرویس با پرداخت تومانی: ${shelves().map((s) => s.title).join("، ")}. مقایسه قیمت، مدت و نحوه تحویل.`,
+    alternates: { canonical: "/services" },
+  };
+}
 
 export default async function ServicesPage() {
   await loadCatalog();
+  const popular = await popularIds();
   return (
-    <main className="sv">
-      <div className="wrap sv-top">
-        <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><span>همه سرویس‌ها</span></nav>
-        <header className="sv-h">
-          <Eyebrow>همه سرویس‌ها</Eyebrow>
-          <h1>سرویس مورد نیازت را پیدا کن،<br /><b>با گارانتی روشن.</b></h1>
-        </header>
-      </div>
-      <section className="light sv-body">
-        <div className="wrap"><Suspense fallback={<div className="sb-wait" />}><ServiceBrowser syncUrl /></Suspense></div>
-      </section>
+    <main className="wrap cat-pg">
+      <Crumbs items={[["سرویس‌ها"]]} />
+      <h1>همه سرویس‌ها</h1>
+      <Suspense fallback={<ServiceBrowserShell popular={popular} />}><ServiceBrowser popular={popular} /></Suspense>
     </main>
   );
 }

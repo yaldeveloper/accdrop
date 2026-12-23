@@ -17,17 +17,17 @@ export function LegalForm({ value, onChange, bad, disabled }: { value: LegalInfo
   const co = value.kind === "company";
   const f = (k: keyof LegalInfo, label: string, o: { ltr?: boolean; ph?: string; opt?: boolean; mode?: "numeric" | "tel"; wide?: boolean } = {}) => (
     <div className={`fld ${o.wide ? "lg-w" : ""}`}>
-      <label htmlFor={`leg-${k}`}>{label}{o.opt && <small className="muted"> (اختیاری)</small>}</label>
-      <input id={`leg-${k}`} className={`${o.ltr ? "ltr" : ""} ${bad === k ? "bad" : ""}`} inputMode={o.mode} placeholder={o.ph} disabled={disabled}
-        value={value[k]} onChange={(e) => set({ [k]: e.target.value })} aria-invalid={bad === k} />
-      {bad === k && <small className="err">{LEGAL_ERRORS[k]}</small>}
+      <label htmlFor={`leg-${k}`}>{label}{o.opt && <small> اختیاری</small>}</label>
+      <input id={`leg-${k}`} className={o.ltr ? "ltr" : undefined} inputMode={o.mode} placeholder={o.ph} disabled={disabled}
+        value={value[k]} onChange={(e) => set({ [k]: e.target.value })} aria-invalid={bad === k} aria-describedby={bad === k ? `leg-${k}-e` : undefined} />
+      {bad === k && <small className="err" id={`leg-${k}-e`}>{LEGAL_ERRORS[k]}</small>}
     </div>
   );
   return (
     <div className="lg">
-      <div className="lg-kind" role="radiogroup" aria-label="نوع خریدار">
-        <button type="button" role="radio" aria-checked={co} className={co ? "on" : ""} onClick={() => set({ kind: "company" })} disabled={disabled}>شرکت / حقوقی</button>
-        <button type="button" role="radio" aria-checked={!co} className={!co ? "on" : ""} onClick={() => set({ kind: "person" })} disabled={disabled}>شخص حقیقی</button>
+      <div className="seg" role="group" aria-label="نوع خریدار">
+        <button type="button" aria-pressed={co} className={co ? "on" : ""} onClick={() => set({ kind: "company" })} disabled={disabled}>شرکت (حقوقی)</button>
+        <button type="button" aria-pressed={!co} className={!co ? "on" : ""} onClick={() => set({ kind: "person" })} disabled={disabled}>شخص حقیقی</button>
       </div>
       <div className="lg-g">
         {f("name", co ? "نام شرکت" : "نام و نام خانوادگی", { wide: true, ph: co ? "شرکت نمونه (سهامی خاص)" : "" })}

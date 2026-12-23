@@ -1,33 +1,43 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { useAccount } from "@/components/account";
-import { EmptyState, HeldPass, heldPasses } from "@/components/dashboard";
+import { Icon } from "@/components/brand";
+import { SubCard, heldLines, isLive } from "@/components/dashboard";
 import { OrderRow } from "@/components/orders";
+import { EmptyState } from "@/components/ui";
+import { fa } from "@/lib/format";
 
 export default function AccountHome() {
-  const { user, orders, now } = useAccount();
-  const held = heldPasses(orders, now).sort((a, b) => a.stage - b.stage || a.left - b.left);
-  const first = (user?.name || "").split(" ")[0];
+  const { user, orders, now, refreshOrders } = useAccount();
+  useEffect(() => { refreshOrders(); }, [refreshOrders]);
+  const live = heldLines(orders, now).filter(isLive);
+  const unpaid = orders.filter((o) => o.status === "pending");
+  const name = user?.name.trim().split(" ")[0];
   return (
     <>
-      <header className="dash-h"><h1>{first ? `سلام ${first}` : "سلام"}</h1><p className="muted">اشتراک‌ها، سفارش‌ها و تیکت‌هایت، یک‌جا.</p></header>
-      <div className="dash-sec">
-        <h2>پاس‌های من</h2>
-        {held.length ? <div className="held-g">{held.map((h, i) => <HeldPass key={i} h={h} />)}</div>
-          : <EmptyState title="هنوز پاسی نداری" text="اولین اشتراکت را بگیر؛ چند دقیقه بعد اینجا فعال می‌شود." />}
-      </div>
-      <div className="dash-two">
-        <div className="dash-sec">
-          <h2>آخرین سفارش‌ها {orders.length > 3 && <Link className="link" href="/account/orders">همه</Link>}</h2>
-          {orders.length ? <div className="ord-list">{orders.slice(0, 3).map((o) => <OrderRow key={o.code} order={o} now={now} />)}</div> : <p className="muted">سفارشی ثبت نشده.</p>}
-        </div>
-        <div className="dash-sec">
-          <h2>پشتیبانی <Link className="link" href="/account/tickets">تیکت‌ها</Link></h2>
-          <p className="muted">سؤال یا مشکلی داری؟ از چت آنلاین پایین صفحه یا با یک تیکت بپرس.</p>
-          <Link className="btn btn-ghost" href="/account/tickets/new">تیکت جدید</Link>
-        </div>
-      </div>
+      <header className="pg-h"><h1>{name ? `سلام، ${name}` : "حساب کاربری"}</h1></header>
+      {unpaid.length > 0 && (
+        <div className="note warn"><Icon id="clock" /><span>{unpaid.length === 1 ? <>سفارش <bdi className="en">{unpaid[0].code}</bdi> در انتظار پرداخت است.</> : <>{fa(unpaid.length)} سفارش در انتظار پرداخت دارید.</>} <Link className="link" href={unpaid.length === 1 ? `/orders/${unpaid[0].code}` : "/account/orders"}>ادامه پرداخت</Link></span></div>
+      )}
+      {!orders.length ? (
+        <EmptyState icon="bag" title="هنوز سفارشی ثبت نکرده‌اید" text="پس از اولین خرید، سفارش‌ها، اطلاعات تحویل و زمان تمدید اشتراک‌ها اینجا نمایش داده می‌شود.">
+          <Link className="btn btn-main" href="/services">مشاهده سرویس‌ها</Link>
+        </EmptyState>
+      ) : <>
+        {live.length > 0 && (
+          <section>
+            <div className="sec-h"><h2>اشتراک‌های فعال</h2><Link className="more" href="/account/subscriptions">همه اشتراک‌ها<Icon id="left" /></Link></div>
+            <div className="subs">{live.slice(0, 2).map((h, i) => <SubCard key={i} h={h} />)}</div>
+          </section>
+        )}
+        <section>
+          <div className="sec-h"><h2>آخرین سفارش‌ها</h2>{orders.length > 3 && <Link className="more" href="/account/orders">همه سفارش‌ها<Icon id="left" /></Link>}</div>
+          <div className="ords">{orders.slice(0, 3).map((o) => <OrderRow key={o.code} order={o} />)}</div>
+        </section>
+      </>}
+      <section className="panel acct-help"><div><h2>به راهنمایی نیاز دارید؟</h2><p className="muted">درباره سفارش، فعال‌سازی یا پرداخت به پشتیبانی پیام دهید.</p></div><Link className="btn btn-line" href="/account/tickets/new"><Icon id="chat" />ثبت تیکت</Link></section>
     </>
   );
 }

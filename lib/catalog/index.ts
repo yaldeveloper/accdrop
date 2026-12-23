@@ -21,7 +21,7 @@ export const ALL_PRODUCTS: Product[] = [...KP, ...KP_MORE, ...DIRECT];
 for (const p of ALL_PRODUCTS) for (const [k, v] of Object.entries(p.usdt ?? {})) p.plans[k] = planAt(p.plans[k], v, BASE_RATE);
 
 /** The field «own» activation asks for on this product, and whether a value is valid. */
-export const ownAsk = (p: Product) => p.ask ?? { label: `ایمیل اکانت ${p.maker} تو`, placeholder: "you@gmail.com", hint: "فقط ایمیل. هیچ‌وقت رمز عبورت را نمی‌خواهیم.", pattern: "^\\S+@\\S+\\.\\S+$", short: "ایمیل مشتری" };
+export const ownAsk = (p: Product) => p.ask ?? { label: `ایمیل حساب ${p.maker} شما`, placeholder: "you@gmail.com", hint: "فقط ایمیل. هیچ‌وقت رمز عبور شما را نمی‌خواهیم.", pattern: "^\\S+@\\S+\\.\\S+$", short: "ایمیل مشتری" };
 export const validOwn = (p: Product, v: string) => new RegExp(ownAsk(p).pattern, "i").test(v.trim());
 
 export const kindOf = (p: Product): ProductKind => p.kind ?? "sub";
@@ -110,13 +110,13 @@ export function deliveryExplain(p: Product, t: DeliveryType) {
   if (own) return own;
   if (t !== "code" && p.deliver && deliveryTypes(p).length === 1) return p.deliver;
   switch (t) {
-    case "own": return p.ask ? `${p.ask.short} اکانت ${p.maker} خودت را می‌دهی و اشتراک روی همان فعال می‌شود. رمز نمی‌خواهیم و تاریخچه‌ات می‌ماند.` : `ایمیل اکانت ${p.maker} خودت را می‌دهی و اشتراک روی همان فعال می‌شود. رمز نمی‌خواهیم و تاریخچه‌ات می‌ماند.`;
-    case "shared": return "اطلاعات ورود یک اکانت آماده تحویل می‌گیری که با چند نفر دیگر مشترک است. ارزان‌ترین راه است؛ رمز را عوض نکن و تاریخچه‌ات برای بقیه هم دیده می‌شود.";
-    case "ready": return isSub(p) ? "یک اکانت تازه با ایمیل و رمز تحویل می‌گیری که فقط مال توست. ارزان‌تر و سریع‌تر است." : "یک اکانت تازه با ایمیل، رمز و اطلاعات امنیتی تحویل می‌گیری که فقط مال توست و می‌توانی رمزش را عوض کنی.";
-    case "username": return "فقط یوزرنیم تلگرامت را وارد می‌کنی و به‌صورت هدیه روی همان آیدی فعال می‌شود. نه کد ورود می‌خواهیم، نه رمز.";
+    case "own": return p.ask ? `${p.ask.short} حساب ${p.maker} خود را می‌دهید و اشتراک روی همان فعال می‌شود. رمز نمی‌خواهیم و تاریخچه حفظ می‌شود.` : `ایمیل حساب ${p.maker} خود را می‌دهید و اشتراک روی همان فعال می‌شود. رمز نمی‌خواهیم و تاریخچه حفظ می‌شود.`;
+    case "shared": return "اطلاعات ورود یک اکانت آماده تحویل می‌گیرید که با چند نفر دیگر مشترک است. ارزان‌ترین راه است؛ رمز را تغییر ندهید و تاریخچه شما برای بقیه هم دیده می‌شود.";
+    case "ready": return isSub(p) ? "یک اکانت تازه با ایمیل و رمز تحویل می‌گیرید که فقط متعلق به شماست. ارزان‌تر و سریع‌تر است." : "یک اکانت تازه با ایمیل، رمز و اطلاعات امنیتی تحویل می‌گیرید که فقط متعلق به شماست و می‌توانید رمز آن را تغییر دهید.";
+    case "username": return "فقط نام کاربری تلگرام خود را وارد می‌کنید و به‌صورت هدیه روی همان آیدی فعال می‌شود. نه کد ورود می‌خواهیم، نه رمز.";
     case "code": return p.deliver ?? (kindOf(p) === "gift"
-      ? "بلافاصله بعد از پرداخت، کد گیفت‌کارت در حساب کاربری‌ات نمایش داده می‌شود. کد را در App Store وارد می‌کنی و تمام."
-      : `بلافاصله بعد از پرداخت، کد رسمی در حساب کاربری‌ات نمایش داده می‌شود و آن را روی اکانت ${p.maker} خودت فعال می‌کنی.`);
+      ? "بلافاصله بعد از پرداخت، کد گیفت‌کارت در حساب کاربری شما نمایش داده می‌شود. کد را در App Store وارد می‌کنید."
+      : `بلافاصله بعد از پرداخت، کد رسمی در حساب کاربری شما نمایش داده می‌شود و آن را روی حساب ${p.maker} خود فعال می‌کنید.`);
   }
 }
 

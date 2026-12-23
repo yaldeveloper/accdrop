@@ -11,19 +11,19 @@ const has = (s: string | undefined, ...w: string[]) => !!s && w.some((x) => s.in
 export function receiveOf(p: Product, t: DeliveryType): Receive {
   const d = p.deliver;
   switch (t) {
-    case "own": return { title: "فعال‌سازی روی اکانت خودت", detail: p.ask?.password ? `ایمیل و رمز اکانت ${p.maker} را می‌دهی؛ بعد از فعال‌سازی رمز را عوض کن` : `${p.ask?.short ?? "ایمیل"} اکانت ${p.maker} را می‌دهی؛ رمز لازم نیست` };
+    case "own": return { title: "فعال‌سازی روی حساب شما", detail: p.ask?.password ? `ایمیل و رمز اکانت ${p.maker} را می‌دهید؛ بعد از فعال‌سازی رمز را تغییر دهید` : `${p.ask?.short ?? "ایمیل"} اکانت ${p.maker} را می‌دهید؛ رمز لازم نیست` };
     case "shared": return { title: "اکانت آماده اشتراکی", detail: "ایمیل و رمز یک اکانت مشترک با چند نفر؛ ارزان‌تر" };
     case "ready": return kindOf(p) === "account" && p.types?.ready
       ? { title: p.types.ready.title, detail: p.types.ready.detail }
-      : { title: "اکانت آماده اختصاصی", detail: "ایمیل و رمز یک اکانت تازه که فقط مال توست" };
-    case "username": return { title: "فعال‌سازی روی آیدی تلگرام", detail: "فقط یوزرنیم؛ کد ورود و رمز نمی‌خواهیم" };
+      : { title: "اکانت آماده اختصاصی", detail: "ایمیل و رمز یک اکانت تازه که فقط متعلق به شماست" };
+    case "username": return { title: "فعال‌سازی روی آیدی تلگرام", detail: "فقط نام کاربری؛ کد ورود و رمز نمی‌خواهیم" };
     case "code": {
-      if (kindOf(p) === "gift") return { title: "کد گیفت‌کارت", detail: "کد رسمی که روی اکانت خودت وارد می‌کنی" };
+      if (kindOf(p) === "gift") return { title: "کد گیفت‌کارت", detail: "کد رسمی که روی حساب خود وارد می‌کنید" };
       if (/-api$/.test(p.id) || p.family === "claude-api") return { title: has(d, "کلید") ? "کلید API" : "کد اعتبار API", detail: "برای استفاده در کد یا ابزارهای برنامه‌نویسی" };
-      if (has(d, "لینک فعال‌سازی")) return { title: "لینک فعال‌سازی", detail: "با یک کلیک روی اکانت خودت فعال می‌شود" };
-      if (has(d, "کد بازخرید", "کد اعتبار", "کد فعال‌سازی")) return { title: "کد فعال‌سازی", detail: `روی اکانت ${p.maker} خودت وارد می‌کنی` };
-      if (has(d, "رمز", "اطلاعات ورود", "اطلاعات اکانت", "Gmail")) return { title: "اکانت آماده", detail: "ایمیل و رمز ورود، فقط برای تو" };
-      return { title: "کد رسمی", detail: `روی اکانت ${p.maker} خودت فعال می‌کنی` };
+      if (has(d, "لینک فعال‌سازی")) return { title: "لینک فعال‌سازی", detail: "با یک کلیک روی حساب شما فعال می‌شود" };
+      if (has(d, "کد بازخرید", "کد اعتبار", "کد فعال‌سازی")) return { title: "کد فعال‌سازی", detail: `روی حساب ${p.maker} خود وارد می‌کنید` };
+      if (has(d, "رمز", "اطلاعات ورود", "اطلاعات اکانت", "Gmail")) return { title: "اکانت آماده", detail: "ایمیل و رمز ورود، فقط برای شما" };
+      return { title: "کد رسمی", detail: `روی حساب ${p.maker} خود فعال می‌کنید` };
     }
   }
 }
@@ -68,13 +68,13 @@ export function warrantyOf(p: Product, plan?: string): Warranty {
   else if (opt && /(\d|[۰-۹])+\s*روزه/.test(opt)) label = `${opt.match(/[۰-۹\d]+/)![0]} روز گارانتی`;
 
   if (/^بدون گارانتی/.test(label)) return { label: "بدون گارانتی", level: "none", note: "فقط سالم بودن در لحظه تحویل تضمین می‌شود؛ بعد از آن گارانتی ندارد." };
-  if (/مادام/.test(label)) return { label, level: "period", note: "تا وقتی اکانت مال توست؛ اگر بسته شد، جایگزین می‌کنیم." };
+  if (/مادام/.test(label)) return { label, level: "period", note: "تا وقتی اکانت در اختیار شماست؛ اگر بسته شد، جایگزین می‌کنیم." };
   if (/تا پایان (اشتراک|اعتبار)|تا روز آخر/.test(label)) {
     const days = isSub(p) && plan && Number(plan) ? Number(plan) * 30 : undefined;
     return { label, level: "period", days, note: "اگر در این مدت قطع شد، جایگزین می‌کنیم؛ اگر نشد، مبلغ روزهای باقی‌مانده برمی‌گردد." };
   }
   const days = daysIn(label);
-  if (days !== undefined && days <= 2) return { label, level: "short", days, note: `فقط ${days === 1 ? "۲۴ ساعت" : "۴۸ ساعت"} اول پوشش دارد؛ همان روز اول امتحانش کن.` };
+  if (days !== undefined && days <= 2) return { label, level: "short", days, note: `فقط ${days === 1 ? "۲۴ ساعت" : "۴۸ ساعت"} اول پوشش دارد؛ محصول را همان روز اول بررسی کنید.` };
   if (days !== undefined) return { label, level: "period", days, note: "اگر در این مدت قطع شد، جایگزین می‌کنیم؛ اگر نشد، مبلغ روزهای باقی‌مانده برمی‌گردد." };
   return { label, level: "delivery", note: "اگر کد یا اکانت تحویلی کار نکرد، جایگزین می‌کنیم یا کل مبلغ برمی‌گردد." };
 }

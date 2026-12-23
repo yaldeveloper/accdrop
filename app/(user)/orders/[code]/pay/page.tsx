@@ -6,13 +6,16 @@ import { useParams, useRouter } from "next/navigation";
 import { api, useAccount } from "@/components/account";
 import { useStore } from "@/components/store";
 import { Icon } from "@/components/brand";
-import { fa, money } from "@/lib/format";
+import { CopyButton, Crumbs, EmptyState } from "@/components/ui";
+import { track } from "@/lib/analytics";
+import { fa, faDate, money } from "@/lib/format";
 import type { OrderStatus, Transfer } from "@/lib/account";
 
-type Data = { code: string; status: OrderStatus; total: number; card: { number: string; holder: string; bank: string }; transfer: Transfer | null; payHours?: number };
+type Data = { code: string; status: OrderStatus; total: number; card: { number: string; holder: string; bank: string }; transfer: Transfer | null; createdAt?: number; payHours?: number };
 
 const toEn = (s: string) => s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 const groups = (n: string) => n.replace(/(\d{4})(?=\d)/g, "$1 ");
+const MAX_MB = 15;
 
 /** Shrinks a receipt photo to a small JPEG so it uploads fast even on a weak connection. */
 async function shrink(file: File): Promise<string> {
@@ -27,7 +30,14 @@ async function shrink(file: File): Promise<string> {
   return c.toDataURL("image/jpeg", 0.8);
 }
 
-/** Card-to-card payment as a stepper: pay the exact amount to the card, then send the receipt. */
+const FAILED: Record<string, string> = {
+  too_many: "تعداد ثبت‌ها زیاد بود. لطفاً کمی بعد دوباره تلاش کنید.",
+  not_pending: "این سفارش در انتظار پرداخت نیست.",
+  bad_receipt: "تصویر رسید پذیرفته نشد. لطفاً تصویر دیگری انتخاب کنید یا شماره پیگیری را بنویسید.",
+  network: "ارتباط با سرور برقرار نشد. رسید شما هنوز ثبت نشده است؛ دوباره تلاش کنید.",
+};
+
+/** Card-to-card payment on one page: pay the exact amount to the card, then send the receipt. */
 export default function TransferPage() {
   const { code: raw } = useParams<{ code: string }>();
   const code = decodeURIComponent(raw).toUpperCase();
@@ -35,116 +45,95 @@ export default function TransferPage() {
   const { ready, user } = useAccount();
   const { notify } = useStore();
   const [d, setD] = useState<Data | null>(null);
-  const [err, setErr] = useState("");
+  const [loadErr, setLoadErr] = useState("");
   const [img, setImg] = useState("");
   const [ref, setRef] = useState("");
-  const [showRef, setShowRef] = useState(false);
+  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<1 | 2>(1);
   const file = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
+    setLoadErr("");
     const r = await api<Data>(`/api/orders/${encodeURIComponent(code)}/transfer`);
-    if (r.error) { setErr(r.error); return; }
-    setD(r);
+    if (r.error) setLoadErr(r.error); else setD(r);
   }, [code]);
   useEffect(() => { if (ready && user) load(); }, [ready, user, load]);
   useEffect(() => { if (d && d.status !== "pending") router.replace(`/orders/${code}`); }, [d, code, router]);
 
-  if (!ready) return <div className="wrap od-wrap dash-wait" />;
-  if (!user) return (
-    <div className="wrap co-empty"><h1>اول وارد شو</h1><Link className="btn btn-paper" href={`/login?next=/orders/${code}/pay`}>ورود <Icon id="arrow" className="arrow" /></Link></div>
+  if (ready && !user) return (
+    <div className="wrap narrow"><EmptyState icon="user" title="ابتدا وارد حساب شوید" text="برای پرداخت این سفارش باید وارد حساب کاربری خود شوید.">
+      <Link className="btn btn-main" href={`/login?next=/orders/${code}/pay`}>ورود به حساب</Link></EmptyState></div>
   );
-  if (err) return (
-    <div className="wrap co-empty">
-      <h1>{err === "card_unavailable" ? "پرداخت کارت به کارت فعلاً فعال نیست" : "سفارش پیدا نشد"}</h1>
-      <p className="muted">به پشتیبانی پیام بده تا راهنمایی‌ات کنیم.</p>
-      <Link className="btn btn-paper" href="/contact">پشتیبانی <Icon id="arrow" className="arrow" /></Link>
+  if (loadErr) return (
+    <div className="wrap narrow">
+      {loadErr === "not_found" ? <EmptyState icon="receipt" title="سفارش پیدا نشد" text="کد سفارش را بررسی کنید یا از فهرست سفارش‌ها وارد شوید."><Link className="btn btn-main" href="/account/orders">مشاهده سفارش‌ها</Link></EmptyState>
+        : loadErr === "card_unavailable" ? <EmptyState icon="card" title="پرداخت کارت به کارت فعال نیست" text="سفارش شما ثبت شده است. برای ادامه پرداخت به پشتیبانی پیام دهید."><Link className="btn btn-main" href="/contact">تماس با پشتیبانی</Link></EmptyState>
+          : <EmptyState icon="alert" title="اطلاعات پرداخت بارگذاری نشد" text="اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."><button className="btn btn-main" onClick={load}>تلاش دوباره</button></EmptyState>}
     </div>
   );
-  if (!d) return <div className="wrap od-wrap dash-wait" />;
+  if (!d || d.status !== "pending") return <div className="wrap narrow co2-wait" aria-busy="true"><div className="sk" /><div className="sk" /></div>;
 
-  const copy = (s: string, what: string) => navigator.clipboard?.writeText(s).then(() => notify(`${what} کپی شد`), () => {});
   const pick = async (f?: File) => {
     if (!f) return;
-    if (!f.type.startsWith("image/")) { notify("فقط عکس رسید را انتخاب کن"); return; }
-    try { setImg(await shrink(f)); } catch { notify("این عکس باز نشد؛ یک اسکرین‌شات دیگر بگیر یا شماره پیگیری را بنویس."); setShowRef(true); }
+    setErr("");
+    if (!f.type.startsWith("image/")) { setErr("فقط فایل تصویر (JPG یا PNG) پذیرفته می‌شود. اگر رسید شما PDF است، از آن اسکرین‌شات بگیرید."); return; }
+    if (f.size > MAX_MB * 1024 * 1024) { setErr(`حجم تصویر باید کمتر از ${fa(MAX_MB)} مگابایت باشد.`); return; }
+    try { setImg(await shrink(f)); } catch { setErr("این تصویر باز نشد. تصویر دیگری انتخاب کنید یا شماره پیگیری را بنویسید."); }
   };
   const rf = toEn(ref).replace(/[^\dA-Za-z-]/g, "");
-  const ready2 = !!img || rf.length >= 4;
   const submit = async () => {
-    if (!ready2) { notify("عکس رسید را بفرست یا شماره پیگیری را بنویس"); return; }
-    setBusy(true);
+    if (busy) return;
+    if (!img && !rf) { setErr("تصویر رسید را انتخاب کنید یا شماره پیگیری را بنویسید."); return; }
+    if (!img && rf.length < 4) { setErr("شماره پیگیری باید دست‌کم ۴ رقم باشد."); return; }
+    setErr(""); setBusy(true);
     const r = await api<{ ok: boolean }>(`/api/orders/${encodeURIComponent(code)}/transfer`, { body: { receipt: img || undefined, ref: rf || undefined } });
+    if (r.ok) { track("payment_submitted", { currency: "IRT", value: d.total, payment_type: "card", transaction_id: d.code }); notify("رسید ثبت شد."); router.replace(`/orders/${code}`); return; }
     setBusy(false);
-    if (r.ok) { notify("رسید ثبت شد؛ بعد از تأیید، سفارش تحویل می‌شود"); router.replace(`/orders/${code}`); return; }
-    notify(r.error === "too_many" ? "تعداد ثبت‌ها زیاد بود؛ کمی بعد دوباره امتحان کن."
-      : r.error === "not_pending" ? "این سفارش منتظر واریز نیست."
-      : r.error === "bad_receipt" ? "عکس رسید قبول نشد؛ یک اسکرین‌شات دیگر بفرست."
-      : "ثبت انجام نشد. دوباره امتحان کن.");
+    setErr(FAILED[r.error ?? ""] ?? "ثبت رسید انجام نشد. لطفاً دوباره تلاش کنید.");
   };
+  const deadline = d.createdAt && d.payHours ? d.createdAt + d.payHours * 3_600_000 : 0;
 
-  const next = () => { setStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); };
   return (
-    <div className="wrap od-wrap c2c">
-      <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><Link href={`/orders/${code}`} className="en">{code}</Link><span>/</span><span>پرداخت</span></nav>
-      <h1 className="co-h">پرداخت سفارش <span className="en">{code}</span></h1>
-      <ol className="c2c-steps" aria-label="مراحل پرداخت">
-        <li className={step === 1 ? "on" : "done"}><span>{step === 1 ? "۱" : "✓"}</span> واریز</li>
-        <li className={step === 2 ? "on" : ""}><span>۲</span> ارسال رسید</li>
-      </ol>
-      {d.transfer?.rejected && <p className="c2c-warn" role="alert">رسید قبلی تأیید نشد: {d.transfer.rejected}. دوباره واریز کن یا رسید درست را بفرست.</p>}
-      <div className="c2c-main">
-        {step === 1 ? (
-          <section className="od-card c2c-pane">
-            <h2>مبلغ را به این کارت بزن</h2>
-            <div className="c2c-bank" dir="ltr">
-              <div className="c2c-bank-top"><span className="c2c-bank-name">{d.card.bank || "Bank"}</span><i className="c2c-chip" aria-hidden /></div>
-              <button type="button" className="c2c-bank-num en" onClick={() => copy(d.card.number, "شماره کارت")} aria-label="کپی شماره کارت">{groups(d.card.number)}</button>
-              <div className="c2c-bank-bot"><span dir="rtl">{d.card.holder}</span><small dir="rtl">برای کپی بزن</small></div>
+    <div className="wrap narrow pay2">
+      <Crumbs items={[["سفارش‌ها", "/account/orders"], [code, `/orders/${code}`], ["پرداخت"]]} />
+      <header className="pg-h"><h1>پرداخت سفارش</h1><p>سفارش <bdi className="en">{code}</bdi> ثبت شد. برای تکمیل آن، مبلغ زیر را واریز و رسید را ثبت کنید.</p></header>
+      {d.transfer?.rejected && <p className="note bad" role="alert"><Icon id="alert" /><span><b>رسید قبلی تأیید نشد:</b> {d.transfer.rejected}. لطفاً رسید درست را دوباره ثبت کنید یا به پشتیبانی پیام دهید.</span></p>}
+
+      <section className="panel">
+        <header><span className="co-n" aria-hidden="true">۱</span><h2>واریز به کارت</h2></header>
+        <dl className="kv">
+          <div className="big"><dt>مبلغ دقیق</dt><dd><span><b className="num">{money(d.total)}</b> تومان</span><small className="num">{money(d.total * 10)} ریال</small></dd><CopyButton value={String(d.total * 10)} label="کپی مبلغ (ریال)" /></div>
+          <div className="big"><dt>شماره کارت</dt><dd><b className="en card-n">{groups(d.card.number)}</b></dd><CopyButton value={d.card.number} label="کپی شماره کارت" /></div>
+          <div><dt>به نام</dt><dd>{d.card.holder}</dd></div>
+          {d.card.bank && <div><dt>بانک</dt><dd>{d.card.bank}</dd></div>}
+        </dl>
+        <p className="note"><Icon id="info" /><span>مبلغ را کامل و در یک تراکنش واریز کنید.{deadline ? <> مهلت پرداخت و ثبت رسید تا <b>{faDate(deadline)}</b> است؛ پس از آن سفارش لغو می‌شود.</> : null}</span></p>
+      </section>
+
+      <section className="panel">
+        <header><span className="co-n" aria-hidden="true">۲</span><h2>ثبت رسید</h2></header>
+        <form className="rcpt" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+          <input ref={file} type="file" accept="image/*" className="sr" tabIndex={-1} aria-hidden="true" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+          {img ? (
+            <div className="rcpt-p">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img} alt="پیش‌نمایش رسید انتخاب‌شده" />
+              <div><b>تصویر رسید آماده ثبت است</b><small className="muted">مبلغ، تاریخ و شماره پیگیری باید خوانا باشد.</small>
+                <div className="acts"><button type="button" className="btn btn-sm btn-line" onClick={() => file.current?.click()}>تغییر تصویر</button><button type="button" className="btn btn-sm btn-text" onClick={() => setImg("")}>حذف</button></div></div>
             </div>
-            <button type="button" className="c2c-amount" onClick={() => copy(String(d.total * 10), "مبلغ به ریال")}>
-              <small className="muted">مبلغ دقیق</small>
-              <span><b className="num">{money(d.total)}</b> <small>تومان</small></span>
-              <span className="muted">معادل <span className="num">{money(d.total * 10)}</span> ریال • برای کپی بزن</span>
+          ) : (
+            <button type="button" className="rcpt-d" onClick={() => file.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
+              <Icon id="image" /><b>انتخاب تصویر رسید</b><small>اسکرین‌شات واریز موفق از همراه‌بانک کافی است</small>
             </button>
-            <p className="muted c2c-note">مبلغ را کامل و یک‌جا بزن. بعد از واریز، از رسید بانک اسکرین‌شات بگیر.{d.payHours ? <> رسید را تا {fa(d.payHours)} ساعت بعد از ثبت سفارش بفرست؛ بعد از آن سفارش لغو می‌شود چون قیمتش با نرخ روز عوض شده است.</> : null}</p>
-            <button type="button" className="btn btn-paper btn-block" onClick={next}>واریز کردم، ادامه <Icon id="arrow" className="arrow" /></button>
-          </section>
-        ) : (
-          <section className="od-card c2c-pane">
-            <h2>رسید را بفرست</h2>
-            <form className="c2c-form" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-              <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-              {img ? (
-                <div className="c2c-prev">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img} alt="پیش‌نمایش رسید" />
-                  <button type="button" className="btn btn-ghost" onClick={() => { setImg(""); file.current?.click(); }}>عوض کردن عکس</button>
-                </div>
-              ) : (
-                <button type="button" className="c2c-drop" onClick={() => file.current?.click()}
-                  onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
-                  <Icon id="box" />
-                  <b>عکس رسید را انتخاب کن</b>
-                  <small className="muted">اسکرین‌شات صفحه «واریز موفق» بانک کافی است</small>
-                </button>
-              )}
-              {showRef || ref ? (
-                <div className="fld">
-                  <label htmlFor="c2c-ref">شماره پیگیری {img && <small className="muted">اختیاری</small>}</label>
-                  <input id="c2c-ref" className="ltr" inputMode="numeric" maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} />
-                </div>
-              ) : (
-                <button type="button" className="c2c-alt" onClick={() => setShowRef(true)}>عکس ندارم، شماره پیگیری را می‌نویسم</button>
-              )}
-              <button className="btn btn-paper btn-block" disabled={busy || !ready2}>{busy ? "در حال ثبت…" : "ثبت رسید"}</button>
-              <button type="button" className="c2c-alt" onClick={() => setStep(1)}>برگشت به شماره کارت</button>
-              <small className="muted fine">بررسی معمولاً کمتر از یک ساعت، در ساعت کاری پشتیبانی ({fa(9)} صبح تا {fa(12)} شب) انجام می‌شود و بعد از آن سفارش خودکار تحویل می‌شود.</small>
-            </form>
-          </section>
-        )}
-      </div>
+          )}
+          <div className="fld"><label htmlFor="pay-ref">شماره پیگیری <small>{img ? "اختیاری" : "اگر تصویر رسید را ندارید"}</small></label>
+            <input id="pay-ref" className="ltr" inputMode="numeric" autoComplete="off" maxLength={40} value={ref} aria-invalid={!!err && !img && !!ref} onChange={(e) => { setRef(e.target.value); setErr(""); }} /></div>
+          {err && <p className="note bad" role="alert"><Icon id="alert" /><span>{err}</span></p>}
+          <button className="btn btn-main btn-block" disabled={busy} data-busy={busy}>{busy ? "در حال ثبت رسید" : "ثبت رسید پرداخت"}</button>
+          <small className="muted">رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و معمولاً کمتر از یک ساعت زمان می‌برد. پس از تأیید، آماده‌سازی سفارش شروع می‌شود.</small>
+        </form>
+      </section>
+      <p className="co-safe"><Icon id="chat" /><span>در پرداخت مشکلی دارید؟ <Link className="link" href={`/account/tickets/new?topic=payment&order=${code}`}>پیام به پشتیبانی</Link></span></p>
     </div>
   );
 }

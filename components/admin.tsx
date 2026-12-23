@@ -169,7 +169,7 @@ export function AdminOrder({ code }: { code: string }) {
         <StatusChip order={o} />
       </header>
       {o.cancelRequestedAt && !["refunded", "canceled"].includes(o.status) && (
-        <p className="adm-split warn">مشتری در {faDate(o.cancelRequestedAt)} قبل از تحویل انصراف داد و تحویل خودکار متوقف شد. مبلغ را برگردان (تیکتش باز است) و وضعیت را «بازپرداخت شد» بگذار{o.status === "review" ? "؛ اگر واریز نرسیده، «لغو» بزن" : ""}. اگر نظرش عوض شد، دستی تحویل بده.</p>
+        <p className="adm-split warn">مشتری در {faDate(o.cancelRequestedAt)} قبل از تحویل انصراف داد و تحویل خودکار متوقف شد. مبلغ را برگردان (تیکتش باز است) و وضعیت را «بازگشت وجه» بگذار{o.status === "review" ? "؛ اگر واریز نرسیده، «لغو» بزن" : ""}. اگر نظرش عوض شد، دستی تحویل بده.</p>
       )}
       {o.transfer && (
         <div className={`adm-split ${o.status === "review" ? "warn" : ""}`}>
@@ -233,7 +233,7 @@ export function AdminOrder({ code }: { code: string }) {
             {(NEXT[o.status] ?? []).map(([s, t]) => <button key={s} className="btn btn-paper" disabled={busy} onClick={() => save({ status: s }, STATUS_TITLE[s])}>{t}</button>)}
             {dirty && <button className="btn btn-ghost" disabled={busy} onClick={() => save({}, "ذخیره شد")}>ذخیره تغییرات</button>}
             {(o.status === "paid" || o.status === "activating" || o.status === "active") && (
-              <button className="link adm-danger" disabled={busy} onClick={() => { if (confirm("وجه این سفارش برگشت داده شده؟ وضعیت به «بازپرداخت شد» تغییر می‌کند.")) save({ status: "refunded" }, "ثبت شد"); }}>ثبت بازپرداخت</button>
+              <button className="link adm-danger" disabled={busy} onClick={() => { if (confirm("وجه این سفارش برگشت داده شده؟ وضعیت به «بازگشت وجه» تغییر می‌کند.")) save({ status: "refunded" }, "ثبت شد"); }}>ثبت بازپرداخت</button>
             )}
           </div>
           <small className="muted">بازپرداخت را اول به کارت مشتری واریز کن، بعد اینجا ثبت کن.</small>

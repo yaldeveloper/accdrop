@@ -1,85 +1,52 @@
 "use client";
 
 import Link from "next/link";
-import { isSub, optionLabel, productById, type Selection } from "@/lib/catalog";
-import { contentOf } from "@/lib/content";
-import { clubOf, daysLeft, isPaid, passWindow, stageOf, TIERS, type Order, type OrderLine } from "@/lib/account";
+import { deliveryOf, isSub, optionLabel, productById } from "@/lib/catalog";
+import { untimed } from "@/lib/terms";
+import { productHref } from "@/lib/content";
+import { daysLeft, isPaid, passWindow, stageOf, type Order, type OrderLine } from "@/lib/account";
 import { fa, faDate } from "@/lib/format";
-import { BrandLogo, Dots, Glyph, Icon, Wordmark } from "./brand";
-import { splitName } from "./pass";
+import { warrantyOf } from "@/lib/facts";
+import { Icon } from "./brand";
+import { ProductLogo } from "./ui";
 
-type Held = { order: Order; line: OrderLine; stage: number; start: number; end: number; left: number; total: number };
+export type Held = { order: Order; line: OrderLine; delivered: boolean; end: number | null; left: number; total: number; exact: boolean };
 
-export function heldPasses(orders: Order[], now: number): Held[] {
-  return orders.filter(isPaid).flatMap((o) => o.lines.filter((l) => isSub(productById(l.id))).map((l) => {
-    const w = passWindow(o, l);
-    return { order: o, line: l, stage: stageOf(o, now), start: w.start, end: w.end, left: daysLeft(w.end, now), total: w.totalDays };
-  }));
+/** Every paid subscription line, the ones that end soonest first. */
+export function heldLines(orders: Order[], now: number): Held[] {
+  return orders.filter(isPaid).flatMap((order) => order.lines.filter((l) => isSub(productById(l.id))).map((line) => {
+    const w = passWindow(order, line);
+    return { order, line, delivered: stageOf(order) === 2, end: w.end, left: w.end ? daysLeft(w.end, now) : 0, total: w.totalDays, exact: w.exact };
+  })).sort((a, b) => Number(a.delivered) - Number(b.delivered) || (a.end ?? Infinity) - (b.end ?? Infinity));
 }
+export const isLive = (h: Held) => !h.delivered || h.end === null || h.left > 0;
 
-/** A pass the user owns: logo, days left, renew. */
-export function HeldPass({ h }: { h: Held }) {
+/** The page that buys the same plan again. */
+export const renewHref = (l: OrderLine) => `${productHref(productById(l.id))}?plan=${encodeURIComponent(l.plan)}&type=${l.type}${(l.seats ?? 1) > 1 ? `&seats=${l.seats}` : ""}&renew=1`;
+
+/** One subscription: what it is, how long is left and the way to renew it. */
+export function SubCard({ h }: { h: Held }) {
   const p = productById(h.line.id);
-  const [tool, tier] = splitName(p.name);
-  const active = h.stage === 2 && h.left > 0;
-  const pct = active ? Math.max(4, Math.round((h.left / h.total) * 100)) : 0;
-  const renew: Selection = h.line;
+  const ended = h.delivered && h.end !== null && h.left === 0;
+  const soon = h.delivered && h.end !== null && h.left > 0 && h.left <= 7;
+  const bought = h.order.paidAt ?? h.order.createdAt;
   return (
-    <div className={`held ${active ? "" : "pending"}`}>
-      <div className="held-top">
-        <span className="held-logo"><BrandLogo id={p.id} size={26} /></span>
-        <span className={`chip ${active ? "s2" : "s1"}`}><i />{active ? "فعال" : h.stage < 2 ? "در حال فعال‌سازی" : "تمام شده"}</span>
-      </div>
-      <b className="en held-tool">{tool}{tier && <small> {tier}</small>}</b>
-      <small className="muted">{optionLabel(p, h.line.plan)}{h.line.email || h.line.username ? <> • <span className="en">{h.line.email || h.line.username}</span></> : null}</small>
-      <div className="held-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
-      <div className="held-foot">
-        <span>{active ? <><b className="num">{fa(h.left)}</b> روز مانده • تا {faDate(h.end, false)}</> : <Link className="link" href={`/orders/${h.order.code}`}>پیگیری سفارش</Link>}</span>
-        <Link className="held-renew" href={`/${contentOf(p).slug}?plan=${renew.plan}&type=${renew.type}`}>تمدید <Icon id="arrow" className="arrow" style={{ width: 14, height: 14 }} /></Link>
-      </div>
-    </div>
-  );
-}
-
-export function ClubCard({ orders }: { orders: Order[] }) {
-  const c = clubOf(orders);
-  return (
-    <div className="club-mini">
-      <div className="mcard">
-        <Glyph />
-        <div className="top"><Wordmark /><span className="tier">{c.orders ? c.tier.key : "GUEST"}</span></div>
-        <div className="bot"><div><small>POINTS</small><b className="num">{fa(c.points)}</b></div><Dots size={6} /></div>
-      </div>
-      <div className="club-next">
-        {c.next ? <p><b className="num">{fa(Math.max(c.toNext, 0))}</b> خرید دیگر تا سطح <b>{c.next.title}</b></p> : <p>بالاترین سطح کلاب را داری.</p>}
-        <div className="held-bar"><i style={{ width: `${c.next ? Math.min(100, (c.orders / c.next.from) * 100) : 100}%` }} /></div>
-      </div>
-    </div>
-  );
-}
-
-export function TierList({ orders }: { orders: Order[] }) {
-  const c = clubOf(orders);
-  return (
-    <div className="tiers">
-      {TIERS.map((t) => (
-        <div key={t.key} className={c.orders && t.key === c.tier.key ? "on" : ""}>
-          <div className="lv">{t.key}</div><h4>{t.title}</h4>
-          <ul>{t.perks.map((x) => <li key={x}>{x}</li>)}</ul>
-          <div className="req">از خرید {t.from === 1 ? "اول" : t.from === 3 ? "سوم" : "دهم"}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="dash-empty">
-      <Dots size={6} />
-      <b>{title}</b>
-      <p className="muted">{text}</p>
-      <Link className="btn btn-paper" href="/services">انتخاب ابزار <Icon id="arrow" className="arrow" /></Link>
-    </div>
+    <article className="sub">
+      <header><ProductLogo id={p.id} size={48} /><div><h3><bdi>{p.name}</bdi></h3><small>{untimed(p, h.line.plan) ? deliveryOf(p, h.line.type).title : optionLabel(p, h.line.plan)}</small></div>
+        <span className={`bdg ${!h.delivered ? "info" : ended ? "" : soon ? "warn" : "ok"}`}>{!h.delivered ? "در حال آماده‌سازی" : ended ? "پایان‌یافته" : soon ? "رو به پایان" : "تحویل شده"}</span></header>
+      {h.delivered && h.end !== null && !ended && (
+        <div className="sub-t"><p><b className="num">{fa(h.left)}</b> روز باقی‌مانده</p><div className="bar" aria-hidden="true"><i style={{ width: `${Math.max(3, Math.min(100, (h.left / h.total) * 100))}%` }} /></div></div>
+      )}
+      <dl>
+        <div><dt>تاریخ خرید</dt><dd>{faDate(bought, false)}</dd></div>
+        {h.delivered && <div><dt>{h.exact ? "پایان اشتراک" : "پایان تقریبی"}</dt><dd>{untimed(p, h.line.plan) ? "ثبت نشده" : h.end === null ? "بدون تاریخ پایان" : faDate(h.end, false)}</dd></div>}
+        <div><dt>گارانتی</dt><dd>{warrantyOf(p, h.line.plan).label}</dd></div>
+      </dl>
+      {h.delivered && !h.exact && h.end !== null && <small className="muted">از زمان تحویل محاسبه شده است؛ اگر کد را دیرتر فعال کرده باشید، پایان دوره هم دیرتر است.</small>}
+      <footer>
+        {h.delivered && h.end !== null && !p.hidden && <Link className={`btn btn-sm ${soon || ended ? "btn-main" : "btn-line"}`} href={renewHref(h.line)}><Icon id="refresh" />تمدید</Link>}
+        <Link className="btn btn-sm btn-line" href={`/orders/${h.order.code}`}>{h.delivered ? "اطلاعات تحویل" : "پیگیری سفارش"}</Link>
+      </footer>
+    </article>
   );
 }

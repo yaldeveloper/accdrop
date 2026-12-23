@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PRODUCTS, minPrice } from "@/lib/catalog";
+import { PRODUCTS, minPrice, soldOut } from "@/lib/catalog";
 import { productHref } from "@/lib/content";
 import { readMinutes } from "@/lib/blog";
 import { allPosts, getPost } from "@/lib/server/blog";
 import { loadCatalog } from "@/lib/server/catalog";
-import { fa, faDate, money } from "@/lib/format";
-import { BrandLogo, Icon } from "@/components/brand";
+import { fa, faDate } from "@/lib/format";
+import { PostCard } from "@/components/post-card";
+import { Crumbs, Price, ProductLogo } from "@/components/ui";
 import { Markdown, slugifyHeading } from "@/components/md";
 
 export const revalidate = 60;
@@ -32,45 +33,20 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const more = (await allPosts()).filter((p) => p.slug !== post.slug).slice(0, 2);
   const ld = { "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.excerpt, datePublished: new Date(post.createdAt).toISOString(), dateModified: new Date(post.updatedAt).toISOString(), inLanguage: "fa-IR", author: { "@type": "Organization", name: "AccDrop" } };
   return (
-    <main className="bp" style={{ "--c": post.cover } as React.CSSProperties}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-      <section className="bp-top">
-        <div className="wrap bp-narrow">
-          <nav className="crumbs" aria-label="مسیر"><Link href="/">اک‌دراپ</Link><span>/</span><Link href="/blog">بلاگ</Link></nav>
-          <small className="bp-tags">{post.tags.join(" • ")}</small>
-          <h1>{post.title}</h1>
-          <p className="bp-ex">{post.excerpt}</p>
-          <small className="muted">{faDate(post.createdAt, false)} • {fa(readMinutes(post.body))} دقیقه مطالعه</small>
-        </div>
-      </section>
-      <div className="light">
-        <div className="wrap bp-g">
-          <article className="bp-body"><Markdown text={post.body} /></article>
-          <aside className="bp-side">
-            {heads.length > 1 && (
-              <nav className="bp-toc" aria-label="فهرست"><b>در این مطلب</b>{heads.map((h) => <a key={h} href={`#${slugifyHeading(h)}`}>{h}</a>)}</nav>
-            )}
-            {products.length > 0 && (
-              <div className="bp-prods">
-                <b>سرویس‌های این مطلب</b>
-                {products.map((p) => (
-                  <Link key={p.id} href={productHref(p)}><span className="mono"><BrandLogo id={p.id} size={18} /></span><span className="en">{p.name}</span><small className="num">از {money(minPrice(p))}</small><Icon id="arrow" className="arrow" /></Link>
-                ))}
-              </div>
-            )}
-          </aside>
-        </div>
-        {more.length > 0 && (
-          <div className="wrap bp-more">
-            <h2>بیشتر بخوان</h2>
-            <div className="bl-grid">{more.map((p) => (
-              <Link key={p.slug} href={`/blog/${p.slug}`} className="bl-card" style={{ "--c": p.cover } as React.CSSProperties}>
-                <span className="bl-cover"><i /><i /><i /></span><small>{p.tags.join(" • ")}</small><h3>{p.title}</h3><p>{p.excerpt}</p>
-              </Link>
-            ))}</div>
-          </div>
+    <main className="wrap bp">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      <Crumbs items={[["بلاگ", "/blog"], [post.title]]} />
+      <header><small>{post.tags.join("، ")}</small><h1>{post.title}</h1><p>{post.excerpt}</p><small>{faDate(post.createdAt, false)}، {fa(readMinutes(post.body))} دقیقه مطالعه</small></header>
+      <article className="bp-body"><Markdown text={post.body} /></article>
+      <aside className="bp-side">
+        {products.length > 0 && (
+          <section className="panel"><h2>سرویس‌های این مطلب</h2>
+            {products.map((p) => <Link key={p.id} className="bp-p" href={productHref(p)}><ProductLogo id={p.id} size={44} /><span><b><bdi>{p.name}</bdi></b>{soldOut(p) ? <small className="muted">ناموجود</small> : <Price value={minPrice(p)} from />}</span></Link>)}
+          </section>
         )}
-      </div>
+        {heads.length > 1 && <nav className="panel bp-toc" aria-label="فهرست مطلب"><h2>در این مطلب</h2>{heads.map((h) => <a key={h} href={`#${slugifyHeading(h)}`}>{h}</a>)}</nav>}
+      </aside>
+      {more.length > 0 && <section className="bp-more"><div className="sec-h"><h2>مطالب دیگر</h2></div><ul className="bl-g">{more.map((p) => <li key={p.slug}><PostCard p={p} /></li>)}</ul></section>}
     </main>
   );
 }

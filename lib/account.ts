@@ -1,6 +1,6 @@
 // Accounts and orders: shared types and helpers used by both the browser and the server (lib/server).
 import { productById, type Selection } from "./catalog";
-import { clubPoints } from "./format";
+import { daysOf, wayOf } from "./terms";
 import type { LegalInfo } from "./billing";
 
 export type User = { mobile: string; name: string; email: string; createdAt: number };
@@ -30,9 +30,9 @@ export type Order = {
 };
 
 export type Stage = 0 | 1 | 2; // paid, activating, active
-export const STAGES = ["پرداخت شد", "در حال تحویل", "تحویل شد"] as const;
+export const STAGES = ["پرداخت تأیید شد", "در حال آماده‌سازی", "تحویل شد"] as const;
 export const STATUS_TITLE: Record<OrderStatus, string> = {
-  pending: "در انتظار پرداخت", review: "در انتظار تأیید پرداخت", paid: "پرداخت شد", activating: "در حال تحویل", active: "تحویل شد", canceled: "پرداخت نشد", refunded: "بازپرداخت شد",
+  pending: "در انتظار پرداخت", review: "در انتظار تأیید پرداخت", paid: "در حال آماده‌سازی", activating: "در حال آماده‌سازی", active: "تحویل شده", canceled: "لغو شده", refunded: "بازگشت وجه",
 };
 /** Nothing of the order has been handed over yet, so the customer may still cancel it for a full refund. */
 export const undelivered = (o: Order) => o.lines.every((l) => !l.secret && !l.deliveredAt);
@@ -50,29 +50,16 @@ export function stageOf(o: Order, _now?: number): Stage {
   return o.status === "active" ? 2 : o.status === "activating" ? 1 : 0;
 }
 
-/** A purchased line once active: when it started and when it runs out. */
+/** When a delivered line started and runs out. `end` is null for things without an end (a permanent licence). `exact` is
+ *  false when the customer activates a delivered code themself, so the real start may be later than the delivery. */
 export function passWindow(o: Order, l: OrderLine) {
-  const start = o.activatedAt ?? o.paidAt ?? o.createdAt;
-  const end = start + Number(l.plan) * 30 * DAY;
-  return { start, end, totalDays: Number(l.plan) * 30 };
+  const p = productById(l.id);
+  const start = l.deliveredAt ?? o.activatedAt ?? o.paidAt ?? o.createdAt;
+  const days = daysOf(p, l.plan);
+  return { start, end: days === null ? null : start + days * DAY, totalDays: days ?? 0, exact: wayOf(p, l.type) !== "code" };
 }
 
 export const daysLeft = (end: number, now: number) => Math.max(0, Math.ceil((end - now) / DAY));
-
-export const TIERS = [
-  { key: "MEMBER", title: "عضو", from: 1, perks: ["امتیاز هر خرید", "تمدید یک‌کلیکی"] },
-  { key: "INSIDER", title: "اینسایدر", from: 3, perks: ["دراپ‌ها زودتر", "۵٪ تخفیف تمدید"] },
-  { key: "PRIME", title: "پرایم", from: 10, perks: ["دراپ‌های اختصاصی", "کارشناس شخصی"] },
-] as const;
-
-export function clubOf(all: Order[]) {
-  const orders = all.filter(isPaid);
-  const points = orders.reduce((s, o) => s + clubPoints(o.total), 0);
-  const n = orders.length;
-  const tierIndex = n >= 10 ? 2 : n >= 3 ? 1 : 0;
-  const next = TIERS[tierIndex + 1];
-  return { points, orders: n, tier: TIERS[tierIndex], next, toNext: next ? next.from - n : 0 };
-}
 
 export const lineTitle = (l: Selection) => productById(l.id).name;
 

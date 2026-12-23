@@ -27,7 +27,7 @@ export function Reviews({ productId, name }: { productId: string; name: string }
   const path = usePathname();
   const [d, setD] = useState<Data | null>(null);
   const [rating, setRating] = useState(5);
-  const [hover, setHover] = useState(0);
+  const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,71 +37,43 @@ export function Reviews({ productId, name }: { productId: string; name: string }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (text.trim().length < 5) { notify("چند کلمه درباره تجربه‌ات بنویس"); return; }
+    if (text.trim().length < 5) { notify("لطفاً چند کلمه درباره تجربه خود بنویسید."); return; }
     setBusy(true);
     const r = await api("/api/reviews", { body: { product: productId, rating, body: text } });
     setBusy(false);
-    if (r.error) { notify("ثبت نشد؛ دوباره امتحان کن"); return; }
+    if (r.error) { notify("نظر ثبت نشد. دوباره تلاش کنید."); return; }
     setSent(true); setText(""); load();
   };
 
   const count = d?.count ?? 0;
+  if (!d) return null;
   return (
-    <section className="p2-sec rv" id="reviews">
-      <div className="wrap">
-        <span className="p2-k">نظرات</span>
-        <h2>تجربه خریدارهای {name}</h2>
-        <div className="rv-g">
-          <aside className="rv-sum">
-            {count ? (
-              <>
-                <b className="num rv-avg">{fa(d!.avg)}</b>
-                <Stars value={d!.avg} size={20} />
-                <small className="muted">از <span className="num">{fa(count)}</span> نظر</small>
-                <ul className="rv-dist">{[5, 4, 3, 2, 1].map((n) => (
-                  <li key={n}><span className="num">{fa(n)}</span><i><b style={{ width: `${((d!.dist[n] ?? 0) / count) * 100}%` }} /></i><span className="num">{fa(d!.dist[n] ?? 0)}</span></li>
-                ))}</ul>
-              </>
-            ) : <p className="muted">{d ? "هنوز نظری ثبت نشده. اولین نفر باش." : "…"}</p>}
-
-            {user ? (
-              d?.mine && !sent ? (
-                <p className="rv-mine">نظر تو {d.mine.status === "approved" ? "منتشر شده" : "در انتظار تأیید است"}. می‌توانی ویرایشش کنی.</p>
-              ) : null
-            ) : (
-              <Link className="btn btn-ink btn-block" href={`/login?next=${encodeURIComponent(path + "#reviews")}`}>برای ثبت نظر وارد شو</Link>
-            )}
-            {user && (sent ? (
-              <p className="rv-ok"><Icon id="check" />ممنون! نظرت بعد از بررسی منتشر می‌شود.</p>
-            ) : (
-              <form className="rv-form" onSubmit={submit}>
-                <div className="rv-rate" role="radiogroup" aria-label="امتیاز" onMouseLeave={() => setHover(0)}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${fa(n)} ستاره`}
-                      className={(hover || rating) >= n ? "on" : ""} onMouseEnter={() => setHover(n)} onClick={() => setRating(n)}>★</button>
-                  ))}
-                </div>
-                <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="تجربه‌ات از خرید و استفاده را بنویس…" maxLength={1200} aria-label="متن نظر" />
-                <button className="btn btn-ink btn-block" disabled={busy}>{busy ? "…" : d?.mine ? "ویرایش نظر" : "ثبت نظر"}</button>
-              </form>
-            ))}
-          </aside>
-          <ol className="rv-list">
-            {d?.reviews.map((r) => (
-              <li key={r.id}>
-                <div className="rv-h">
-                  <span className="rv-av">{r.name.trim()[0] ?? "ک"}</span>
-                  <div><b>{r.name}</b><small className="muted">{faDate(r.at, false)}{r.productId !== productId ? <> • <span className="en">{productById(r.productId)?.tier ?? productById(r.productId)?.name}</span></> : null}</small></div>
-                  <Stars value={r.rating} />
-                </div>
-                {r.verified && <span className="rv-v"><Icon id="check" />خریدار تأییدشده</span>}
-                <p>{r.body}</p>
-                {r.reply && <div className="rv-reply"><b>پاسخ اک‌دراپ</b><p>{r.reply}</p></div>}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
+    <section id="reviews" className="rv2" aria-labelledby="s-rv">
+      <h2 id="s-rv">نظر خریداران</h2>
+      {count > 0 ? (
+        <div className="rv2-s"><b className="num">{fa(d.avg)}</b><div><Stars value={d.avg} size={20} /><small className="muted">از {fa(count)} نظر</small></div></div>
+      ) : <p className="muted">هنوز نظری برای این محصول ثبت نشده است.</p>}
+      {count > 0 && <ol className="rv2-l">{d.reviews.map((r) => (
+        <li key={r.id}>
+          <div className="rv2-h"><b>{r.name}</b>{r.verified && <span className="bdg ok"><Icon id="check" />خریدار</span>}<Stars value={r.rating} /></div>
+          <small className="muted">{faDate(r.at, false)}{r.productId !== productId ? <>، <bdi className="en">{productById(r.productId).name}</bdi></> : null}</small>
+          <p>{r.body}</p>
+          {r.reply && <div className="rv2-r"><b>پاسخ اک‌دراپ</b><p>{r.reply}</p></div>}
+        </li>
+      ))}</ol>}
+      {sent ? <p className="note ok" role="status"><Icon id="check" />نظر شما ثبت شد و پس از بررسی منتشر می‌شود.</p>
+        : !user ? <Link className="btn btn-line btn-sm" href={`/login?next=${encodeURIComponent(path + "#reviews")}`}>برای ثبت نظر وارد شوید</Link>
+        : !writing ? <button type="button" className="btn btn-line btn-sm" onClick={() => setWriting(true)}>{d.mine ? `ویرایش نظر من (${d.mine.status === "approved" ? "منتشرشده" : "در انتظار بررسی"})` : `ثبت نظر درباره ${name}`}</button>
+        : (
+          <form className="rv2-f" onSubmit={submit}>
+            <fieldset><legend className="lbl">امتیاز شما</legend>
+              <div className="rv2-rate">{[1, 2, 3, 4, 5].map((n) => (
+                <label key={n} className={rating >= n ? "on" : ""}><input type="radio" name="rating" className="sr" checked={rating === n} onChange={() => setRating(n)} /><span aria-hidden="true">★</span><span className="sr">{fa(n)} از ۵</span></label>
+              ))}</div></fieldset>
+            <div className="fld"><label htmlFor="rv-t">نظر شما درباره {name}</label><textarea id="rv-t" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1200} /></div>
+            <button className="btn btn-dark btn-sm" data-busy={busy} disabled={busy}>ثبت نظر</button>
+          </form>
+        )}
     </section>
   );
 }

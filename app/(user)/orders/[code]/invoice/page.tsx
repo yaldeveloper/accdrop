@@ -8,7 +8,7 @@ import type { Order } from "@/lib/account";
 import { EMPTY_LEGAL, PAY_TITLE, type LegalInfo, type PayMethod } from "@/lib/billing";
 import { fa, faDate, money } from "@/lib/format";
 import { api, useAccount } from "@/components/account";
-import { Icon } from "@/components/brand";
+import { Crumbs, EmptyState } from "@/components/ui";
 import { LegalForm, useLegal } from "@/components/legal";
 import { useStore } from "@/components/store";
 
@@ -45,10 +45,10 @@ export default function InvoicePage() {
   useEffect(() => { if (ready && user) api<Data>(`/api/orders/${encodeURIComponent(code)}/invoice`).then((r) => setD(r.order ? r : null)); }, [ready, user, code]);
   useEffect(() => { if (edit) setLegal(d?.order.invoice ?? saved ?? EMPTY_LEGAL); }, [edit, saved, d]);
 
-  if (!ready || (user && d === undefined)) return <div className="wrap dash-wait" />;
+  if (!ready || (user && d === undefined)) return <div className="wrap co2-wait" aria-busy="true"><div className="sk" /><div className="sk" /></div>;
   if (!user || !d) return (
-    <div className="wrap co-empty"><h1>فاکتور پیدا نشد</h1><p className="muted">{user ? "فاکتور فقط برای سفارش‌های پرداخت‌شده صادر می‌شود." : "برای دیدن فاکتور وارد حسابت شو."}</p>
-      <Link className="btn btn-paper" href={user ? `/orders/${code}` : `/login?next=/orders/${code}/invoice`}>{user ? "برگشت به سفارش" : "ورود"} <Icon id="arrow" className="arrow" /></Link></div>
+    <div className="wrap narrow"><EmptyState icon="receipt" title={user ? "فاکتور در دسترس نیست" : "ابتدا وارد حساب شوید"} text={user ? "فاکتور پس از تأیید پرداخت سفارش صادر می‌شود." : "فاکتور فقط برای صاحب سفارش نمایش داده می‌شود."}>
+      <Link className="btn btn-main" href={user ? `/orders/${code}` : `/login?next=/orders/${code}/invoice`}>{user ? "بازگشت به سفارش" : "ورود به حساب"}</Link></EmptyState></div>
   );
 
   const { order: o, seller: s, vat } = d;
@@ -58,22 +58,22 @@ export default function InvoicePage() {
 
   const save = async () => {
     const r = await api<{ invoice: LegalInfo }>(`/api/orders/${encodeURIComponent(code)}/invoice`, { body: legal });
-    if (r.invoice) { setD({ ...d, order: { ...o, invoice: r.invoice } }); setEdit(false); notify("فاکتور به نام شما صادر شد"); return; }
-    if (r.error === "locked") { notify("این فاکتور در سامانه مالیاتی ثبت شده و قابل تغییر نیست"); return; }
+    if (r.invoice) { setD({ ...d, order: { ...o, invoice: r.invoice } }); setEdit(false); notify("فاکتور با مشخصات واردشده صادر شد."); return; }
+    if (r.error === "locked") { notify("این فاکتور در سامانه مالیاتی ثبت شده است و قابل تغییر نیست."); return; }
     setBad((r.field as keyof LegalInfo) ?? "name");
   };
 
   return (
-    <div className="wrap iv-wrap">
-      <nav className="crumbs iv-noprint" aria-label="مسیر"><Link href="/account/orders">سفارش‌ها</Link><span>/</span><Link href={`/orders/${o.code}`} className="en">{o.code}</Link><span>/</span><span>فاکتور</span></nav>
-      <div className="iv-tools iv-noprint">
-        <button className="btn btn-paper" onClick={() => print()}>چاپ یا ذخیره PDF</button>
-        {!o.taxId && <button className="btn btn-ghost" onClick={() => setEdit(!edit)}>{b ? "ویرایش اطلاعات خریدار" : "فاکتور به نام شرکت می‌خواهم"}</button>}
+    <div className="wrap iv">
+      <Crumbs items={[["سفارش‌ها", "/account/orders"], [o.code, `/orders/${o.code}`], ["فاکتور"]]} />
+      <div className="acts iv-no">
+        <button className="btn btn-dark" onClick={() => print()}>چاپ یا ذخیره PDF</button>
+        {!o.taxId && <button className="btn btn-ghost" onClick={() => setEdit(!edit)}>{b ? "ویرایش اطلاعات خریدار" : "صدور فاکتور رسمی به نام خریدار"}</button>}
       </div>
       {edit && (
-        <div className="co-step on iv-edit iv-noprint">
+        <div className="panel iv-no">
           <LegalForm value={legal} onChange={(v) => { setLegal(v); setBad(""); }} bad={bad} />
-          <div className="iv-tools"><button className="btn btn-paper" onClick={save}>صدور فاکتور با این مشخصات</button><button className="btn btn-ghost" onClick={() => setEdit(false)}>انصراف</button></div>
+          <div className="acts"><button className="btn btn-dark" onClick={save}>صدور فاکتور با این مشخصات</button><button className="btn btn-ghost" onClick={() => setEdit(false)}>انصراف</button></div>
         </div>
       )}
 

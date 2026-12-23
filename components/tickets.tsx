@@ -8,16 +8,16 @@ import { fa, faDate } from "@/lib/format";
 import { api, useAccount } from "./account";
 import { Icon } from "./brand";
 import { useStore } from "./store";
+import { Crumbs, EmptyState } from "./ui";
 
 export function TicketChip({ t }: { t: Ticket }) {
-  const cls = t.status === "open" ? "s1" : t.status === "answered" ? "s2" : "sx";
-  return <span className={`chip ${cls}`}><i />{TICKET_STATUS[t.status]}</span>;
+  return <span className={`bdg ${t.status === "open" ? "info" : t.status === "answered" ? "ok" : ""}`}>{TICKET_STATUS[t.status]}</span>;
 }
 
 /** Relative time for the last week, an absolute date after that. */
 const when = (t: number) => {
   const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return "همین الان";
+  if (m < 1) return "همین حالا";
   if (m < 60) return `${fa(m)} دقیقه پیش`;
   if (m < 1440) return `${fa(Math.round(m / 60))} ساعت پیش`;
   if (m < 10080) return `${fa(Math.round(m / 1440))} روز پیش`;
@@ -46,10 +46,10 @@ export function MyTickets() {
   useEffect(() => { api<{ tickets: Ticket[] }>("/api/tickets").then((r) => setTickets(r.tickets ?? [])); }, []);
   return (
     <>
-      <header className="dash-h tk-h"><div><h1>تیکت‌ها</h1><p className="muted">سؤال یا مشکلی داری؟ اینجا بنویس؛ معمولاً تا یک ساعت جواب می‌دهیم.</p></div>
-        <Link className="btn btn-paper" href="/account/tickets/new">تیکت جدید</Link></header>
-      {!tickets ? <div className="dash-wait" /> : tickets.length ? <TicketRows tickets={tickets} base="/account/tickets" /> : (
-        <div className="dash-empty"><b>هنوز تیکتی نداری</b><p className="muted">هر وقت سؤالی داشتی، یک تیکت باز کن. جواب را همین‌جا می‌گیری.</p></div>
+      <header className="pg-h pg-act"><div><h1>تیکت‌ها</h1><p>در ساعت کاری پشتیبانی، ۹ صبح تا ۱۲ شب، معمولاً تا یک ساعت پاسخ داده می‌شود.</p></div>
+        <Link className="btn btn-dark" href="/account/tickets/new"><Icon id="plus" />تیکت جدید</Link></header>
+      {!tickets ? <div className="co2-wait" aria-busy="true"><div className="sk" /></div> : tickets.length ? <TicketRows tickets={tickets} base="/account/tickets" /> : (
+        <EmptyState icon="chat" title="تیکتی ثبت نکرده‌اید" text="برای پیگیری سفارش، پرداخت یا فعال‌سازی تیکت ثبت کنید. پاسخ در همین بخش نمایش داده می‌شود." />
       )}
     </>
   );
@@ -68,41 +68,36 @@ export function NewTicket({ topic: t0, q, order }: { topic?: string; q?: string;
   const needsOrder = topic === "order" || topic === "activation" || topic === "payment";
 
   const send = async () => {
-    if (body.trim().length < 5) { setErr("پیامت را کمی کامل‌تر بنویس."); return; }
+    if (body.trim().length < 5) { setErr("لطفاً پیام را کمی کامل‌تر بنویسید."); return; }
     setBusy(true);
     const r = await api<{ id: number }>("/api/tickets", { body: { topic, subject, body, orderCode: needsOrder ? orderCode : "" } });
     setBusy(false);
-    if (r.id) { notify("تیکت ثبت شد"); router.push(`/account/tickets/${r.id}`); return; }
-    setErr(r.error === "too_many" ? "۵ تیکت باز داری. لطفاً منتظر جواب آن‌ها بمان یا یکی را ببند." : "ثبت نشد. دوباره امتحان کن.");
+    if (r.id) { notify("تیکت ثبت شد."); router.push(`/account/tickets/${r.id}`); return; }
+    setErr(r.error === "too_many" ? "پنج تیکت باز دارید. لطفاً منتظر پاسخ آن‌ها بمانید یا یکی را ببندید." : "تیکت ثبت نشد. لطفاً دوباره تلاش کنید.");
   };
 
   return (
     <>
-      <nav className="crumbs" aria-label="مسیر"><Link href="/account/tickets">تیکت‌ها</Link><span>/</span><span>تیکت جدید</span></nav>
-      <header className="dash-h"><h1>تیکت جدید</h1><p className="muted">هرچه دقیق‌تر بنویسی، سریع‌تر حل می‌شود.</p></header>
-      <form className="dash-sec tk-form" noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <div className="fld"><span className="lbl">موضوع</span>
-          <div className="tk-topics" role="radiogroup">
-            {(Object.keys(TOPICS) as TicketTopic[]).map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={topic === k} className={topic === k ? "on" : ""} onClick={() => setTopic(k)}>{TOPICS[k]}</button>
-            ))}
-          </div>
-        </div>
+      <Crumbs items={[["تیکت‌ها", "/account/tickets"], ["تیکت جدید"]]} />
+      <header className="pg-h"><h1>تیکت جدید</h1></header>
+      <form className="panel frm" noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <div className="fld"><label htmlFor="tk-t">موضوع</label>
+          <select id="tk-t" value={topic} onChange={(e) => setTopic(e.target.value as TicketTopic)}>{(Object.keys(TOPICS) as TicketTopic[]).map((k) => <option key={k} value={k}>{TOPICS[k]}</option>)}</select></div>
         {needsOrder && (
-          <div className="fld"><label htmlFor="tk-o">کدام سفارش؟</label>
+          <div className="fld"><label htmlFor="tk-o">سفارش مربوط</label>
             <select id="tk-o" value={orderCode} onChange={(e) => setOrderCode(e.target.value)}>
-              <option value="">مربوط به سفارش خاصی نیست</option>
+              <option value="">به سفارش خاصی مربوط نیست</option>
               {orders.map((o) => <option key={o.code} value={o.code}>{o.code} • {faDate(o.createdAt, false)}</option>)}
             </select></div>
         )}
-        <div className="fld"><label htmlFor="tk-s">عنوان (اختیاری)</label>
+        <div className="fld"><label htmlFor="tk-s">عنوان <small>اختیاری</small></label>
           <input id="tk-s" value={subject} maxLength={120} onChange={(e) => setSubject(e.target.value)} placeholder={TOPICS[topic]} /></div>
         <div className="fld"><label htmlFor="tk-b">پیام</label>
           <textarea id="tk-b" rows={6} value={body} maxLength={TICKET_MAX_BODY} onChange={(e) => { setBody(e.target.value); setErr(""); }}
-            placeholder="مشکل یا سؤالت را بنویس. هیچ‌وقت رمز عبور اکانتت را اینجا ننویس." className={err ? "bad" : ""} />
-          {err ? <small className="err">{err}</small> : <small className="muted">فقط ایمیل یا آیدی؛ رمز عبور هیچ‌وقت لازم نیست.</small>}
+            aria-invalid={!!err} aria-describedby="tk-bh" />
+          <small id="tk-bh" className={err ? "err" : ""} role={err ? "alert" : undefined}>{err || "رمز عبور حساب خود را در تیکت ننویسید."}</small>
         </div>
-        <button className="btn btn-paper" disabled={busy}>{busy ? "در حال ارسال…" : "ارسال تیکت"}</button>
+        <button className="btn btn-dark" disabled={busy} data-busy={busy}>ثبت تیکت</button>
       </form>
     </>
   );
@@ -129,22 +124,22 @@ export function TicketThread({ id, admin = false }: { id: number; admin?: boolea
     const r = await api<{ ticket: Ticket }>(base, { body: { body: reply } });
     setBusy(false);
     if (r.ticket) { setT(r.ticket); setReply(""); setTimeout(() => end.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 30); }
-    else notify("ارسال نشد");
+    else notify("پیام ارسال نشد. لطفاً دوباره تلاش کنید.");
   };
   const setStatus = async (status: "open" | "closed") => {
     const r = await api<{ ticket: Ticket }>(base, { method: "PATCH", body: { status } });
-    if (r.ticket) { setT(r.ticket); notify(status === "closed" ? "تیکت بسته شد" : "تیکت باز شد"); }
+    if (r.ticket) { setT(r.ticket); notify(status === "closed" ? "تیکت بسته شد." : "تیکت دوباره باز شد."); }
   };
 
-  if (missing) return <div className="dash-empty"><b>تیکت پیدا نشد</b></div>;
-  if (!t) return <div className="dash-wait" />;
+  if (missing) return <EmptyState icon="chat" title="تیکت پیدا نشد" />;
+  if (!t) return <div className="co2-wait" aria-busy="true"><div className="sk" /></div>;
   const back = admin ? "/admin/tickets" : "/account/tickets";
   return (
     <>
-      <nav className="crumbs" aria-label="مسیر"><Link href={back}>تیکت‌ها</Link><span>/</span><span className="num">#{fa(t.id)}</span></nav>
-      <header className="dash-h tk-h">
+      <Crumbs items={[["تیکت‌ها", back], [`تیکت ${fa(t.id)}`]]} />
+      <header className="pg-h pg-act">
         <div><h1>{t.subject}</h1>
-          <p className="muted">{TOPICS[t.topic]} • باز شده {faDate(t.createdAt)}{admin ? <> • <span className="num">{fa(t.mobile)}</span>{t.name ? ` (${t.name})` : ""}</> : null}
+          <p>{TOPICS[t.topic]}، {faDate(t.createdAt)}{admin ? <> • <span className="num">{fa(t.mobile)}</span>{t.name ? ` (${t.name})` : ""}</> : null}
             {t.orderCode && <> • <Link className="link en" href={admin ? `/admin/orders/${t.orderCode}` : `/orders/${t.orderCode}`}>{t.orderCode}</Link></>}</p></div>
         <TicketChip t={t} />
       </header>
@@ -153,7 +148,7 @@ export function TicketThread({ id, admin = false }: { id: number; admin?: boolea
           const mine = admin ? m.author === "admin" : m.author === "user";
           return (
             <div key={m.id} className={`tk-msg ${mine ? "me" : "them"} ${m.author}`}>
-              <small>{m.author === "admin" ? "پشتیبانی اک‌دراپ" : admin ? (t.name || "مشتری") : "تو"} • {when(m.createdAt)}</small>
+              <small>{m.author === "admin" ? "پشتیبانی اک‌دراپ" : admin ? (t.name || "مشتری") : "شما"} • {when(m.createdAt)}</small>
               <p>{m.body}</p>
             </div>
           );
@@ -161,15 +156,15 @@ export function TicketThread({ id, admin = false }: { id: number; admin?: boolea
         <div ref={end} />
       </div>
       {t.status === "closed" && !admin ? (
-        <div className="tk-closed muted">این تیکت بسته شده. <button className="link" onClick={() => setStatus("open")}>باز کردن دوباره</button></div>
+        <div className="tk-closed muted">این تیکت بسته شده است. <button className="link" onClick={() => setStatus("open")}>باز کردن دوباره</button></div>
       ) : (
         <form className="tk-reply" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <textarea rows={3} value={reply} maxLength={TICKET_MAX_BODY} onChange={(e) => setReply(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); }}
-            placeholder={admin ? "پاسخ به مشتری…" : "پیام تازه…"} aria-label="پیام" />
-          <div className="adm-actions">
+            placeholder={admin ? "پاسخ به مشتری…" : "پاسخ خود را بنویسید"} aria-label="پیام" />
+          <div className="adm-actions acts">
             <button className="btn btn-paper" disabled={busy || reply.trim().length < 2}>{busy ? "در حال ارسال…" : admin ? "ارسال پاسخ" : "ارسال"}</button>
-            {t.status !== "closed" && <button type="button" className="btn btn-ghost" onClick={() => setStatus("closed")}>{admin ? "بستن تیکت" : "مشکلم حل شد"}</button>}
+            {t.status !== "closed" && <button type="button" className="btn btn-ghost" onClick={() => setStatus("closed")}>{admin ? "بستن تیکت" : "مشکل حل شد، بستن تیکت"}</button>}
             {admin && t.status === "closed" && <button type="button" className="btn btn-ghost" onClick={() => setStatus("open")}>باز کردن دوباره</button>}
           </div>
         </form>
