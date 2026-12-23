@@ -25,6 +25,7 @@ const NAV = [
   ["/admin/resellers", "نماینده‌ها"],
   ["/admin/users", "کاربران"],
   ["/admin/discounts", "کد تخفیف"],
+  ["/admin/referrals", "دعوت دوستان"],
 ] as const;
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -215,9 +216,10 @@ export function AdminOrder({ code }: { code: string }) {
           <dl className="co-totals">
             <div><dt>جمع</dt><dd className="num">{money(o.subtotal)}</dd></div>
             {o.discount > 0 && <div className="disc"><dt>تخفیف</dt><dd className="num">−{money(o.discount)}</dd></div>}
+            {!!o.credit && <div className="disc"><dt>اعتبار حساب{["canceled", "refunded"].includes(o.status) ? " (برگشت خورد)" : ""}</dt><dd className="num">−{money(o.credit)}</dd></div>}
             <div className="tot"><dt>مبلغ</dt><dd><b className="num">{money(o.total)}</b> <small>تومان</small></dd></div>
           </dl>
-          <p className="muted">روش پرداخت: {o.payMethod === "crypto" ? "ارز دیجیتال" : "کارت به کارت"}</p>
+          <p className="muted">روش پرداخت: {o.payMethod === "crypto" ? "ارز دیجیتال" : o.payMethod === "credit" ? "کامل با اعتبار حساب" : "کارت به کارت"}</p>
           {o.invoice && (
             <div className="adm-inv">
               <b>فاکتور رسمی</b>

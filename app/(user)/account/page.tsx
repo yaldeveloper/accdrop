@@ -7,10 +7,10 @@ import { Icon } from "@/components/brand";
 import { SubCard, heldLines, isLive } from "@/components/dashboard";
 import { OrderRow } from "@/components/orders";
 import { EmptyState } from "@/components/ui";
-import { fa } from "@/lib/format";
+import { fa, money } from "@/lib/format";
 
 export default function AccountHome() {
-  const { user, orders, now, refreshOrders } = useAccount();
+  const { user, orders, now, refreshOrders, invite, credit } = useAccount();
   useEffect(() => { refreshOrders(); }, [refreshOrders]);
   const live = heldLines(orders, now).filter(isLive);
   const unpaid = orders.filter((o) => o.status === "pending");
@@ -37,6 +37,10 @@ export default function AccountHome() {
           <div className="ords">{orders.slice(0, 3).map((o) => <OrderRow key={o.code} order={o} />)}</div>
         </section>
       </>}
+      {(invite || credit > 0) && (
+        <section className="acct-inv"><div><h2>دعوت از دوستان</h2><p>{credit > 0 ? <>اعتبار خرید شما: <b className="num">{money(credit)}</b> تومان. </> : null}{invite ? "دوستانتان را دعوت کنید و برای اولین خریدشان اعتبار هدیه بگیرید." : null}</p></div>
+          <Link className="btn btn-dark" href="/account/invite"><Icon id="gift" />{invite ? "لینک دعوت من" : "گردش اعتبار"}</Link></section>
+      )}
       <section className="panel acct-help"><div><h2>به راهنمایی نیاز دارید؟</h2><p className="muted">درباره سفارش، فعال‌سازی یا پرداخت به پشتیبانی پیام دهید.</p></div><Link className="btn btn-line" href="/account/tickets/new"><Icon id="chat" />ثبت تیکت</Link></section>
     </>
   );

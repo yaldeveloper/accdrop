@@ -15,9 +15,10 @@ import { useStore } from "@/components/store";
 type Seller = { name: string; nationalId: string; economicCode: string; regNo: string; postal: string; address: string; phone: string };
 type Data = { order: Order; seller: Seller; vat: number; buyerName: string };
 
-/** Splits the order total (VAT included, in Rial) into invoice rows: amount, discount, net, VAT, total. */
+/** Splits the order total (VAT included, in Rial) into invoice rows: amount, discount, net, VAT, total. Store credit is a way
+ *  of paying, not a discount, so it is counted in the rows' totals. */
 function rows(o: Order, vat: number) {
-  const totalR = o.total * 10, subR = o.subtotal * 10;
+  const totalR = (o.total + (o.credit ?? 0)) * 10, subR = o.subtotal * 10;
   let left = totalR;
   return o.lines.map((l, i) => {
     const gross = l.price * 10;
@@ -143,7 +144,7 @@ export default function InvoicePage() {
         </div>
 
         <footer className="iv-f">
-          <p>مبلغ پرداخت‌شده: <b className="num">{money(o.total)}</b> تومان ({R(o.total * 10)} ریال) • روش پرداخت: {PAY_TITLE[(o.payMethod as PayMethod) ?? "card"] ?? "درگاه بانکی"}{o.refId && o.refId !== "TEST" ? <> • کد پیگیری <span className="en">{o.refId}</span></> : null}</p>
+          <p>مبلغ پرداخت‌شده: <b className="num">{money(o.total)}</b> تومان ({R(o.total * 10)} ریال){o.credit ? <> • پرداخت از اعتبار حساب: <b className="num">{money(o.credit)}</b> تومان</> : null} • روش پرداخت: {PAY_TITLE[(o.payMethod as PayMethod) ?? "card"] ?? "درگاه بانکی"}{o.refId && o.refId !== "TEST" ? <> • کد پیگیری <span className="en">{o.refId}</span></> : null}</p>
           <p className="muted">قیمت‌ها شامل مالیات بر ارزش افزوده است. {o.taxId ? "این صورتحساب در سامانه مؤدیان ثبت شده است." : "شماره مالیاتی پس از ثبت در سامانه مؤدیان روی همین فاکتور درج می‌شود."}</p>
           <div className="iv-sign"><span>مهر و امضای فروشنده</span><span>مهر و امضای خریدار</span></div>
         </footer>

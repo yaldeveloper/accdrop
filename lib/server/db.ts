@@ -266,6 +266,29 @@ create table if not exists bot_chats (
   updated_at timestamptz not null default now()
 );
 create index if not exists bot_chats_mobile on bot_chats(mobile);
+-- Friend referrals and store credit (lib/server/referral.ts). Each account gets a short code for its invite link; an account
+-- created from that link remembers who invited it.
+alter table users add column if not exists ref_code text unique;
+alter table users add column if not exists referred_by text references users(mobile);
+alter table users add column if not exists referred_at timestamptz;
+create index if not exists users_referred_by on users(referred_by) where referred_by is not null;
+-- Store credit paid on an order. It counts against the balance while the order is open or paid, and comes back by itself
+-- when the order is canceled or refunded.
+alter table orders add column if not exists credit bigint not null default 0;
+-- Credit given to an account: a referral reward (ref = the invited friend's mobile, so each friend rewards once) or an
+-- admin adjustment. The balance is these entries minus the credit paid on orders that are not canceled or refunded.
+create table if not exists credit_entries (
+  id serial primary key,
+  mobile text not null references users(mobile),
+  amount bigint not null,
+  kind text not null,
+  ref text,
+  order_code text,
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists credit_entries_mobile on credit_entries(mobile);
+create unique index if not exists credit_entries_once on credit_entries(kind, ref) where kind = 'referral';
 -- The last order state each customer was told about on Telegram, so each one is sent once.
 create table if not exists bot_order_notes (
   order_code text primary key references orders(code) on delete cascade,

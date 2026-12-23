@@ -16,20 +16,42 @@ type Account = {
   now: number;
   /** Payment methods the server has switched on. */
   pay: { card: boolean; crypto: boolean };
+  /** Store credit the signed-in customer can spend (Toman), and whether the invite-friends program is on. */
+  credit: number;
+  invite: boolean;
+  /** Re-reads the account (credit included). */
+  reload: () => Promise<unknown>;
   /** Signs in with mobile + password, or creates the account when `create` is set. */
   signIn: (mobile: string, password: string, create?: { name: string }) => Promise<{ ok: boolean; error?: string; wait?: number }>;
   changePassword: (current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
   updateProfile: (patch: Partial<Pick<User, "name" | "email">>) => Promise<boolean>;
   logout: () => Promise<void>;
-  /** Creates the order on the server and returns where to send the customer to pay. `expect` is the total the customer saw:
-   *  when prices have moved since, nothing is created and the new prices come back («price_changed»). */
-  placeOrder: (lines: PlaceLine[], discountCode: string, method: PayMethod, invoice: LegalInfo | null, expect: number) => Promise<{ code: string; payUrl: string } | ApiError>;
+  /** Creates the order on the server and returns where to send the customer to pay. `expect` is the total the customer saw
+   *  before store credit: when prices have moved since, nothing is created and the new prices come back («price_changed»).
+   *  With `useCredit`, the account's credit pays as much of the order as it covers. */
+  placeOrder: (lines: PlaceLine[], discountCode: string, method: PayMethod, invoice: LegalInfo | null, expect: number, useCredit?: boolean) => Promise<{ code: string; payUrl: string } | ApiError>;
   refreshOrders: () => Promise<void>;
   reseller: ResellerApp | null;
   applyReseller: (a: Omit<ResellerApp, "mobile" | "createdAt" | "status">) => Promise<boolean>;
 };
 
 const Ctx = createContext<Account | null>(null);
+
+/** A friend's invite code from a link (?ref=CODE), kept for 30 days so the account made later is credited to them. */
+const REF_KEY = "ad_ref";
+const REF_DAYS = 30;
+function keepRef() {
+  try {
+    const code = new URLSearchParams(location.search).get("ref")?.trim().toUpperCase();
+    if (code && /^[A-Z2-9]{4,12}$/.test(code)) localStorage.setItem(REF_KEY, JSON.stringify({ code, at: Date.now() }));
+  } catch { /* storage blocked: the invite is simply not remembered */ }
+}
+export function invitedBy(): string | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(REF_KEY) ?? "null") as { code?: string; at?: number } | null;
+    return v?.code && Date.now() - (v.at ?? 0) < REF_DAYS * 86_400_000 ? v.code : null;
+  } catch { return null; }
+}
 
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T & Partial<ApiError>> {
   try {
@@ -51,6 +73,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [reseller, setReseller] = useState<ResellerApp | null>(null);
   const [pay, setPay] = useState({ card: true, crypto: false });
+  const [credit, setCredit] = useState(0);
+  const [invite, setInvite] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const loadMine = useCallback(async () => {
@@ -60,24 +84,28 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadMe = useCallback(async () => {
-    const r = await api<{ user: Me | null; pay: { card: boolean; crypto: boolean } }>("/api/auth/me");
+    const r = await api<{ user: Me | null; pay: { card: boolean; crypto: boolean }; credit: number; invite: boolean }>("/api/auth/me");
     setUser(r.user ?? null);
     if (r.pay) setPay(r.pay);
+    setCredit(r.credit ?? 0);
+    setInvite(!!r.invite);
     if (r.user) await loadMine(); else { setOrders([]); setReseller(null); }
     return r.user ?? null;
   }, [loadMine]);
 
   useEffect(() => {
+    keepRef();
     loadMe().finally(() => setReady(true));
     const t = setInterval(() => setNow(Date.now()), 60_000); // days left and lateness; seconds are never shown
     return () => clearInterval(t);
   }, [loadMe]);
 
   const value = useMemo<Account>(() => ({
-    ready, user, orders, now, pay, reseller,
+    ready, user, orders, now, pay, reseller, credit, invite, reload: loadMe,
     signIn: async (mobile, password, create) => {
       const r = await api<{ ok: boolean }>(create ? "/api/auth/register" : "/api/auth/login",
-        { body: { mobile: normalizeMobile(mobile), password, name: create?.name } });
+        { body: { mobile: normalizeMobile(mobile), password, name: create?.name, ref: create ? invitedBy() ?? undefined : undefined } });
+      if (r.ok && create) try { localStorage.removeItem(REF_KEY); } catch { /* nothing to clear */ }
       if (r.ok) await loadMe();
       return { ok: !!r.ok, error: r.error, wait: r.wait };
     },
@@ -91,8 +119,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return !!r.user;
     },
     logout: async () => { await api("/api/auth/logout", { method: "POST", body: {} }); setUser(null); setOrders([]); setReseller(null); },
-    placeOrder: async (lines, discount, method, invoice, expect) => {
-      const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice, expect } });
+    placeOrder: async (lines, discount, method, invoice, expect, useCredit) => {
+      const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice, expect, useCredit } });
+      if (useCredit && r.code) void loadMe();
       return r.error || !r.code ? { error: r.error ?? "server_error", index: r.index, field: r.field, prices: r.prices, rate: r.rate } : { code: r.code, payUrl: r.payUrl };
     },
     refreshOrders: loadMine,
@@ -101,7 +130,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (r.reseller) setReseller(r.reseller);
       return !!r.reseller;
     },
-  }), [ready, user, orders, now, pay, reseller, loadMe, loadMine]);
+  }), [ready, user, orders, now, pay, reseller, credit, invite, loadMe, loadMine]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

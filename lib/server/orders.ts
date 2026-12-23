@@ -9,6 +9,7 @@ import { type LegalInfo, type PayMethod } from "@/lib/billing";
 import { supplyLine } from "./supplier";
 import { orderAlert } from "./alerts";
 import { createTicket } from "./tickets";
+import { grantReferrals } from "./referral";
 
 /** Tells the customer on Telegram, if they use the shop bot (loaded lazily: the bot imports this file). */
 const notify = (code: string) => { void import("./bot/notify").then((m) => m.notifyOrder(code)).catch(() => {}); };
@@ -79,14 +80,16 @@ async function sameRecentOrder(sql: Sql, mobile: string, lines: OrderLine[], tot
   const want = lines.map((l) => sig(l.id, l.plan, l.type, l.email ?? l.username ?? "", l.seats ?? 1, l.ip ?? "")).join("\n");
   const rows = await sql`select o.code, l.product_id, l.plan, l.delivery, l.email, l.username, l.seats, l.ip from orders o
     join order_lines l on l.order_code = o.code
-    where o.mobile = ${mobile} and o.status = 'pending' and o.total = ${total} and o.created_at > now() - interval '2 minutes'
+    where o.mobile = ${mobile} and o.status = 'pending' and o.total + o.credit = ${total} and o.created_at > now() - interval '2 minutes'
     order by o.created_at desc, l.idx`;
   const byCode = new Map<string, string[]>();
   for (const r of rows) byCode.set(r.code, [...(byCode.get(r.code) ?? []), sig(r.product_id, r.plan, r.delivery, r.email ?? r.username ?? "", Number(r.seats ?? 1), r.ip ?? "")]);
   return [...byCode].find(([, v]) => v.join("\n") === want)?.[0];
 }
 
-export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null; expect?: number } = {}):
+/** `expect` is the total the customer saw before store credit. With `useCredit`, the account's spendable credit pays as much
+ *  of the order as it covers; the returned total is what is left to pay (0 when credit covers it all). */
+export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null; expect?: number; useCredit?: boolean } = {}):
   Promise<{ code: string; total: number } | { error: string; index?: number } | { error: string; prices: number[]; rate: number }> {
   await loadCatalog(false, { live: true });
   const priced = priceLines(input);
@@ -106,13 +109,21 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
   // The same order sent twice (a second tap, or a retry after a lost answer) opens the first one again.
   const again = await sameRecentOrder(sql, mobile, priced.lines, total);
   if (again) return { code: again, total };
-  let orderCode = "";
+  let orderCode = "", credit = 0;
   await sql.begin(async (tx) => {
+    if (opts.useCredit && total > 0) {
+      // One order at a time per account takes credit, so the same credit can't pay two orders placed together.
+      await tx`select pg_advisory_xact_lock(hashtext(${"credit:" + mobile}))`;
+      const [b] = await tx`select
+        coalesce((select sum(amount) from credit_entries where mobile = ${mobile}), 0)::bigint
+        - coalesce((select sum(credit) from orders where mobile = ${mobile} and status not in ('canceled', 'refunded')), 0)::bigint as b`;
+      credit = Math.max(0, Math.min(total, Number(b?.b ?? 0)));
+    }
     for (let tries = 0; ; tries++) {
       orderCode = `AD-${randomInt(100000, 1000000)}`;
       const r = await tx`
-        insert into orders (code, mobile, status, subtotal, discount, total, discount_code, invoice)
-        values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total}, ${code},
+        insert into orders (code, mobile, status, subtotal, discount, total, credit, discount_code, invoice)
+        values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total - credit}, ${credit}, ${code},
           ${opts.invoice ? sql.json(opts.invoice) : null})
         on conflict do nothing returning code`;
       if (r.length) break;
@@ -127,7 +138,7 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
     const email = priced.lines.find((l) => l.email && !productById(l.id).ask)?.email;
     if (email) await tx`update users set email = ${email} where mobile = ${mobile} and email = ''`;
   });
-  return { code: orderCode, total };
+  return { code: orderCode, total: total - credit };
 }
 
 export type { PayMethod };
@@ -142,7 +153,11 @@ export async function payOrder(code: string, mobile: string, method: PayMethod =
   // A canceled order (expired, or canceled by the admin) is not paid any more: its price is old. Order again.
   if (o.status === "canceled") return { error: "expired" };
   if (o.status !== "pending") return { url: `/orders/${code}` };
-  if (Number(o.total) === 0) { await markPaid(code, "FREE"); return { url: `/orders/${code}` }; }
+  if (Number(o.total) === 0) {
+    await sql`update orders set pay_method = 'credit' where code = ${code} and credit > 0`;
+    await markPaid(code, "FREE");
+    return { url: `/orders/${code}` };
+  }
   if (method === "crypto") {
     if (!cryptoConfigured()) return { error: "crypto_unavailable" };
     const p = await startCrypto(code, Number(o.total));
@@ -300,6 +315,7 @@ export async function retryWaitingLines() {
   const sql = await db();
   await expireUnpaid(sql);
   await fulfilInstant(sql);
+  await grantReferrals(sql).catch((e) => console.error("grant referrals", e));
   const late = await sql`
     update order_lines l set late_alerted_at = now() from orders o
     where o.code = l.order_code and o.status in ('paid', 'activating') and l.delivery = 'code' and l.secret is null
@@ -319,6 +335,7 @@ async function completeIfDelivered(sql: Sql, code: string) {
   const done = lines.every((l) => l.delivery === "code" && l.secret);
   if (!done) return;
   await sql`update orders set status = 'active', activated_at = now() where code = ${code} and status in ('paid', 'activating')`;
+  await grantReferrals(sql).catch((e) => console.error("grant referrals", e));
 }
 
 export async function loadOrders(where: { mobile?: string; code?: string; status?: string; q?: string; limit?: number }): Promise<Order[]> {
@@ -336,7 +353,7 @@ export async function loadOrders(where: { mobile?: string; code?: string; status
   return rows.map((o) => ({
     code: o.code, mobile: o.mobile, status: o.status as OrderStatus,
     createdAt: ms(o.created_at)!, paidAt: ms(o.paid_at), activatedAt: ms(o.activated_at),
-    subtotal: Number(o.subtotal), discount: Number(o.discount), total: Number(o.total),
+    subtotal: Number(o.subtotal), discount: Number(o.discount), total: Number(o.total), credit: Number(o.credit ?? 0),
     refId: o.ref_id ?? undefined, adminNote: o.admin_note, payMethod: o.pay_method,
     transfer: o.transfer ?? null,
     invoice: o.invoice ?? null, taxId: o.tax_id || undefined, cancelRequestedAt: ms(o.cancel_requested_at),
@@ -377,6 +394,7 @@ export async function adminUpdateOrder(code: string, patch: { status?: OrderStat
     if (patch.status === "active") {
       await sql`update orders set status = 'active', activated_at = coalesce(activated_at, now()) where code = ${code}`;
       await sql`update order_lines set delivered_at = coalesce(delivered_at, now()) where order_code = ${code}`;
+      await grantReferrals(sql).catch((e) => console.error("grant referrals", e));
     } else {
       await sql`update orders set status = ${patch.status} where code = ${code}`;
     }

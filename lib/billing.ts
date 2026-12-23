@@ -1,8 +1,9 @@
 // Shared (browser + server): payment methods and legal buyer details for official invoices.
 
 /** card = card-to-card transfer confirmed by an admin; crypto = NOWPayments. */
-export type PayMethod = "card" | "crypto";
-export const PAY_TITLE: Record<PayMethod, string> = { card: "کارت به کارت", crypto: "ارز دیجیتال" };
+/** «credit»: store credit paid the whole order, so nothing went through a payment method. */
+export type PayMethod = "card" | "crypto" | "credit";
+export const PAY_TITLE: Record<PayMethod, string> = { card: "کارت به کارت", crypto: "ارز دیجیتال", credit: "اعتبار حساب" };
 
 // ----- Official invoice («فاکتور رسمی») -----
 export type LegalKind = "company" | "person";

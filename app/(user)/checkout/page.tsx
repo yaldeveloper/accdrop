@@ -34,7 +34,7 @@ const FAILED: Record<string, string> = {
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, cartReady, removeLine, removeLines, updateLine } = useStore();
-  const { ready, user, placeOrder, pay: payOptions, reseller } = useAccount();
+  const { ready, user, placeOrder, pay: payOptions, reseller, credit } = useAccount();
 
   /** «خرید و ادامه» on a product page sends ?only=<line>: that line is paid alone and the rest of the cart stays. */
   const [only, setOnly] = useState<string | null>(null);
@@ -57,6 +57,8 @@ export default function CheckoutPage() {
   const [codeErr, setCodeErr] = useState("");
   const [agree, setAgree] = useState(false);
   const [method, setMethod] = useState<PayMethod>("card");
+  /** Pay part (or all) of the order with the account's store credit. On by default when there is any. */
+  const [useCredit, setUseCredit] = useState(true);
   const [wantInvoice, setWantInvoice] = useState(false);
   const saved = useLegal(!!user);
   const [legal, setLegal] = useState<LegalInfo>(EMPTY_LEGAL);
@@ -126,6 +128,9 @@ export default function CheckoutPage() {
   const [inFlow, setInFlow] = useState(false);
   useEffect(() => { if (ready && !user) setInFlow(true); }, [ready, user]);
   const signedIn = !!user && !inFlow;
+  // Same rule as the server: credit pays as much of the total as it covers.
+  const creditUse = signedIn && useCredit ? Math.min(credit, total) : 0;
+  const due = total - creditUse;
   /** The order button was pressed before signing in: the order goes on by itself once sign-in finishes. */
   const [wantPay, setWantPay] = useState(false);
 
@@ -148,7 +153,7 @@ export default function CheckoutPage() {
     track("add_payment_info", { currency: "IRT", value: total, payment_type: method, items: items() });
     const r = await placeOrder(rows.map((x) => ({ id: x.l.id, plan: x.l.plan, type: x.l.type, seats: x.l.seats, ip: x.l.ip,
       email: x.l.type === "own" ? (asksPassword(x.l, x.p) ? `${valueOf(x).trim()} ${passwords[x.key].trim()}` : valueOf(x).trim()) : undefined,
-      username: x.l.type === "username" ? normalizeUsername(valueOf(x)) : undefined })), applied?.code ?? "", method, wantInvoice ? legal : null, total);
+      username: x.l.type === "username" ? normalizeUsername(valueOf(x)) : undefined })), applied?.code ?? "", method, wantInvoice ? legal : null, total, creditUse > 0);
     if (!("error" in r)) {
       clearDraft();
       if (r.payUrl.startsWith("/")) router.push(r.payUrl); else window.location.href = r.payUrl;
@@ -232,8 +237,14 @@ export default function CheckoutPage() {
           <dl className="tot">
             {discount > 0 && <><div><dt>جمع</dt><dd><Price value={subtotal} /></dd></div>
               <div className="off"><dt>{partner ? `قیمت همکاری (${fa(Math.round(rate * 100))}٪)` : `تخفیف (${fa(Math.round(rate * 100))}٪)`}</dt><dd><Price value={-discount} /></dd></div></>}
-            <div className="sum"><dt>مبلغ قابل پرداخت</dt><dd><Price value={total} /></dd></div>
+            {creditUse > 0 && <><div><dt>{discount > 0 ? "پس از تخفیف" : "جمع"}</dt><dd><Price value={total} /></dd></div>
+              <div className="off"><dt>اعتبار حساب</dt><dd><Price value={-creditUse} /></dd></div></>}
+            <div className="sum"><dt>مبلغ قابل پرداخت</dt><dd><Price value={due} /></dd></div>
           </dl>
+          {signedIn && credit > 0 && (
+            <label className="ckb co-credit"><input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />
+              <span>پرداخت با اعتبار حساب <span className="muted">(موجودی {money(credit)} تومان)</span>{useCredit && credit >= total && <small>اعتبار شما کل مبلغ را پوشش می‌دهد و پرداخت دیگری لازم نیست.</small>}</span></label>
+          )}
         </aside>
 
         <div className="co-steps">
@@ -295,13 +306,13 @@ export default function CheckoutPage() {
 
           <section className="panel">
             {head("روش پرداخت")}
-            <div className="co-pay">
+            {due === 0 && creditUse > 0 ? <p className="note ok"><Icon id="coin" /><span>کل مبلغ با اعتبار حسابتان پرداخت می‌شود و پرداخت دیگری لازم نیست.</span></p> : <div className="co-pay">
               {payOptions.card && <label className={`optn ${method === "card" ? "on" : ""}`}><input type="radio" name="pay" checked={method === "card"} onChange={() => setMethod("card")} /><span className="dot" aria-hidden="true" />
                 <span className="tx"><b>کارت به کارت</b><small>شماره کارت و مبلغ دقیق در مرحله بعد نمایش داده می‌شود. پس از واریز، رسید را همان‌جا ثبت می‌کنید.</small></span></label>}
               {payOptions.crypto && <label className={`optn ${method === "crypto" ? "on" : ""}`}><input type="radio" name="pay" checked={method === "crypto"} onChange={() => setMethod("crypto")} /><span className="dot" aria-hidden="true" />
-                <span className="tx"><b>ارز دیجیتال</b><small>تتر، بیت‌کوین و چند ارز دیگر{method === "crypto" && usdt ? <>؛ حدود <span className="num">{fa(Math.ceil((total / usdt) * 100) / 100)}</span> تتر</> : null}</small></span></label>}
+                <span className="tx"><b>ارز دیجیتال</b><small>تتر، بیت‌کوین و چند ارز دیگر{method === "crypto" && usdt ? <>؛ حدود <span className="num">{fa(Math.ceil((due / usdt) * 100) / 100)}</span> تتر</> : null}</small></span></label>}
               {!payOptions.card && !payOptions.crypto && <p className="note warn"><Icon id="alert" /><span>در حال حاضر هیچ روش پرداختی فعال نیست. لطفاً <Link className="link" href="/contact">با پشتیبانی تماس بگیرید</Link>.</span></p>}
-            </div>
+            </div>}
             <label className="ckb"><input type="checkbox" checked={wantInvoice} onChange={(e) => setWantInvoice(e.target.checked)} /><span>فاکتور رسمی به نام شرکت یا شخص نیاز دارم</span></label>
             {wantInvoice && <LegalForm value={legal} onChange={(v) => { setLegal(v); setBadLegal(""); }} bad={badLegal} />}
           </section>
@@ -327,7 +338,7 @@ export default function CheckoutPage() {
         </div>
       </div>
       <div className="co-bar2" role="region" aria-label="ثبت سفارش">
-        <div><small>مبلغ قابل پرداخت</small><Price value={total} /></div>
+        <div><small>مبلغ قابل پرداخت</small><Price value={due} /></div>
         <button type="button" className="btn btn-main" onClick={submit} disabled={paying} data-busy={paying}>{paying ? "در حال ثبت" : "ثبت سفارش"}</button>
       </div>
     </div>

@@ -149,7 +149,9 @@ export function OrderDetail({ order, now, onPay, paying, onCancel }: { order: Or
           <h2>اقلام سفارش</h2>
           <ul>{order.lines.map((l, i) => <Line key={i} order={order} l={l} />)}</ul>
           <dl className="tot">
-            {order.discount > 0 && <><div><dt>جمع</dt><dd><Price value={order.subtotal} /></dd></div><div className="off"><dt>تخفیف</dt><dd><Price value={-order.discount} /></dd></div></>}
+            {(order.discount > 0 || !!order.credit) && <div><dt>جمع</dt><dd><Price value={order.subtotal} /></dd></div>}
+            {order.discount > 0 && <div className="off"><dt>تخفیف</dt><dd><Price value={-order.discount} /></dd></div>}
+            {!!order.credit && <div className="off"><dt>{over ? "اعتبار حساب (به حساب شما برگشت)" : "اعتبار حساب"}</dt><dd><Price value={-order.credit} /></dd></div>}
             <div className="sum"><dt>{paid ? "مبلغ پرداخت‌شده" : "مبلغ سفارش"}</dt><dd><Price value={order.total} /></dd></div>
             {paid && order.payMethod && order.payMethod in PAY_TITLE && <div><dt>روش پرداخت</dt><dd>{PAY_TITLE[order.payMethod as PayMethod]}</dd></div>}
           </dl>
