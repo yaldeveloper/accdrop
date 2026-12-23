@@ -12,7 +12,7 @@ import { ProductLogo } from "./ui";
 
 const SHOWN = 6;
 
-/** Prices of all plans in stock, set like a departures board: choose a category, the prices flip in, one tap adds to the cart. */
+/** Prices of the plans in stock, set like a departures board: choose a category, the prices flip in, one tap adds to the cart. */
 export function PriceBoard({ rows }: { rows: PriceRow[] }) {
   const { cart, addLine, openCart, notify } = useStore();
   const [shelf, setShelf] = useState<Shelf | null>(null);
@@ -29,7 +29,7 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
   };
   return (
     <section className="sec pb" aria-labelledby="pb-h">
-      <div className="sec-h"><div><h2 id="pb-h">لیست قیمت</h2><p>قیمت همه پلن‌های موجود، به تومان</p></div></div>
+      <div className="sec-h"><div><h2 id="pb-h">لیست قیمت</h2><p>قیمت پلن‌های موجود، به تومان</p></div></div>
       <div className="pb-t" role="group" aria-label="دسته لیست قیمت">
         {[null, ...tabs].map((t) => <button type="button" key={t ?? "all"} aria-pressed={t === shelf} onClick={() => { setShelf(t); setAll(false); }}>{t ? SHELVES[t] : "همه"}</button>)}
       </div>
