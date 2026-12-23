@@ -68,7 +68,7 @@ orders go out by themselves once a wallet is topped up.
 `lib/server/bot/` sells the same catalogue in Telegram with the site's own prices, stock, discount codes and orders: pick a product, share the
 phone number (the account), pay card to card, send the receipt photo. The admin approves it in /admin as usual and the customer is told in
 the bot (`notify.ts`). Turn it on once with `bash deploy/telegram-bot.sh` on the server; `off` removes it. The admin sets premium emoji by
-sending `/emoji` or `/emojipack NAME` to the bot; they need Telegram Premium on the account that owns the bot, else plain emoji show.
+sending `/emoji` or `/emojipack NAME` to the bot, and `/emojilogos` once for the service logos beside products (`logos.ts`); they need Telegram Premium on the account that owns the bot, else plain emoji show.
 
 Logs: `journalctl -u accdrop-sync -u accdrop-deploy -u accdrop-backup -f`. Pages never fetch suppliers or exchange rates themselves (that breaks
 Next.js static rebuilds); `/api/cron/sync` does.

@@ -3,10 +3,14 @@
 //   /emoji                     lists the slots and how each looks now
 //   /emoji cart 🛒              (sent with a premium emoji) uses that emoji for the slot
 //   /emoji cart -              back to the ordinary emoji
+//   /emojilogos                makes the pack of service logos shown beside products (see logos.ts)
 //   /emojipack <pack name>      fills every slot whose ordinary emoji is in that custom-emoji pack (from t.me/addemoji/<name>)
 // They are kept in the settings table (key bot_emoji). BOT_EMOJI in the environment (JSON {"cart": "<custom emoji id>"})
 // is a starting point the panel values override.
+import type { Product } from "@/lib/catalog";
+import { shelfOf } from "@/lib/shelves";
 import { db } from "../db";
+import { logoIds, logoName } from "./logos";
 import { premiumOff, retryPremium, type Button } from "./telegram";
 
 export const SLOTS = {
@@ -53,11 +57,20 @@ export async function saveEmoji(patch: Partial<Record<Slot, string | null>>) {
 
 /** One message's emoji: e("cart") is the premium emoji tag when one is set, else the ordinary emoji. */
 export async function emojiKit() {
-  const ids = premiumOff() ? {} : await emojiIds();
+  const off = premiumOff();
+  const ids = off ? {} : await emojiIds();
+  const logos = off ? {} : await logoIds();
   const e = (s: Slot) => (ids[s] ? `<tg-emoji emoji-id="${ids[s]}">${SLOTS[s]}</tg-emoji>` : SLOTS[s]);
   /** A callback button: with a premium icon when the slot has one, else the ordinary emoji in front of the text. */
   const b = (s: Slot | null, text: string, data: string): Button => ({ text, plain: s ? `${SLOTS[s]} ${text}` : text, icon: s ? ids[s] : undefined, callback_data: data });
   const link = (s: Slot | null, text: string, url: string): Button => ({ text, plain: s ? `${SLOTS[s]} ${text}` : text, icon: s ? ids[s] : undefined, url });
-  return { e, b, link, ids };
+  /** A product's service logo in text, or `otherwise` when there is none. */
+  const logo = (p: Product, otherwise: string = e("star")) => {
+    const id = logos[logoName(p)];
+    return id ? `<tg-emoji emoji-id="${id}">⭐️</tg-emoji>` : otherwise;
+  };
+  /** A product's button: its service logo, else the emoji of its category. */
+  const prod = (p: Product, text: string, data: string): Button => ({ ...b(shelfOf(p), text, data), icon: logos[logoName(p)] ?? ids[shelfOf(p)] });
+  return { e, b, link, ids, logo, prod };
 }
 export type Kit = Awaited<ReturnType<typeof emojiKit>>;

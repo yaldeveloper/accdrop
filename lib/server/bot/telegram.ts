@@ -12,7 +12,7 @@ const base = () => (process.env.ALERT_TELEGRAM_API || "https://api.telegram.org"
 /** `text` is shown next to the custom emoji `icon`; `plain` (text with an ordinary emoji) is shown when custom emoji are off. */
 export type Button = { text: string; plain?: string; icon?: string; callback_data?: string; url?: string };
 export type Keyboard = Button[][];
-type Result<T = unknown> = { ok: boolean; result?: T; description?: string; error_code?: number };
+type Result<T = unknown> = { ok: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } };
 
 const g = globalThis as unknown as { __acc_bot_plain_until?: number };
 /** Custom emoji were refused a moment ago: send plain ones until this time. */
