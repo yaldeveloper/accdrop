@@ -4,6 +4,7 @@
 // edit the text, price or delivery in the admin product panel. Each KP product is imported at most once.
 import type { CatalogPatch } from "@/lib/catalog-sync";
 import type { DeliveryType } from "@/lib/catalog";
+import { duration, fa } from "@/lib/format";
 import { usdtRate } from "./crypto";
 import type { Ext, Slot } from "./sync";
 
@@ -28,6 +29,20 @@ export const sellUsdt = (cost: number) => Math.ceil((cost * 1.38 + 0.3) * 10 - 1
 /** LittleFox names carry warranty codes: «ChatGPT PLUS for 30 days | UPI (W1H)» → «ChatGPT PLUS for 30 days | UPI». */
 const tidy = (n: string) => n.replace(/\s*\((?:W|FW|NW|BH)[A-Z0-9]*\)/g, "").replace(/\s*\|\s*BH\d*D\b/g, "").trim();
 
+/** The supplier's own warranty phrase («ضمانت یک روز», «بدون ضمانت») is a claim of the supplier, not ours: it stays out of titles. */
+const noWarranty = (n: string) => n.replace(/\s*(?:بدون\s+)?ضمانت.*$/u, "").trim();
+/** The duration the supplier's name states («1M», «3 months», «30 D», «۶ ماهه»), as a plan label; undefined when it states none
+ *  (never guessed: «10M tokens» is a size, not months). */
+export function durationLabel(raw: string): string | undefined {
+  const n = raw.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+  const y = /(?<![\d.])(\d+)\s*(?:years?|yr|سال)/i.exec(n);
+  if (y) return Number(y[1]) === 1 ? "یک ساله" : `${fa(y[1])} ساله`;
+  const m = /(?<![\d.])(\d+)\s*(?:months?|mo)\b/i.exec(n) ?? /(?<![\d.])(\d+)\s*ماه/.exec(n) ?? /(?<![\d.])(\d+)\s*M\b(?!\s*tokens?)/.exec(n);
+  if (m) return duration(m[1]);
+  const d = /(?<![\d.])(\d+)\s*(?:days?|D)\b/i.exec(n) ?? /(?<![\d.])(\d+)\s*روز/.exec(n);
+  if (d) return `${fa(d[1])} روزه`;
+}
+
 /** `src` is the supplier ("kp" or "lf"). KP: only what appears after its first read (the shop was built from that list).
  *  LittleFox: everything in stock the first time too, since the shop sold nothing from it yet. */
 export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
@@ -44,7 +59,7 @@ export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[],
   if (!(rate > 0)) return [];
   const out: { slot: Slot; line: string }[] = [];
   for (const e of todo) {
-    const t0 = titleOf(tidy(e.name));
+    const t0 = titleOf(noWarranty(tidy(e.name)));
     const name = t0.name, maker = src === "lf" ? (e.maker || t0.maker).slice(0, 40) : t0.maker;
     const id = `${src}-${e.id}`;
     const t = src === "lf" ? "ready" : typeOf(e);
@@ -53,13 +68,14 @@ export async function importNewProducts(sql: Sql, src: "kp" | "lf", list: Ext[],
       isNew: true,
       product: {
         name, maker, category: categoryOf(e.name), kind: "sub", monogram: name.slice(0, 2).toUpperCase(), etaMinutes: 120,
-        description: `${name}، تحویل توسط تیم اکدراپ`, use: name,
-        includes: ["تحویل توسط تیم", "پشتیبانی بعد از خرید"],
-        plans: { "1": { [t]: toman } }, labels: { "1": name }, axis: "نوع",
+        description: `${name}؛ سفارش شما توسط تیم اک‌دراپ انجام می‌شود.`, use: maker,
+        includes: ["تحویل توسط تیم اک‌دراپ", "پیگیری سفارش در حساب شما"],
+        // The duration only when the supplier's name states it; otherwise the name itself, which the page shows without one.
+        plans: { "1": { [t]: toman } }, labels: { "1": durationLabel(tidy(e.name)) ?? name }, axis: "نوع",
         links: { [`1|${t}`]: { src, id: e.id } },
-        warranty: "گارانتی فعال‌سازی", deliver: "بعد از پرداخت، تیم اکدراپ سفارش را انجام می‌دهد؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
+        deliver: "بعد از پرداخت، تیم اک‌دراپ سفارش شما را انجام می‌دهد و نتیجه را در صفحه سفارش نشان می‌دهد.",
       } as CatalogPatch["product"],
-      content: { slug: id, faName: name, intro: `${name} را با قیمت مناسب از اکدراپ بخر. بعد از پرداخت، تیم ما سفارش را انجام می‌دهد.`, forWho: ["کسانی که این سرویس را لازم دارند"] },
+      content: { slug: id, faName: name, intro: `${name} با قیمت مناسب از اک‌دراپ. بعد از پرداخت، تیم ما سفارش شما را انجام می‌دهد.`, forWho: [] },
     };
     const done = await sql`insert into products (id, data) values (${id}, ${sql.json(patch as never)}) on conflict (id) do nothing returning id`;
     await sql`update supplier_seen set imported = true where src = ${src} and ext_id = ${e.id}`;
