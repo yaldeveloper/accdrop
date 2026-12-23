@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { MAX_QTY, PRODUCTS } from "@/lib/catalog";
+import "@/lib/catalog/source"; // fills the catalogue on the server
 import { db, dbUrl } from "@/lib/server/db";
 import { supplierConfigured, supplierMap } from "@/lib/server/supplier";
 

@@ -10,7 +10,8 @@ import { StoreProvider } from "@/components/store";
 import { AccountProvider } from "@/components/account";
 import { SiteChrome } from "@/components/chrome";
 import { CatalogBoot } from "@/components/catalog-boot";
-import { catalogRate, catalogSupply, loadCatalog } from "@/lib/server/catalog";
+import { loadCatalog } from "@/lib/server/catalog";
+import { publicCatalog } from "@/lib/catalog-sync";
 
 /** Product edits from the admin panel reach static pages within a minute (and instantly via revalidatePath). */
 export const revalidate = 60;
@@ -25,12 +26,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#FFFFFF", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const catalog = await loadCatalog();
+  await loadCatalog();
+  const catalog = publicCatalog();
   return (
     <html lang="fa" dir="rtl">
       <body>
         <Sprites />
-        <CatalogBoot data={catalog} rate={catalogRate()} supply={catalogSupply()}><AccountProvider><StoreProvider><SiteChrome>{children}</SiteChrome></StoreProvider></AccountProvider></CatalogBoot>
+        <CatalogBoot catalog={catalog}><AccountProvider><StoreProvider><SiteChrome>{children}</SiteChrome></StoreProvider></AccountProvider></CatalogBoot>
       </body>
     </html>
   );
