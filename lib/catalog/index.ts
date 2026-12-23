@@ -4,6 +4,7 @@ import { duration, fa } from "../format";
 import { DELIVERY, type DeliveryType, type Months, type Product, type ProductKind } from "./types";
 import { BASE_RATE, planAt } from "./pricing";
 import { KP } from "./products/kp";
+import { KP_MORE } from "./products/kp-more";
 import { IRMARKET } from "./products/irmarket";
 import { DIRECT } from "./products/direct";
 
@@ -11,10 +12,11 @@ export * from "./types";
 export * from "./pricing";
 
 // The other suppliers' catalogues (products/insight.ts, quickdigi.ts, canboso.ts, cryptorefills.ts) are kept but not listed:
-// for now everything is sold from KP AI (plus Telegram Premium, which the admin delivers).
+// for now everything is sold from KP AI. irMarket's catalogue (./products/irmarket.ts) is switched off: add IRMARKET back to
+// ALL_PRODUCTS below (and set IRMARKET_API_KEY) to sell it again.
 /** Every product in catalogue order, including ones hidden from the panel (old orders still need to show them).
  *  PRODUCTS holds only the visible ones. */
-export const ALL_PRODUCTS: Product[] = [...KP, ...IRMARKET, ...DIRECT];
+export const ALL_PRODUCTS: Product[] = [...KP, ...KP_MORE, ...DIRECT];
 // Price every USDT option at the build-time rate; the server reprices at the live rate on every catalogue load.
 for (const p of ALL_PRODUCTS) for (const [k, v] of Object.entries(p.usdt ?? {})) p.plans[k] = planAt(p.plans[k], v, BASE_RATE);
 
