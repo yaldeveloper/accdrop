@@ -103,18 +103,16 @@ await Promise.all([
     await gp.locator(".btn").click(); await page.locator(".cf").waitFor();
     assert.equal(digits(await page.locator(".cf-buy .price").first().innerText()), now);
   }),
-  journey("home: a goal shows its products, and what is left in goes to the cart together", PHONE, async (page) => {
+  journey("home: logos of services in stock fall into the letter, can be added and dragged, and rest when still", DESK, async (page) => {
     await page.goto(BASE);
-    const gk = page.locator(".gk"), goal = gk.locator(".gk-g button"), row = gk.locator(".gk-k li"), total = async () => digits(await gk.locator(".gk-b .price b").innerText());
-    const first = await row.first().innerText();
-    await goal.nth(1).click(); assert.notEqual(await row.first().innerText(), first);
-    const sum = (await row.locator(".price b").allInnerTexts()).map(digits).reduce((a, b) => a + b, 0), count = await row.count();
-    assert.equal(await total(), sum); assert.ok(count > 1);
-    await row.first().locator("button").click();
-    const left = await total(); assert.ok(left < sum);
-    await gk.locator(".gk-b .btn").click(); await page.locator("dialog[open]").waitFor();
-    const cart = JSON.parse(await page.evaluate(() => localStorage.getItem("accdrop-cart"))); assert.equal(cart.length, count - 1);
-    assert.ok((await page.locator("dialog[open]").innerText()).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[^\d]+/g, " ").includes(String(left).replace(/\B(?=(\d{3})+$)/g, " ")), "the cart shows the same total");
+    const bd = page.locator(".bd"), cv = bd.locator("canvas");
+    await bd.scrollIntoViewIfNeeded(); await page.evaluate(() => { const b = document.querySelector(".bd").getBoundingClientRect(); scrollBy(0, b.top - 80); });
+    const still = async () => { for (let a = await cv.screenshot(), i = 0; i < 60; i++) { await page.waitForTimeout(400); const b = await cv.screenshot(); if (a.equals(b)) return b; a = b; } throw new Error("the pile never rests"); };
+    await page.waitForTimeout(6500);
+    const first = await still(), box = await cv.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3); const second = await still(); assert.ok(!first.equals(second), "a click drops one more");
+    const at = [box.x + box.width - 60, box.y + box.height - 40]; await page.mouse.move(...at); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 8 }); await page.mouse.up();
+    assert.ok(!second.equals(await still()), "dragging moves the pile");
   }),
   journey("footer: its links work and it opens the support chat", DESK, async (page) => {
     await page.goto(`${BASE}/faq`);
