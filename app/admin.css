@@ -8,8 +8,8 @@
   --max:1280px;--ease:cubic-bezier(.2,.7,.1,1);
 }
 .adm-root .wrap{max-width:var(--max);margin:0 auto;padding:0 40px}
-.adm-root .en{direction:ltr;unicode-bidi:isolate;font-family:"Inter Variable",Inter,ui-sans-serif,system-ui,sans-serif}
-.adm-root .num{font-variant-numeric:tabular-nums}
+.adm-root .en{direction:ltr;unicode-bidi:isolate;font-family:"Estedad Variable",ui-sans-serif,system-ui,sans-serif}
+.adm-root .num{}
 .adm-root .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .adm-root svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 .adm-root .btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;height:52px;padding:0 28px;font-size:14px;font-weight:500;letter-spacing:.01em;border-radius:2px;transition:background .3s var(--ease),color .3s,border-color .3s;white-space:nowrap}
@@ -26,7 +26,7 @@
 .adm-root .res button:last-child{border-bottom:0}
 .adm-root .res button:hover,.adm-root .res button.act{background:var(--ink-2)}
 .adm-root .res .p{margin-inline-start:auto;font-size:13px;color:var(--gray-d)}
-.adm-root .mono{width:48px;height:48px;border:1px solid var(--hair-2);display:grid;place-items:center;font-family:"Inter Variable",Inter,sans-serif;font-weight:500;font-size:13px;letter-spacing:.02em;flex:none;direction:ltr}
+.adm-root .mono{width:48px;height:48px;border:1px solid var(--hair-2);display:grid;place-items:center;font-family:"Estedad Variable",sans-serif;font-weight:500;font-size:13px;letter-spacing:.02em;flex:none;direction:ltr}
 .adm-root .muted{color:var(--gray-d)}
 .adm-root .index{border-top:1px solid var(--hair-l2)}
 .adm-root .row{display:grid;grid-template-columns:56px 1.6fr 1.2fr 1fr 180px 40px;gap:24px;align-items:center;min-height:108px;border-bottom:1px solid var(--hair-l);cursor:pointer;position:relative;transition:padding .45s var(--ease)}
@@ -34,7 +34,7 @@
 .adm-root .row:hover::before{transform:scaleY(1)}
 .adm-root .row>*{position:relative;z-index:1}
 .adm-root .row:hover{padding:0 16px}
-.adm-root .row .n{font-family:"Inter Variable",Inter,sans-serif;font-size:12px;color:var(--gray);direction:ltr;text-align:right}
+.adm-root .row .n{font-family:"Estedad Variable",sans-serif;font-size:12px;color:var(--gray);direction:ltr;text-align:right}
 .adm-root .stock{display:flex;justify-content:space-between;font-size:12px;color:var(--gray-d);margin-bottom:10px}
 .adm-root .next{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;margin-top:72px;padding-top:32px;border-top:1px solid var(--hair)}
 .adm-root .next form{display:flex;gap:0;border-bottom:1px solid var(--hair-2);min-width:min(380px,100%)}
@@ -52,10 +52,10 @@
 .adm-root .fld input{background:none;border:0;border-bottom:1px solid var(--hair-2);padding:10px 0;font-size:17px;outline:0;transition:border-color .3s}
 .adm-root .fld input:focus{border-color:var(--paper)}
 .adm-root .fld input.bad{border-color:#B92C2C}
-.adm-root .fld input.ltr{direction:ltr;text-align:right;font-family:"Inter Variable",Inter,sans-serif}
+.adm-root .fld input.ltr{direction:ltr;text-align:right;font-family:"Estedad Variable",sans-serif}
 .adm-root .fld small{font-size:12px;color:var(--gray)}
 .adm-root .lines{border-top:1px solid var(--hair)}
-.adm-root .code{display:inline-block;margin-top:24px;font-family:"Inter Variable",Inter,sans-serif;letter-spacing:.2em;font-size:15px;border:1px solid var(--hair-2);padding:10px 18px}
+.adm-root .code{display:inline-block;margin-top:24px;font-family:"Estedad Variable",sans-serif;letter-spacing:.2em;font-size:15px;border:1px solid var(--hair-2);padding:10px 18px}
 
 @media (max-width:1060px){
   .adm-root .wrap{padding:0 28px}
@@ -198,7 +198,7 @@
 .adm-root .adm-actions .btn{height:44px;padding:0 20px}
 .adm-root .adm .fld textarea,.adm-root .adm .fld select{background:var(--ink-1);border:1px solid var(--hair-2);border-radius:10px;padding:10px 12px;font:inherit;color:inherit;outline:0;width:100%}
 .adm-root .adm .fld select{height:44px}
-.adm-root .adm .fld textarea.ltr{direction:ltr;font-family:"Inter Variable",Inter,monospace}
+.adm-root .adm .fld textarea.ltr{direction:ltr;font-family:"Estedad Variable",monospace}
 .adm-root .adm-form{display:grid;gap:18px;max-width:560px}
 .adm-root .adm-row{grid-template-columns:repeat(3,minmax(0,1fr)) auto;max-width:none;align-items:end}
 .adm-root .adm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}

@@ -95,8 +95,9 @@ export default function TransferPage() {
 
   return (
     <div className="wrap narrow pay2">
-      <Crumbs items={[["سفارش‌ها", "/account/orders"], [code, `/orders/${code}`], ["پرداخت"]]} />
-      <header className="pg-h"><h1>پرداخت سفارش</h1><p>سفارش <bdi className="en">{code}</bdi> ثبت شد. برای تکمیل آن، مبلغ زیر را واریز و رسید را ثبت کنید.</p></header>
+      <header className="band">
+        <Crumbs items={[["سفارش‌ها", "/account/orders"], [code, `/orders/${code}`], ["پرداخت"]]} />
+        <h1>پرداخت سفارش</h1><p>سفارش <bdi className="en">{code}</bdi> ثبت شد. برای تکمیل آن، مبلغ زیر را واریز و رسید را ثبت کنید.</p></header>
       {d.transfer?.rejected && <p className="note bad" role="alert"><Icon id="alert" /><span><b>رسید قبلی تأیید نشد:</b> {d.transfer.rejected}. لطفاً رسید درست را دوباره ثبت کنید یا به پشتیبانی پیام دهید.</span></p>}
 
       <section className="panel">

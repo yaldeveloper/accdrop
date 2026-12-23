@@ -6,7 +6,7 @@ Website for **accdrop.ir**: a curated, premium store for AI subscriptions and pr
 - Next.js (App Router) + React + TypeScript
 - Plain CSS design system: tokens and shared components in `app/ui.css`, shop pages in `app/shop.css`, checkout, orders and
   account in `app/flow.css`. `app/admin.css` is for the admin panel only (scoped to `.adm-root`, in a lower cascade layer)
-- Self-hosted fonts via Fontsource (Vazirmatn + Inter), so the site does not depend on Google Fonts from Iran
+- Self-hosted fonts via Fontsource (Estedad), so the site does not depend on Google Fonts from Iran
 
 ## Run
 ```bash

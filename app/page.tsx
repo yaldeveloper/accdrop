@@ -6,10 +6,8 @@ import { fa } from "@/lib/format";
 import { shelfOf, shelves, SHELF_ICON, type Shelf } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
-import { Icon } from "@/components/brand";
+import { Icon, Pixels } from "@/components/brand";
 import { ProductGrid } from "@/components/product-card";
-import { cardHref, nameOf } from "@/lib/cards";
-import { ProductLogo } from "@/components/ui";
 import { TrackList } from "@/components/track";
 
 export const revalidate = 60;
@@ -18,16 +16,14 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/** Curated order for the shortcuts and, until there are enough real sales to rank, for the first products. */
+/** Curated order of the first products until there are enough real sales to rank. */
 const PICKS = ["chatgpt", "gemini", "claude-pro-renew", "canva-pro", "capcut", "spotify", "tgpremium", "perplexity", "linkedin", "microsoft-365", "duolingo", "itunes-us"];
-const SHORT: Record<string, string> = { chatgpt: "ChatGPT", gemini: "Gemini", "claude-pro-renew": "Claude", "canva-pro": "Canva", capcut: "CapCut", spotify: "Spotify", tgpremium: "Telegram", "microsoft-365": "Microsoft", duolingo: "Duolingo", linkedin: "LinkedIn", perplexity: "Perplexity" };
 
 export default async function Home() {
   await loadCatalog();
   const all = listed();
   const open = all.filter((p) => !familySoldOut(p));
   const byId = (ids: string[]) => ids.map((id) => open.find((p) => brandOf(p) === id)).filter((p): p is Product => !!p);
-  const quick = byId(PICKS).slice(0, 6);
   const sold = byId(await popularIds());
   const ranked = sold.length >= 4;
   const top = [...new Set([...(ranked ? sold : byId(PICKS)), ...open])].slice(0, 8);
@@ -44,25 +40,15 @@ export default async function Home() {
   return (
     <main className="home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <section className="hero4" aria-labelledby="h1">
+        <div className="wrap">
+          <h1 id="h1">اشتراک جهانی،<br />پرداخت ایرانی</h1>
+          <p>خرید و تمدید سرویس‌های محبوب، با تومان</p>
+          <Link className="btn btn-dark" href="/services">مشاهده سرویس‌ها</Link>
+          <Pixels />
+        </div>
+      </section>
       <div className="wrap">
-        <section className="hero3 on-dark" aria-labelledby="h1">
-          <div className="hero3-t">
-            <h1 id="h1">اشتراک‌های جهانی،<br />پرداخت ایرانی</h1>
-            <p>خرید و تمدید اشتراک سرویس‌های محبوب با پرداخت تومانی</p>
-            <Link className="btn btn-main" href="/services">مشاهده سرویس‌ها</Link>
-          </div>
-          <div className="hero3-v" aria-hidden="true">
-            {/* The three drops of the AccDrop logo, each carrying a real product. */}
-            {quick.slice(0, 3).map((p) => <span key={p.id}><ProductLogo id={p.id} size={100} /></span>)}
-          </div>
-        </section>
-
-        <nav className="quick" aria-label="دسترسی سریع به سرویس‌ها">
-          <ul>{quick.map((p) => (
-            <li key={p.id}><Link href={cardHref(p)}><ProductLogo id={p.id} size={52} /><span className="en">{SHORT[p.id] ?? nameOf(p)}</span></Link></li>
-          ))}</ul>
-        </nav>
-
         <section className="sec sec-first" aria-labelledby="top-h">
           <div className="sec-h">
             <div><h2 id="top-h">{ranked ? "محبوب‌ترین اشتراک‌ها" : "پیشنهاد اک‌دراپ"}</h2>{ranked && <p>بر اساس سفارش‌های ۹۰ روز گذشته</p>}</div>

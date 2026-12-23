@@ -24,8 +24,7 @@ export default async function ServicesPage() {
   const popular = await popularIds();
   return (
     <main className="wrap cat-pg">
-      <Crumbs items={[["سرویس‌ها"]]} />
-      <h1>همه سرویس‌ها</h1>
+      <header className="band"><Crumbs items={[["سرویس‌ها"]]} /><h1>همه سرویس‌ها</h1></header>
       <Suspense fallback={<ServiceBrowserShell popular={popular} />}><ServiceBrowser popular={popular} /></Suspense>
     </main>
   );

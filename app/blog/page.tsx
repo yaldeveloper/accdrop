@@ -18,8 +18,9 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const list = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
   return (
     <main className="wrap bl">
-      <Crumbs items={[["بلاگ"]]} />
-      <header className="pg-h"><h1>راهنمای خرید و مقایسه</h1><p>مطالبی برای انتخاب آگاهانه سرویس‌های هوش مصنوعی و ابزارهای دیجیتال.</p></header>
+      <header className="band">
+        <Crumbs items={[["بلاگ"]]} />
+        <h1>راهنمای خرید و مقایسه</h1><p>مطالبی برای انتخاب آگاهانه سرویس‌های هوش مصنوعی و ابزارهای دیجیتال.</p></header>
       {tags.length > 1 && <nav className="chips" aria-label="موضوع‌ها"><Link href="/blog" className={!tag ? "on" : ""} aria-current={!tag ? "page" : undefined}>همه</Link>
         {tags.map((t) => <Link key={t} href={`/blog?tag=${encodeURIComponent(t)}`} className={tag === t ? "on" : ""} aria-current={tag === t ? "page" : undefined}>{t}</Link>)}</nav>}
       {!list.length ? <EmptyState icon="book" title="مطلبی در این موضوع نیست"><Link className="btn btn-line" href="/blog">همه مطالب</Link></EmptyState>
