@@ -1,5 +1,8 @@
 // Finding a service: Persian and English names, common misspellings and what people need it for.
-import { CATEGORIES, PRODUCTS, listed, minPrice, familySoldOut, type Category, type Product } from "./catalog";
+import { CATEGORIES, PRODUCTS, brandOf, listed, familySoldOut, variantsOf, isOut, planKeys, soldOut, type Product } from "./catalog";
+import { SHELVES, shelfOf, type Shelf } from "./shelves";
+import { cardPrice } from "./versions";
+import { wayOf, type Way } from "./terms";
 
 /** Lower-case, unify Arabic/Persian letters and digits, drop spaces, ZWNJ and punctuation. */
 export function norm(s: string) {
@@ -28,21 +31,21 @@ const ALIASES: Record<string, string[]> = {
   coursera: ["کورسرا", "coursera"],
   "microsoft-365": ["مایکروسافت", "آفیس", "ورد", "اکسل", "office", "microsoft"],
   linkedin: ["لینکدین", "لینکداین", "کاریابی"],
-  duolingo: ["دولینگو", "دوولینگو", "زبان انگلیسی", "یادگیری زبان"],
+  duolingo: ["دولینگو", "دوولینگو", "دولینگو سوپر", "زبان انگلیسی", "یادگیری زبان"],
+  "claude-pro-renew": ["کلود", "کلاود", "کلاد", "claude", "انتروپیک"],
+  "canva-pro": ["کانوا", "کنوا", "کانوا پرو", "طراحی پوستر"],
+  "capcut-trial": ["کپ کات", "کپکات"],
+  gamma: ["گاما", "اسلاید", "پاورپوینت", "ارائه"],
+  tidal: ["تایدال", "تیدال"],
+  expressvpn: ["اکسپرس", "وی پی ان", "فیلترشکن", "vpn"],
+  surfshark: ["سرف شارک", "سورف شارک", "وی پی ان", "فیلترشکن", "vpn"],
+  "hma-vpn": ["اچ ام ای", "وی پی ان", "فیلترشکن", "vpn"],
+  windscribe: ["ویندسکرایب", "وی پی ان", "فیلترشکن", "vpn"],
+  tgpremium: ["تلگرام", "تلگرام پریمیوم", "پریمیوم تلگرام"],
+  "itunes-us": ["آیتیونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
+  "itunes-uk": ["آیتیونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
+  "itunes-tr": ["آیتیونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
 };
-
-/** Plain needs mapped to services, for the «what is it for» chips. */
-export const NEEDS: { label: string; ids: string[] }[] = [
-  { label: "نوشتن و ترجمه", ids: ["chatgpt", "gemini"] },
-  { label: "برنامه‌نویسی", ids: ["chatgpt", "gemini"] },
-  { label: "طراحی و سایت", ids: ["canva-pro", "capcut"] },
-  { label: "ساخت ویدیو", ids: ["capcut", "gemini"] },
-  { label: "تحقیق و گزارش", ids: ["perplexity", "chatgpt", "gamma"] },
-  { label: "آفیس و ویندوز", ids: ["microsoft-365", "windows-pro", "zoom-pro"] },
-  { label: "موزیک و فیلم", ids: ["spotify", "netflix", "youtube-premium"] },
-  { label: "یادگیری زبان", ids: ["duolingo"] },
-  { label: "کار و رزومه", ids: ["linkedin", "coursera"] },
-];
 
 type Ix = { key: string; name: string; alias: string[]; text: string };
 const cache = new Map<string, Ix>();
@@ -55,7 +58,7 @@ function ixOf(p: Product): Ix {
     key,
     name: norm(`${p.name} ${p.maker} ${p.id} ${p.tier ?? ""}`),
     alias: (ALIASES[p.id] ?? ALIASES[p.family ?? ""] ?? []).map(norm),
-    text: norm(`${p.description} ${p.use} ${p.includes.join(" ")} ${CATEGORIES[p.category]}`),
+    text: norm(`${p.description} ${p.use} ${p.includes.join(" ")} ${CATEGORIES[p.category]} ${SHELVES[shelfOf(p)]}`),
   };
   cache.set(p.id, ix);
   return ix;
@@ -72,25 +75,62 @@ export function score(p: Product, query: string) {
   return 0;
 }
 
-export function searchProducts(query: string) {
-  return PRODUCTS.map((p, i) => ({ p, s: score(p, query), i }))
-    .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s || a.i - b.i)
-    .map((x) => x.p);
+/** Edits between two short words, stopping early: enough to forgive one or two mistyped letters. */
+function distance(a: string, b: string) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+/** Used only when nothing matches exactly: «چت چی پی تی», «gemeni», «spotfy». */
+function fuzzy(p: Product, q: string) {
+  if (q.length < 4) return 0;
+  const allow = q.length > 6 ? 2 : 1;
+  const names = [...p.name.split(" "), p.name, p.maker].map(norm).concat(ixOf(p).alias);
+  return names.some((n) => n.length > 3 && distance(q, n) <= allow) ? 10 : 0;
 }
 
-export type SortKey = "featured" | "cheap" | "fast";
-export const SORTS: Partial<Record<SortKey, string>> = { featured: "پیشنهاد ما", cheap: "ارزان‌ترین" };
-
-export function browse(opts: { cat: "all" | Category; query: string; sort: SortKey; instant: boolean; need?: string }) {
-  const need = NEEDS.find((n) => n.label === opts.need);
-  let list = opts.query.trim() ? searchProducts(opts.query) : listed();
-  if (opts.cat !== "all") list = list.filter((p) => p.category === opts.cat);
-  if (opts.instant) list = list.filter((p) => p.etaMinutes === 0);
-  if (need) list = need.ids.map((id) => list.find((p) => p.id === id)).filter((p): p is Product => !!p);
-  if (opts.sort === "cheap") list.sort((a, b) => minPrice(a) - minPrice(b));
-  if (opts.sort === "fast") list.sort((a, b) => a.etaMinutes - b.etaMinutes);
-  return [...list].sort((a, b) => Number(familySoldOut(a)) - Number(familySoldOut(b))); // sold-out services go last (stable)
+/** Best matches first, one result per family: the family's main product, unless the query names one of its versions. */
+export function searchProducts(query: string): Product[] {
+  const q = norm(query);
+  const rank = (f: (p: Product) => number) => PRODUCTS.map((p, i) => ({ p, s: f(p), i })).filter((x) => x.s > 0);
+  let hits = rank((p) => score(p, query));
+  if (!hits.length && q) hits = rank((p) => fuzzy(p, q));
+  const best = new Map<string, (typeof hits)[number]>();
+  for (const h of hits) {
+    const old = best.get(brandOf(h.p));
+    if (!old || h.s > old.s || (h.s === old.s && !h.p.family && old.p.family)) best.set(brandOf(h.p), h);
+  }
+  return [...best.values()].sort((a, b) => Number(familySoldOut(a.p)) - Number(familySoldOut(b.p)) || b.s - a.s || a.i - b.i).map((x) => x.p);
 }
 
-export const countIn = (cat: "all" | Category) => (cat === "all" ? listed().length : listed().filter((p) => p.category === cat).length);
+export type SortKey = "featured" | "popular" | "cheap" | "dear";
+export const SORTS: Record<SortKey, string> = { featured: "پیشنهاد اک‌دراپ", popular: "پرفروش‌ترین", cheap: "ارزان‌ترین", dear: "گران‌ترین" };
+
+export type Filters = { q: string; shelf: Shelf | null; stock: boolean; min: number; max: number; way: Way | null; sort: SortKey };
+export const NO_FILTERS: Filters = { q: "", shelf: null, stock: false, min: 0, max: 0, way: null, sort: "featured" };
+
+/** Prices of a family's options, narrowed to one way of getting it and to what is in stock (all of them when nothing is). */
+function pricesOf(p: Product, way: Way | null) {
+  const all = variantsOf(p).flatMap((v) => planKeys(v).flatMap((m) => Object.entries(v.plans[m] ?? {})
+    .filter(([t]) => !way || wayOf(v, t as never) === way).map(([t, x]) => ({ x: x as number, out: soldOut(v) || isOut(v, m, t) }))));
+  const open = all.filter((a) => !a.out);
+  return (open.length ? open : all).map((a) => a.x);
+}
+
+/** The catalog page's list. `popular` is the order of real sales, best first (empty when there are too few to rank). */
+export function browse(f: Filters, popular: string[] = []): Product[] {
+  let list = f.q.trim() ? searchProducts(f.q) : listed();
+  if (f.shelf) list = list.filter((p) => shelfOf(p) === f.shelf);
+  if (f.stock) list = list.filter((p) => !familySoldOut(p));
+  if (f.way || f.min || f.max) list = list.filter((p) => pricesOf(p, f.way).some((x) => x >= f.min && (!f.max || x <= f.max)));
+  const rank = (p: Product) => { const i = popular.indexOf(brandOf(p)); return i < 0 ? popular.length : i; };
+  const by: Record<SortKey, ((a: Product, b: Product) => number) | null> = {
+    featured: null, popular: (a, b) => rank(a) - rank(b), cheap: (a, b) => cardPrice(a).price - cardPrice(b).price, dear: (a, b) => cardPrice(b).price - cardPrice(a).price };
+  const cmp = by[f.sort];
+  list = cmp ? [...list].sort(cmp) : list;
+  return [...list].sort((a, b) => Number(familySoldOut(a)) - Number(familySoldOut(b))); // what can't be bought goes last (stable)
+}
