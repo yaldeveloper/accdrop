@@ -10,6 +10,9 @@ import { supplyLine } from "./supplier";
 import { orderAlert } from "./alerts";
 import { createTicket } from "./tickets";
 
+/** Tells the customer on Telegram, if they use the shop bot (loaded lazily: the bot imports this file). */
+const notify = (code: string) => { void import("./bot/notify").then((m) => m.notifyOrder(code)).catch(() => {}); };
+
 type Sql = Awaited<ReturnType<typeof db>>;
 const ms = (d: Date | null) => (d ? new Date(d).getTime() : null);
 
@@ -188,6 +191,7 @@ export async function submitTransfer(code: string, mobile: string, t: Partial<Tr
     ref ? `شماره پیگیری: ${ref}` : "", receipt ? "تصویر رسید پیوست شده" : "",
     "واریز را در حساب بانکی چک کن و در پنل تأیید یا رد کن.",
   ].filter(Boolean));
+  if ("ok" in res) notify(code);
   return res;
 }
 
@@ -206,6 +210,7 @@ export async function reviewTransfer(code: string, ok: boolean, reason = "") {
   if (ok) { await markPaid(code, `C2C-${o.transfer?.ref ?? code}`, o.transfer?.last4 ? `****${o.transfer.last4}` : undefined); return true; }
   await sql`update orders set status = 'pending', transfer = ${sql.json({ ...(o.transfer ?? {}), rejected: reason.slice(0, 300) || "واریز پیدا نشد", rejectedAt: new Date().toISOString() })}
     where code = ${code} and status = 'review'`;
+  notify(code);
   return true;
 }
 
@@ -216,6 +221,7 @@ async function markPaid(code: string, refId: string, cardPan?: string) {
   if (!r.length) return;
   if (r[0].discount_code) await sql`update discounts set uses = uses + 1 where code = ${r[0].discount_code}`;
   await fulfilInstant(sql, code);
+  notify(code);
 }
 
 /** Hands out gift codes from stock for every paid line that is waiting for one. Completes orders that need nothing else. */
@@ -254,7 +260,7 @@ export async function fulfilInstant(sql: Sql, onlyOrder?: string) {
       ]);
     }
   }
-  for (const code of touched) await completeIfDelivered(sql, code);
+  for (const code of touched) { await completeIfDelivered(sql, code); if (code !== onlyOrder) notify(code); }
 }
 
 /**
@@ -375,6 +381,7 @@ export async function adminUpdateOrder(code: string, patch: { status?: OrderStat
       await sql`update orders set status = ${patch.status} where code = ${code}`;
     }
   }
+  notify(code);
   return true;
 }
 

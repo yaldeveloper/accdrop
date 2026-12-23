@@ -240,6 +240,24 @@ create table if not exists settings (
   value jsonb not null,
   updated_at timestamptz not null default now()
 );
+-- Telegram shop bot (lib/server/bot): one row per private chat, linked to an account once the customer shares their number.
+create table if not exists bot_chats (
+  chat_id bigint primary key,
+  tg_user bigint not null,
+  mobile text references users(mobile),
+  name text not null default '',
+  username text not null default '',
+  state jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists bot_chats_mobile on bot_chats(mobile);
+-- The last order state each customer was told about on Telegram, so each one is sent once.
+create table if not exists bot_order_notes (
+  order_code text primary key references orders(code) on delete cascade,
+  sig text not null,
+  at timestamptz not null default now()
+);
 `;
 
 /** The SQL client, after making sure the tables exist. */
