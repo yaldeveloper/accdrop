@@ -211,7 +211,7 @@
 
 /* ---------- where the lime header runs on into the page ---------- */
 @media (max-width:1023px){.acct{padding-top:0!important}.acct-side{background:var(--brand);margin-inline:calc(-1*var(--gut));padding-inline:var(--gut)}.acct-nav{border:0}.acct-nav>*{color:var(--text)}.acct-nav .on{background:var(--dark);color:#fff;border-color:var(--dark)}}
-#content:has(.auth){background:var(--brand)}#content:has(.auth)+.ft2{margin-top:0}
+#content:has(.auth){background:var(--brand)}#content:has(.auth)+.ft2{margin-top:0}#content:has(.auth)+.ft2 .ft-edge{background:var(--brand)}
 .auth{padding-block:20px 48px!important}.auth .panel{border:var(--rule);padding:20px}.auth>p{color:var(--text)}
 .auth h1{font-size:34px}
 @media (min-width:768px){.auth{padding-block:56px 88px!important}.auth .panel{padding:32px}}

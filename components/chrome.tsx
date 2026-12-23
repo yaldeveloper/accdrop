@@ -8,6 +8,7 @@ import { fa } from "@/lib/format";
 import { Icon, Wordmark } from "./brand";
 import { ChatWidget, openChat } from "./chat";
 import { CartDrawer } from "./cart";
+import { Footer } from "./footer";
 import { SearchDialog } from "./search";
 import { useAccount } from "./account";
 import { useStore } from "./store";
@@ -108,42 +109,6 @@ function BottomNav() {
       {item("/account/orders", "receipt", "سفارش‌ها", orders)}
       {item(user ? "/account" : "/login", "user", user ? "حساب من" : "ورود", !orders && (path.startsWith("/account") || path === "/login"))}
     </nav>
-  );
-}
-
-const SOCIAL = { telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "", instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "" };
-
-function Footer() {
-  const { pay } = useAccount();
-  if (usePathname().startsWith("/admin")) return null;
-  return (
-    <footer className="ft2 on-dark">
-      <div className="wrap">
-        <div className="ft-top">
-          <div className="ft-about">
-            <Wordmark />
-            <p>فروشگاه اشتراک، اکانت و گیفت کارت سرویس‌های بین‌المللی با پرداخت تومانی.</p>
-            <button type="button" className="btn ft-chat" onClick={openChat}><Icon id="chat" />گفتگو با پشتیبانی</button>
-            <small>هر روز، ۹ صبح تا ۱۲ شب</small>
-          </div>
-          <nav aria-label="دسته‌بندی سرویس‌ها"><h2>سرویس‌ها</h2><ul>{shelves().map((s) => <li key={s.key}><Link href={`/services?c=${s.key}`}>{s.title}</Link></li>)}</ul></nav>
-          <nav aria-label="خدمات مشتریان"><h2>خدمات مشتریان</h2><ul>
-            <li><Link href="/account/orders">پیگیری سفارش</Link></li><li><Link href="/guarantee">گارانتی و بازگشت وجه</Link></li>
-            <li><Link href="/faq">سؤالات متداول</Link></li><li><Link href="/contact">تماس با ما</Link></li></ul></nav>
-          <nav aria-label="اک‌دراپ"><h2>اک‌دراپ</h2><ul>
-            <li><Link href="/about">درباره ما</Link></li><li><Link href="/blog">بلاگ</Link></li><li><Link href="/reseller">همکاری در فروش</Link></li>
-            <li><Link href="/terms">قوانین و مقررات</Link></li><li><Link href="/privacy">حریم خصوصی</Link></li></ul></nav>
-        </div>
-        <div className="ft-end">
-          <span>© ۱۴۰۵ اک‌دراپ</span>
-          <span>پرداخت: کارت به کارت{pay.crypto ? "، ارز دیجیتال" : ""}</span>
-          <span className="ft-soc">
-            <a className="en" href="mailto:hello@accdrop.ir">hello@accdrop.ir</a>
-            {SOCIAL.telegram && <a href={SOCIAL.telegram} rel="noopener">تلگرام</a>}{SOCIAL.instagram && <a href={SOCIAL.instagram} rel="noopener">اینستاگرام</a>}
-          </span>
-        </div>
-      </div>
-    </footer>
   );
 }
 
