@@ -6,14 +6,13 @@ import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
 import { heroSlides } from "@/lib/hero";
 import { logoOf } from "@/lib/logos";
-import { priceList } from "@/lib/price-list";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
+import { BrandDrop } from "@/components/brand-drop";
 import { GiftPicker } from "@/components/gift-picker";
 import { HeroWall } from "@/components/hero-wall";
-import { PriceBoard } from "@/components/price-board";
 import { ProductGrid } from "@/components/product-card";
 import { ProductLogo } from "@/components/ui";
 import { untimed } from "@/lib/terms";
@@ -43,6 +42,7 @@ export default async function Home() {
     const items = titled.filter((p) => shelfOf(p) === c.key);
     return { ...c, from: items.length ? Math.min(...items.map((p) => cardPrice(p).price)) : null, marks: items.filter((p, i) => logoOf(p) && items.findIndex((x) => logoOf(x) === logoOf(p)) === i).slice(0, 3) };
   });
+  const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
   const gifts = open.filter((p) => kindOf(p) === "gift");
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[0], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = { "@context": "https://schema.org", "@graph": [
@@ -77,8 +77,11 @@ export default async function Home() {
 
         {gifts.length > 0 && <GiftPicker ids={gifts.map((p) => p.id)} />}
 
-        <PriceBoard rows={priceList(open)} />
+      </div>
 
+      <BrandDrop logos={logos} />
+
+      <div className="wrap">
         <section className="sec trust trust-lime" aria-labelledby="t-h">
           <h2 id="t-h">خرید از اک‌دراپ چگونه انجام می‌شود؟</h2>
           <ol>

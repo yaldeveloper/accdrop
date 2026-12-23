@@ -103,18 +103,16 @@ await Promise.all([
     await gp.locator(".btn").click(); await page.locator(".cf").waitFor();
     assert.equal(digits(await page.locator(".cf-buy .price").first().innerText()), now);
   }),
-  journey("home: the price list filters by category, opens fully and adds the exact plan to the cart", PHONE, async (page) => {
+  journey("home: logos of services in stock fall into the letter, can be added and dragged, and rest when still", DESK, async (page) => {
     await page.goto(BASE);
-    const pb = page.locator(".pb"), rows = pb.locator(".pb-l li"), tab = pb.locator(".pb-t button");
-    const some = await rows.count(); await pb.locator(".pb-m").click(); const every = await rows.count(); assert.ok(every > some, `${some} → ${every}`);
-    await tab.nth(1).click(); assert.ok((await tab.nth(1).getAttribute("aria-pressed")) === "true" && (await rows.count()) < every);
-    const price = digits(await rows.first().locator(".pb-p .sr").innerText()), href = await rows.first().locator("a").getAttribute("href");
-    await rows.first().locator("button").click(); await rows.first().locator("button.on").waitFor();
-    const [line] = JSON.parse(await page.evaluate(() => localStorage.getItem("accdrop-cart")));
-    assert.ok(href.includes(`plan=${line.plan}&type=${line.type}`), `${href} is the line in the cart`);
-    await rows.first().locator("button").click(); await page.locator("dialog[open]").waitFor(); await page.keyboard.press("Escape");
-    await rows.first().locator("a").click(); await page.locator(".cf").waitFor();
-    assert.equal(digits(await page.locator(".cf-buy .price b").first().innerText()), price, "the board's price is the product page's price");
+    const bd = page.locator(".bd"), cv = bd.locator("canvas");
+    await bd.scrollIntoViewIfNeeded(); await page.evaluate(() => { const b = document.querySelector(".bd").getBoundingClientRect(); scrollBy(0, b.top - 80); });
+    const still = async () => { for (let a = await cv.screenshot(), i = 0; i < 60; i++) { await page.waitForTimeout(400); const b = await cv.screenshot(); if (a.equals(b)) return b; a = b; } throw new Error("the pile never rests"); };
+    await page.waitForTimeout(6500);
+    const first = await still(), box = await cv.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3); const second = await still(); assert.ok(!first.equals(second), "a click drops one more");
+    const at = [box.x + box.width - 60, box.y + box.height - 40]; await page.mouse.move(...at); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 8 }); await page.mouse.up();
+    assert.ok(!second.equals(await still()), "dragging moves the pile");
   }),
   journey("footer: its links work and it opens the support chat", DESK, async (page) => {
     await page.goto(`${BASE}/faq`);
