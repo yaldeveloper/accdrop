@@ -1,0 +1,63 @@
+// Publishes products KP starts selling after the first read of its list, with generic text, so the shop keeps up with KP
+// without anyone adding them by hand. They are hand-delivered (the admin orders them in KP's panel with the customer's
+// details), priced once at cost + ~38% at the current Tether rate, and follow KP's stock through a link (Product.links);
+// edit the text, price or delivery in the admin product panel. Each KP product is imported at most once.
+import type { CatalogPatch } from "@/lib/catalog-sync";
+import type { DeliveryType } from "@/lib/catalog";
+import { usdtRate } from "./crypto";
+import type { Ext, Slot } from "./sync";
+
+type Sql = Awaited<ReturnType<typeof import("./db").db>>;
+
+const strip = (s: string) => s.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, "").replace(/\s+/g, " ").trim();
+/** «🧠 هوش مصنوعی ❤️GEMINI PRO — Gemini Pro 3 Months» → name «Gemini Pro 3 Months», brand «GEMINI PRO». */
+export function titleOf(raw: string): { name: string; maker: string } {
+  const parts = raw.split(/\s[—–-]\s/);
+  const tail = strip(parts[parts.length - 1]) || strip(raw);
+  const head = strip(parts.length > 1 ? parts[parts.length - 2] : "").replace(/^(AI|هوش مصنوعی|VPN)\s+/i, "").replace(/^(AI|هوش مصنوعی|VPN)\s+/i, "").trim();
+  const first = head.split(" ")[0]?.toLowerCase() ?? "";
+  // The part after the dash is often just «1 month»: keep the brand in front unless the tail already names it.
+  const name = !head || tail.toLowerCase().includes(first) ? tail : `${head} ${tail}`;
+  return { name: name.slice(0, 80), maker: (head || tail.split(" ")[0]).slice(0, 40) };
+}
+export const typeOf = (e: Ext): DeliveryType => (e.note === "needs_info" ? (/@|username|یوزرنیم|آیدی تلگرام/i.test(e.info ?? "") ? "username" : "own") : "ready");
+const categoryOf = (raw: string) => (/AI|هوش مصنوعی|GPT|Gemini|Grok|Claude/i.test(raw) ? "ai" : /spotify|tidal|music|موزیک/i.test(raw) ? "music" : "work");
+/** Selling price in USDT: cost + 38% + 0.3, up to the next 0.1. */
+export const sellUsdt = (cost: number) => Math.ceil((cost * 1.38 + 0.3) * 10 - 1e-9) / 10;
+
+export async function importNewKp(sql: Sql, list: Ext[], mapped: Slot[]): Promise<{ slot: Slot; line: string }[]> {
+  const used = new Set(mapped.filter((s) => s.src === "kp").map((s) => s.extId));
+  // Same window as the admin's «new at supplier» list: first seen after the first read of KP, within 14 days.
+  const fresh = await sql`select ext_id from supplier_seen s where src = 'kp' and not imported
+    and first_seen > now() - interval '14 days'
+    and first_seen > (select min(first_seen) + interval '1 hour' from supplier_seen s2 where s2.src = 'kp')`;
+  const ids = new Set(fresh.map((r) => String(r.ext_id)));
+  const todo = list.filter((e) => ids.has(e.id) && !used.has(e.id) && e.cost && e.cost > 0);
+  if (!todo.length) return [];
+  const { rate } = await usdtRate({ network: false });
+  if (!(rate > 0)) return [];
+  const out: { slot: Slot; line: string }[] = [];
+  for (const e of todo) {
+    const { name, maker } = titleOf(e.name);
+    const id = `kp-${e.id}`;
+    const t = typeOf(e);
+    const toman = Math.ceil((sellUsdt(e.cost!) * rate) / 10_000) * 10_000;
+    const patch: Omit<CatalogPatch, "id"> = {
+      isNew: true,
+      product: {
+        name, maker, category: categoryOf(e.name), kind: "sub", monogram: name.slice(0, 2).toUpperCase(), etaMinutes: 120,
+        description: `${name}، تحویل توسط تیم اکدراپ`, use: name,
+        includes: ["تحویل توسط تیم", "پشتیبانی بعد از خرید"],
+        plans: { "1": { [t]: toman } }, labels: { "1": name }, axis: "نوع",
+        links: { [`1|${t}`]: { src: "kp", id: e.id } },
+        warranty: "گارانتی فعال‌سازی", deliver: "بعد از پرداخت، تیم اکدراپ سفارش را انجام می‌دهد؛ معمولاً ظرف ۱ تا ۲ ساعت در ساعت کاری.",
+      } as CatalogPatch["product"],
+      content: { slug: id, faName: name, intro: `${name} را با قیمت مناسب از اکدراپ بخر. بعد از پرداخت، تیم ما سفارش را انجام می‌دهد.`, forWho: ["کسانی که این سرویس را لازم دارند"] },
+    };
+    const done = await sql`insert into products (id, data) values (${id}, ${sql.json(patch as never)}) on conflict (id) do nothing returning id`;
+    await sql`update supplier_seen set imported = true where src = 'kp' and ext_id = ${e.id}`;
+    if (!done.length) continue;
+    out.push({ slot: { productId: id, plan: `1~${t}`, src: "kp", extId: e.id, linked: true }, line: `🆕 محصول جدید KP روی سایت آمد: ${name} (${Math.round(toman / 1000)} هزار تومان). متن و قیمت را در پنل ادمین بررسی کن.` });
+  }
+  return out;
+}

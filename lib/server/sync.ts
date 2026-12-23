@@ -16,6 +16,7 @@ import { cbConfigured, cbProducts } from "./canboso";
 import { db, dbUrl } from "./db";
 import { irmBalance, irmConfigured, irmProducts } from "./irmarket";
 import { kpBalance, kpConfigured, kpProducts } from "./kp";
+import { importNewKp } from "./kp-import";
 import { qdConfigured, qdProducts } from "./quickdigi";
 import { supplierConfigured, supplierMap, supplierProducts } from "./supplier";
 
@@ -26,8 +27,8 @@ const SOURCES: Src[] = ["ix", "qd", "cb", "kp", "irm"];
 const SRC_NAME: Record<Src, string> = { ix: "Insight", qd: "QuickDigi", cb: "Canboso", kp: "KP AI", irm: "irMarket" };
 /** `plan` is the option key, or «plan~type» for an option the admin linked by hand (Product.links): those only follow the
  *  supplier's stock, never its price, and are not bought automatically. */
-type Slot = { productId: string; plan: string; src: Src; extId: string; linked?: boolean };
-type Ext = { id: string; name: string; cost: number | null; available: boolean; stock: number | null; note?: string };
+export type Slot = { productId: string; plan: string; src: Src; extId: string; linked?: boolean };
+export type Ext = { id: string; name: string; cost: number | null; available: boolean; stock: number | null; note?: string; info?: string };
 
 export type SyncChange = { productId: string; plan: string; kind: "price" | "out" | "back" | "jump"; from?: number; to?: number };
 /** A supplier wallet read during the run (USD). `low` is below KP_LOW_BALANCE / IRM_LOW_BALANCE (default 20). */
@@ -99,7 +100,7 @@ async function lists(errors: string[], used: Set<Src>): Promise<Record<Src, Ext[
     kpConfigured() && used.has("kp") ? guard("kp", async () => (await kpProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.price > 0 ? p.price : null, stock: p.stock,
       available: p.price > 0 && p.deliverable && (p.stock === null || p.stock > 0),
-      note: p.needsInfo ? "needs_info" : !p.instant ? "manual" : undefined }))) : null,
+      note: p.needsInfo ? "needs_info" : !p.instant ? "manual" : undefined, info: p.info }))) : null,
     irmConfigured() && used.has("irm") ? guard("irm", async () => (await irmProducts()).map((p) => ({
       id: String(p.id), name: p.name, cost: p.price > 0 && p.perUnit ? p.price : null, stock: p.stock,
       available: p.price > 0 && p.perUnit && p.inStock,
@@ -162,6 +163,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
   const changes: SyncChange[] = [];
   const [prevRun] = await sql`select summary from sync_runs where id < ${runId} and finished_at is not null order by id desc limit 1`;
   let all: Slot[] = [];
+  const importedLines: string[] = [];
   let summary: SyncSummary = { at: new Date().toISOString(), checked: 0, out: 0, changes, errors, newAtSuppliers: 0 };
   try {
     all = await slots();
@@ -182,6 +184,12 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
       if (!list || !ours.length) continue;
       const missing = ours.filter((s) => !list.some((x) => x.id === s.extId)).length;
       if (!list.length || (ours.length >= 4 && missing > ours.length / 2)) { errors.push(`${src}: list is missing ${missing} of ${ours.length} products, ignored`); ext[src] = null; }
+    }
+
+    // New KP products (not seen on the first read, not on the site) are published straight away with generic text.
+    if (ext.kp) {
+      const added = await importNewKp(sql, ext.kp, all).catch((e) => { errors.push(`import: ${String((e as Error).message).slice(0, 120)}`); return []; });
+      for (const a of added) { all.push(a.slot); importedLines.push(a.line); }
     }
 
     const keep: string[] = [];
@@ -244,7 +252,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
   } finally {
     summary = { ...summary, at: new Date().toISOString() };
     try {
-      summary.alerts = alertLines(changes, all, summary.wallets ?? [], (prevRun?.summary as SyncSummary | undefined)?.wallets);
+      summary.alerts = [...importedLines, ...alertLines(changes, all, summary.wallets ?? [], (prevRun?.summary as SyncSummary | undefined)?.wallets)];
       if (summary.alerts.length) summary.alerted = await sendAlerts(summary.alerts);
     } catch (e) { console.error("alerts", e); }
     await sql`update sync_runs set finished_at = now(), summary = ${sql.json(summary as never)} where id = ${runId}`.catch(() => {});

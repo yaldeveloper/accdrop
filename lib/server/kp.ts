@@ -35,7 +35,7 @@ export async function kpBalance(): Promise<{ balance: number; credit: number }> 
   return { balance: Number(j.balance), credit: Number(j.credit_limit ?? 0) };
 }
 
-export type KpProduct = { id: number; name: string; price: number; stock: number | null; instant: boolean; deliverable: boolean; needsInfo: boolean };
+export type KpProduct = { id: number; name: string; price: number; stock: number | null; instant: boolean; deliverable: boolean; needsInfo: boolean; info: string };
 /** Every product KP sells us, with our price (USD) and live stock (null = no count, e.g. delivered by KP's staff). */
 export async function kpProducts(): Promise<KpProduct[]> {
   const get = () => call<{ products?: Record<string, unknown>[] }>("/api/products", {}, 50000);
@@ -43,7 +43,7 @@ export async function kpProducts(): Promise<KpProduct[]> {
   return (j.products ?? []).map((p) => ({
     id: Number(p.id), name: String(p.name_fa || p.name || p.id), price: Number(p.price) || 0,
     stock: p.stock === null || p.stock === undefined ? null : Number(p.stock), instant: p.instant !== false,
-    deliverable: p.deliverable_via_api !== false, needsInfo: p.needs_info === true,
+    deliverable: p.deliverable_via_api !== false, needsInfo: p.needs_info === true, info: String(p.info_prompt ?? ""),
   }));
 }
 
