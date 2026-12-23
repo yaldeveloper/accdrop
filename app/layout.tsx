@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/vazirmatn";
 import "@fontsource-variable/inter";
-import "./globals.css";
+import "./legacy.css";
+import "./ui.css";
+import "./shop.css";
+import "./flow.css";
 import { Sprites } from "@/components/brand";
 import { StoreProvider } from "@/components/store";
 import { AccountProvider } from "@/components/account";
