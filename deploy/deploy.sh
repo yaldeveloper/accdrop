@@ -27,7 +27,7 @@ main() {
   echo "$next" > "$APP/.dist"; chown accdrop:accdrop "$APP/.dist"
   systemctl restart accdrop
   for i in $(seq 1 30); do
-    [ "$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:${PORT:-3000}/")" = 200 ] && { log "deployed ${new:0:7}"; alert "deployed ${new:0:7}: $(as git log -1 --format=%s "$new" | head -c 120)"; exit 0; }
+    [ "$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:${PORT:-3000}/")" = 200 ] && { log "deployed ${new:0:7}"; alert "deployed ${new:0:7}: $(as git log -1 --format=%s "$new" | head -c 120)"; bash "$APP/deploy/sync-tick.sh" || true; exit 0; }
     sleep 2
   done
   echo "$cur" > "$APP/.dist"; systemctl restart accdrop
