@@ -206,6 +206,7 @@ create table if not exists supplier_seen (
   last_seen timestamptz not null default now(),
   primary key (src, ext_id)
 );
+alter table supplier_seen add column if not exists imported boolean not null default false;
 create table if not exists sync_runs (
   id serial primary key,
   started_at timestamptz not null default now(),
