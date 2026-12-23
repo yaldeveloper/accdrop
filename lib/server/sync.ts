@@ -33,8 +33,13 @@ export type SyncChange = { productId: string; plan: string; kind: "price" | "out
 /** A supplier wallet read during the run (USD). `low` is below KP_LOW_BALANCE / IRM_LOW_BALANCE (default 20). */
 export type SyncWallet = { src: Src; balance: number | null; low: boolean; error?: string };
 export type SyncSummary = { at: string; checked: number; out: number; changes: SyncChange[]; errors: string[]; newAtSuppliers: number;
-  wallets?: SyncWallet[]; alerts?: string[]; alerted?: boolean };
+  wallets?: SyncWallet[]; alerts?: string[]; alerted?: boolean;
+  /** Options held back because our supplier wallet can't pay for them (WALLET_GUARD). */
+  short?: number };
 
+/** An option bought automatically is not sold while our wallet at its supplier can't pay for it, so no customer pays for
+ *  something that then waits for a top-up (set WALLET_GUARD=0 to keep selling). It comes back on the first run after a top-up. */
+const walletGuard = () => process.env.WALLET_GUARD !== "0";
 const lowAt = (src: Src) => Number(process.env[src === "kp" ? "KP_LOW_BALANCE" : "IRM_LOW_BALANCE"]) || 20;
 
 /** Options bought automatically, with the supplier that actually fills them (same order as supplyLine). */
@@ -122,7 +127,7 @@ const optName = (productId: string, plan: string) => {
 const usd = (n?: number) => (n === undefined ? "?" : `$${n.toFixed(2)}`);
 
 /** What the admin should hear about from this run: only things that changed since the previous run. */
-function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], before: SyncWallet[] | undefined): string[] {
+function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], before: SyncWallet[] | undefined, short = 0, shortBefore = 0): string[] {
   const src = (c: SyncChange) => SRC_NAME[all.find((s) => s.productId === c.productId && s.plan === c.plan)?.src ?? "kp"];
   const lines: string[] = [];
   for (const c of changes) {
@@ -133,8 +138,10 @@ function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], befor
   }
   for (const w of now) {
     const was = before?.find((x) => x.src === w.src);
-    if (w.low && !was?.low) lines.push(`💰 موجودی کیف پول ${SRC_NAME[w.src]} کم است: ${usd(w.balance ?? 0)}. تا شارژ نشود، سفارش‌ها خودکار خریده نمی‌شوند.`);
+    if (w.low && !was?.low) lines.push(`💰 موجودی کیف پول ${SRC_NAME[w.src]} کم است: ${usd(w.balance ?? 0)}. ${walletGuard() ? "گزینه‌هایی که با این موجودی خریده نمی‌شوند در سایت «ناموجود» شدند و بعد از شارژ خودشان برمی‌گردند." : "تا شارژ نشود، سفارش‌ها خودکار خریده نمی‌شوند."}`);
   }
+  if (short && !shortBefore && !now.some((w) => w.low && !before?.find((x) => x.src === w.src)?.low))
+    lines.push(`💰 ${short} گزینه در سایت «ناموجود» شد چون موجودی کیف پول تأمین‌کننده برای خریدشان کافی نیست. بعد از شارژ خودشان برمی‌گردند.`);
   return lines;
 }
 
@@ -185,13 +192,18 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
       const e = list.find((x) => x.id === s.extId);
       const cost = e?.cost ?? null;
       const available = !!e?.available;
-      const out = !available && (own.get(key) ?? 0) < 1;
+      const ownLeft = (own.get(key) ?? 0) > 0;
+      const out = !available && !ownLeft;
+      const wallet = summary.wallets?.find((x) => x.src === s.src);
+      const need = cost ?? (s.src === "kp" ? code?.kp?.[s.plan]?.cost : s.src === "irm" ? code?.irm?.[s.plan]?.cost : undefined);
+      const short = walletGuard() && !s.linked && !out && !ownLeft && !!wallet && wallet.balance !== null && !!need && wallet.balance < need;
       const old = prev.get(key);
       const same = old && old.src === s.src && old.ext_id === s.extId;
       const oldState = (same ? old.state : null) as SupplyState[string][string] | null;
       const state: SupplyState[string][string] = {};
       if (cost) state.c = cost;
       if (out) state.o = 1;
+      if (short) { state.w = 1; summary.short = (summary.short ?? 0) + 1; }
       if (s.src === "ix" && cost && code) {
         // Insight Store costs are not in code: the first cost seen is the one today's selling price was set for.
         // A new selling price in code starts over from the cost at that moment.
@@ -201,7 +213,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
         state.p = price;
       }
       summary.checked++;
-      if (out) summary.out++;
+      if (out || short) summary.out++;
       const r = s.linked || !code ? 1 : costRatio(code, s.plan, state);
       const oldCost = same && old.cost !== null ? Number(old.cost) : null;
       if (same && Boolean(old.available) !== available) changes.push({ productId: s.productId, plan: s.plan, kind: available ? "back" : "out" });
@@ -236,7 +248,8 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
   } finally {
     summary = { ...summary, at: new Date().toISOString() };
     try {
-      summary.alerts = alertLines(changes, all, summary.wallets ?? [], (prevRun?.summary as SyncSummary | undefined)?.wallets);
+      const before = prevRun?.summary as SyncSummary | undefined;
+      summary.alerts = alertLines(changes, all, summary.wallets ?? [], before?.wallets, summary.short ?? 0, before?.short ?? 0);
       if (summary.alerts.length) summary.alerted = await sendAlerts(summary.alerts);
     } catch (e) { console.error("alerts", e); }
     await sql`update sync_runs set finished_at = now(), summary = ${sql.json(summary as never)} where id = ${runId}`.catch(() => {});
@@ -290,7 +303,7 @@ export async function syncReport() {
       return {
         productId: r.product_id as string, plan: r.plan as string, name: code?.name ?? r.product_id, src: r.src as Src, extId: r.ext_id as string,
         cost: r.cost === null ? null : Number(r.cost), available: !!r.available, stock: r.stock === null ? null : Number(r.stock), note: r.note as string | null,
-        out: !!state.o || ratio > MAX_RISE, ratio, held: ratio > MAX_RISE || ratio < MAX_DROP, changedAt: r.changed_at,
+        out: !!state.o || !!state.w || ratio > MAX_RISE, walletShort: !!state.w, ratio, held: ratio > MAX_RISE || ratio < MAX_DROP, changedAt: r.changed_at,
       };
     }),
     fresh,

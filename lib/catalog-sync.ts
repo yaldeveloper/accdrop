@@ -20,9 +20,10 @@ export type CatalogPatch = {
   contentBase?: Record<string, unknown>;
 };
 
-/** Supplier sync, per product and option key: the supplier's current cost (`c`), out of stock (`o`) and, for options
+/** Supplier sync, per product and option key: the supplier's current cost (`c`), out of stock (`o`), our supplier wallet
+ *  too low to buy it (`w`) and, for options
  *  without a cost in code (Insight Store), the cost (`b`) and code price (`p`) the selling price was set against. */
-export type SupplyState = Record<string, Record<string, { c?: number; o?: 1; b?: number; p?: number }>>;
+export type SupplyState = Record<string, Record<string, { c?: number; o?: 1; w?: 1; b?: number; p?: number }>>;
 /** A supplier price move beyond these limits is not followed automatically: a big rise stops the option (no selling at
  *  a loss), a big drop keeps our price. Both show up in the admin panel. */
 export const MAX_RISE = 1.6, MAX_DROP = 0.5;
@@ -68,7 +69,7 @@ function supplied(p: Product, s: SupplyState[string] | undefined): Product {
   for (const [k, x] of Object.entries(s)) {
     if (k.includes("~") || c.plans[k]?.code === undefined) continue; // «plan~type»: an admin link, see withStockOut
     const r = costRatio(p, k, x);
-    if (x.o || r > MAX_RISE) { out.push(`${k}|code`); continue; }
+    if (x.o || x.w || r > MAX_RISE) { out.push(`${k}|code`); continue; }
     // A cost jump that looks like a broken feed (or none at all): keep the last price.
     if (r === 1 || r < MAX_DROP) continue;
     if (c.qd?.[k]) c.qd[k].cost = x.c!;

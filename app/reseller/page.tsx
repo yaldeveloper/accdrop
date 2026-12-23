@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RESELLER_TIERS } from "@/lib/account";
+import { RESELLER_RATE } from "@/lib/account";
 import { PRODUCTS } from "@/lib/catalog";
 import { fa } from "@/lib/format";
 import { BrandLogo, Dots, Icon } from "@/components/brand";
@@ -15,23 +15,25 @@ export const metadata: Metadata = {
 const STEPS: [string, string][] = [
   ["درخواست بده", "فرم کوتاه پایین صفحه را پر کن. رایگان است."],
   ["تأیید و شروع", "ظرف یک روز کاری بررسی می‌کنیم و پنل نمایندگی‌ات فعال می‌شود."],
-  ["بفروش، ما تحویل می‌دهیم", "سفارش را با قیمت همکاری ثبت کن؛ فعال‌سازی و پشتیبانی با ماست."],
+  ["بفروش، ما تحویل می‌دهیم", "با همان حساب سفارش بده؛ قیمت همکاری خودکار کم می‌شود و تحویل و گارانتی با ماست."],
 ];
 
+const PCT = fa(Math.round(RESELLER_RATE * 100));
+
+// Only what the program really does today. Tiers by monthly sales, referral links and unbranded delivery are not built,
+// so they are not offered.
 const BENEFITS: [string, string][] = [
-  ["قیمت همکاری", "روی همه ابزارها، زیر قیمت سایت. هرچه بیشتر بفروشی، تخفیفت بیشتر."],
+  ["قیمت همکاری", RESELLER_RATE ? `${PCT}٪ زیر قیمت سایت، روی همه سفارش‌ها؛ هنگام پرداخت خودکار کم می‌شود.` : "زیر قیمت سایت، روی همه سفارش‌ها. درصدش به‌زودی اعلام می‌شود."],
   ["بدون موجودی و ریسک", "لازم نیست اکانتی از قبل بخری. هر وقت سفارش داشتی، ثبتش کن."],
-  ["تحویل به نام خودت", "مشتری فقط تو را می‌بیند. اطلاعات تحویل بدون نام اک‌دراپ برایت می‌آید."],
-  ["ضمانت ما پشت توست", "اگر اشتراکی قطع شد، ما جایگزین می‌کنیم. اعتبار تو حفظ می‌شود."],
-  ["پنل و لینک معرفی", "سفارش‌ها، سود و لینک اختصاصی معرفی را در یک پنل می‌بینی."],
-  ["پشتیبانی اختصاصی", "یک کانال مستقیم برای نماینده‌ها، با پاسخ سریع‌تر."],
+  ["ضمانت ما پشت توست", "همان گارانتی سایت برای سفارش‌های تو هم هست. اگر تحویلی کار نکرد، ما جایگزین می‌کنیم."],
+  ["همه‌چیز در حساب خودت", "سفارش‌ها، تحویلی‌ها و تاریخ پایان گارانتی هر کدام، در همان حساب کاربری."],
 ];
 
 const FAQ: [string, string][] = [
   ["برای نمایندگی باید هزینه‌ای بپردازم؟", "نه. ثبت درخواست و عضویت رایگان است. فقط سفارش‌هایی که ثبت می‌کنی را با قیمت همکاری می‌پردازی."],
-  ["حداقل فروش دارد؟", "نه. از اولین فروش در سطح برنزی هستی و با بیشتر شدن فروش ماهانه، سطح و تخفیفت بالا می‌رود."],
-  ["مشتری من متوجه اک‌دراپ می‌شود؟", "نه. اطلاعات تحویل بدون نام اک‌دراپ برای تو فرستاده می‌شود تا خودت به مشتری بدهی."],
-  ["اگر اشتراک مشتری قطع شد چه؟", "همان ضمانت سایت برای نماینده‌ها هم هست: جایگزین می‌کنیم یا مبلغ روزهای باقی‌مانده برمی‌گردد."],
+  ["حداقل فروش دارد؟", "نه. از اولین سفارش، قیمت همکاری داری."],
+  ["قیمت همکاری با کد تخفیف جمع می‌شود؟", "نه. هر کدام بیشتر کم کند همان حساب می‌شود."],
+  ["اگر اشتراک مشتری قطع شد چه؟", "همان ضمانت سایت برای نماینده‌ها هم هست: هر محصول مدت گارانتی خودش را دارد که قبل از خرید نوشته شده."],
 ];
 
 export default function ResellerPage() {
@@ -61,17 +63,12 @@ export default function ResellerPage() {
 
         <section className="p2-sec">
           <div className="wrap p2-two">
-            <div className="p2-h"><h2>سطح‌های نمایندگی</h2><p>سطحت هر ماه بر اساس فروش همان ماه تعیین می‌شود.</p></div>
-            <div className="rs-tiers">
-              {RESELLER_TIERS.map((t, i) => (
-                <div key={t.key} className={i === 1 ? "mid" : ""}>
-                  <small>{t.title}</small>
-                  <b className="num">{fa(Math.round(t.rate * 100))}٪</b>
-                  <span>زیر قیمت سایت</span>
-                  <em>{t.need}</em>
-                </div>
-              ))}
-            </div>
+            <div className="p2-h"><h2>قیمت همکاری</h2><p>{RESELLER_RATE ? "یک درصد ثابت برای همه نماینده‌ها و همه سرویس‌ها." : "درصد همکاری بعد از تأیید درخواستت، در پنل نمایندگی نوشته می‌شود."}</p></div>
+            {RESELLER_RATE > 0 && (
+              <div className="rs-tiers">
+                <div className="mid"><small>همه نماینده‌ها</small><b className="num">{PCT}٪</b><span>زیر قیمت سایت</span><em>از اولین سفارش</em></div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -95,7 +92,7 @@ export default function ResellerPage() {
           <ResellerForm />
         </div>
       </section>
-      <p className="wrap muted fine" style={{ paddingBottom: 40, textAlign: "right" }}>درصدهای تخفیف نمونه‌اند و پیش از راه‌اندازی نهایی می‌شوند. <Link className="link" href="/guarantee">شرایط ضمانت</Link></p>
+      <p className="wrap muted fine" style={{ paddingBottom: 40, textAlign: "right" }}><Link className="link" href="/guarantee">شرایط ضمانت</Link></p>
     </main>
   );
 }

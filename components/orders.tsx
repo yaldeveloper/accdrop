@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { DELIVERY, extrasLabel, isSub, optionLabel, productById, deliveryOf } from "@/lib/catalog";
-import { STAGES, STATUS_TITLE, isPaid, passWindow, stageOf, type Order } from "@/lib/account";
+import { STAGES, STATUS_TITLE, cancelable, isPaid, passWindow, stageOf, type Order } from "@/lib/account";
 import { fa, faDate, money } from "@/lib/format";
 import { BrandLogo, Icon } from "./brand";
 import { receiveOf, warrantyOf } from "@/lib/facts";
@@ -56,9 +57,34 @@ export function OrderRow({ order, now }: { order: Order; now: number }) {
   );
 }
 
-export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: number; onPay?: () => void; paying?: boolean }) {
+/** Minutes after payment when an undelivered order counts as late: twice its slowest item's usual time, at least 30. */
+export function lateAfter(order: Order) {
+  return Math.max(30, 2 * Math.max(0, ...order.lines.map((l) => productById(l.id).etaMinutes)));
+}
+
+/** Cancel before delivery for a full refund (guarantee page), in two taps so it is never pressed by accident. */
+function CancelBox({ order, late, onCancel }: { order: Order; late: boolean; onCancel: (reason: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) return <button className={late ? "btn btn-ghost" : "link od-cancel"} onClick={() => setOpen(true)}>انصراف و بازگشت کامل وجه</button>;
+  return (
+    <div className="od-cancel-box">
+      <p>چیزی تحویل نشده، پس کل <b className="num">{money(order.total)}</b> تومان برمی‌گردد. تحویل خودکار همین حالا متوقف می‌شود و برای بازگشت وجه یک تیکت باز می‌شود.</p>
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="دلیل (اختیاری)" maxLength={300} aria-label="دلیل انصراف" />
+      <div className="od-cancel-row">
+        <button className="btn btn-paper" disabled={busy} onClick={async () => { setBusy(true); if (!(await onCancel(reason))) setBusy(false); }}>{busy ? "صبر کن…" : "بله، لغو کن"}</button>
+        <button className="btn btn-ghost" onClick={() => setOpen(false)} disabled={busy}>نه، منتظر می‌مانم</button>
+      </div>
+    </div>
+  );
+}
+
+export function OrderDetail({ order, now, onPay, paying, onCancel }: { order: Order; now: number; onPay?: () => void; paying?: boolean; onCancel?: (reason: string) => Promise<boolean> }) {
   const s = stageOf(order);
   const paid = isPaid(order);
+  const since = order.transfer?.at ? Date.parse(order.transfer.at) : order.paidAt ?? order.createdAt;
+  const late = paid && s < 2 && !order.cancelRequestedAt && now - since > lateAfter(order) * 60_000;
   return (
     <div className="od">
       <div className="od-h">
@@ -74,13 +100,16 @@ export function OrderDetail({ order, now, onPay, paying }: { order: Order; now: 
           <h2>وضعیت</h2>
           {paid ? <>
             <OrderTimeline order={order} now={now} />
-            {s < 2 ? <p className="muted od-tip">لازم نیست این صفحه باز بماند؛ وقتی تحویل شد همین‌جا نمایش داده می‌شود.</p>
+            {order.cancelRequestedAt ? <p className="od-tip">درخواست انصرافت در {faDate(order.cancelRequestedAt)} ثبت شد و تحویل خودکار متوقف شد. بازگشت کامل مبلغ را در <Link className="link" href="/account/tickets">تیکت‌هایت</Link> پیگیری می‌کنیم.</p>
+              : late ? <p className="od-tip warn">تحویل این سفارش از زمان معمولش گذشته. تیم ما خودکار خبردار شده و دارد پیگیری می‌کند. می‌توانی صبر کنی، یا چون هنوز چیزی تحویل نشده، انصراف بدهی و کل مبلغ برگردد.</p>
+              : s < 2 ? <p className="muted od-tip">لازم نیست این صفحه باز بماند؛ وقتی تحویل شد همین‌جا نمایش داده می‌شود.</p>
               : <p className="od-tip ok">همه‌چیز تحویل شد. راهنمای استفاده کنار هر مورد نوشته شده؛ مشکلی بود، تیکت بزن.</p>}
           </> : order.status === "refunded" ? <p className="muted od-tip">مبلغ این سفارش به کارتت برگشت داده شد.</p>
-          : order.status === "review" ? <p className="od-tip">واریزت ثبت شد و در حال بررسی است. معمولاً کمتر از یک ساعت (در ساعت کاری پشتیبانی) طول می‌کشد؛ بعد از تأیید، سفارش خودکار تحویل می‌شود.</p> : <>
+          : order.status === "review" ? <p className="od-tip">{order.cancelRequestedAt ? <>درخواست انصرافت ثبت شد. اگر واریزت رسیده باشد، کل مبلغ را برمی‌گردانیم؛ پیگیری در <Link className="link" href="/account/tickets">تیکت‌هایت</Link>.</> : "واریزت ثبت شد و در حال بررسی است. معمولاً کمتر از یک ساعت (در ساعت کاری پشتیبانی) طول می‌کشد؛ بعد از تأیید، سفارش خودکار تحویل می‌شود."}</p> : <>
             <p className="od-tip">{order.transfer?.rejected ? <>واریز قبلی تأیید نشد: {order.transfer.rejected}. اگر واریز کرده‌ای، اطلاعاتش را دوباره و دقیق ثبت کن یا تیکت بزن.</> : order.status === "pending" ? "این سفارش هنوز پرداخت نشده." : "این سفارش لغو شد یا مهلت پرداختش تمام شد. اگر واریز کرده‌ای تیکت بزن؛ وگرنه سفارش تازه ثبت کن."}</p>
             {onPay && order.status === "pending" && <button className="btn btn-paper" onClick={onPay} disabled={paying}>{paying ? "صبر کن…" : <>پرداخت <span className="num">{money(order.total)}</span> تومان</>}</button>}
           </>}
+          {onCancel && cancelable(order) && <CancelBox order={order} late={late} onCancel={onCancel} />}
         </div>
         <div className="od-card">
           <h2>اقلام سفارش</h2>

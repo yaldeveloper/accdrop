@@ -3,12 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PRODUCTS, minPrice, optionLabel, planKeys, priceOf, type DeliveryType } from "@/lib/catalog";
-import { RESELLER_KINDS, RESELLER_TIERS, RESELLER_VOLUMES } from "@/lib/account";
-import { faDate, money } from "@/lib/format";
+import { RESELLER_KINDS, RESELLER_RATE, RESELLER_VOLUMES } from "@/lib/account";
+import { fa, faDate, money } from "@/lib/format";
 import { BrandLogo, Icon } from "./brand";
 import { LoginFlow } from "./login";
 import { useAccount } from "./account";
-import { useStore } from "./store";
 
 /** Application form on /reseller. Signs the visitor in first, then asks four short questions. */
 export function ResellerForm() {
@@ -67,7 +66,6 @@ export function ResellerForm() {
 /** Dashboard tab: application status, then (once approved) partner prices and a referral link. */
 export function ResellerPanel() {
   const { user, reseller } = useAccount();
-  const { notify } = useStore();
   if (!user) return null;
   if (!reseller) {
     return (
@@ -97,35 +95,40 @@ export function ResellerPanel() {
       </div>
     );
   }
-  const tier = RESELLER_TIERS[0];
-  const ref = `https://accdrop.ir/?ref=${user.mobile.slice(-6)}`;
+  if (!RESELLER_RATE) {
+    return (
+      <div className="rs-pending">
+        <span className="chip s2"><i />تأیید شد</span>
+        <h2>{reseller.business}</h2>
+        <p className="muted">درخواستت تأیید شده. درصد قیمت همکاری به‌زودی اعلام می‌شود و از همان روز، روی سفارش‌هایی که با همین حساب ثبت می‌کنی خودکار کم می‌شود.</p>
+      </div>
+    );
+  }
+  const pct = fa(Math.round(RESELLER_RATE * 100));
   return (
     <>
       <div className="rs-stats">
-        <div><small>سطح</small><b>{tier.title}</b><span className="muted">{Math.round(tier.rate * 100)}٪ زیر قیمت سایت</span></div>
-        <div><small>فروش این ماه</small><b className="num">۰ <i>تومان</i></b><span className="muted">تا سطح نقره‌ای: ۲۰ میلیون</span></div>
-        <div><small>لینک معرفی تو</small><b className="en rs-ref">{ref.replace("https://", "")}</b>
-          <button className="link" onClick={() => { navigator.clipboard?.writeText(ref).catch(() => {}); notify("لینک کپی شد"); }}>کپی لینک</button></div>
+        <div><small>قیمت همکاری</small><b className="num">{pct}٪</b><span className="muted">زیر قیمت سایت، روی همه سفارش‌ها</span></div>
+        <div><small>چطور</small><b>خودکار</b><span className="muted">با همین حساب سفارش بده؛ هنگام پرداخت کم می‌شود</span></div>
       </div>
       <div className="dash-sec">
         <h2>قیمت همکاری تو</h2>
         <div className="rs-table" role="table">
-          <div className="rs-tr rs-th" role="row"><span>ابزار</span><span>قیمت سایت</span><span>قیمت تو</span><span>سود تو</span></div>
+          <div className="rs-tr rs-th" role="row"><span>ابزار</span><span>قیمت سایت</span><span>قیمت تو</span><span>تخفیف</span></div>
           {PRODUCTS.map((p) => {
             const m = planKeys(p)[0];
             const site = minPrice(p);
             const t = (Object.keys(p.plans[m] ?? {})[0] ?? "own") as DeliveryType;
-            const base = priceOf({ id: p.id, plan: m, type: t }).price;
-            const yours = Math.round((Math.min(site, base) * (1 - tier.rate)) / 1000) * 1000;
+            const base = Math.min(site, priceOf({ id: p.id, plan: m, type: t }).price);
+            const yours = base - Math.round((base * RESELLER_RATE) / 1000) * 1000;
             return (
               <div className="rs-tr" role="row" key={p.id}>
                 <span className="rs-p"><span className="mono"><BrandLogo id={p.id} size={18} /></span><b className="en">{p.name}</b><small className="muted">{optionLabel(p, m)}</small></span>
-                <span className="num muted">{money(site)}</span><span className="num">{money(yours)}</span><span className="num ok">{money(site - yours)}</span>
+                <span className="num muted">{money(base)}</span><span className="num">{money(yours)}</span><span className="num ok">{money(base - yours)}</span>
               </div>
             );
           })}
         </div>
-        <small className="muted fine" style={{ textAlign: "right" }}>درصدها نمونه‌اند و قبل از راه‌اندازی نهایی می‌شوند.</small>
       </div>
     </>
   );

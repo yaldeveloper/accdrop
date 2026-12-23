@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
 import { BrandLogo } from "@/components/brand";
+import { ProofStrip } from "@/components/proof";
 import { CATEGORIES, deliveryTypes, listed, variantsOf, type Category } from "@/lib/catalog";
 import { productHref } from "@/lib/content";
 import { loadCatalog } from "@/lib/server/catalog";
@@ -23,8 +24,9 @@ export default async function GuaranteePage() {
       <section className="doc-cards">
         <div><b>تحویلی کار نکرد؟</b><span>جایگزین می‌کنیم یا کل مبلغ برمی‌گردد. برای همه محصولات.</span></div>
         <div><b>بعد از تحویل قطع شد؟</b><span>در مدت گارانتی همان محصول، جایگزین یا بازگشت مبلغ روزهای باقی‌مانده.</span></div>
-        <div><b>هنوز تحویل نشده؟</b><span>تا قبل از تحویل، انصراف بده و کل مبلغ برمی‌گردد.</span></div>
+        <div><b>هنوز تحویل نشده؟</b><span>تا قبل از تحویل، از صفحه سفارش با دکمه «انصراف و بازگشت کامل وجه» لغو کن؛ کل مبلغ برمی‌گردد.</span></div>
       </section>
+      <ProofStrip />
 
       <h2>۱. چهار نوع گارانتی</h2>
       <ul>
