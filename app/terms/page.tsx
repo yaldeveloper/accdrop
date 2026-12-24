@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "قوانین و مقررات", description: "قوانین خرید و استفاده از اشتراک، اکانت، کد و گیفت‌کارت در اک‌دراپ.", alternates: { canonical: "/terms" } };
+export const metadata: Metadata = pageMeta({ title: "قوانین و مقررات", description: "قوانین خرید و استفاده از اشتراک، اکانت، کد و گیفت‌کارت در اک‌دراپ.", path: "/terms" });
 
 export default function TermsPage() {
   return (

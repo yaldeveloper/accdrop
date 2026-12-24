@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { loadCatalog } from "@/lib/server/catalog";
-import { PRICES_UPDATED, PRODUCTS, brandOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
+import { PRICES_UPDATED, PRODUCTS, brandOf, variantsOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
 import { seoOf } from "@/lib/seo";
-import { CONTENT, contentOf, productHref } from "@/lib/content";
+import { CONTENT, contentOf, productByOldSlug, productBySlug, productHref } from "@/lib/content";
 import { fa, money } from "@/lib/format";
 import { SHELVES, shelfOf } from "@/lib/shelves";
 import { termOf } from "@/lib/terms";
@@ -20,11 +20,14 @@ import { Configurator } from "@/components/configurator";
 import { ProductGrid } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
 import { Crumbs } from "@/components/ui";
+import { shelfHref } from "@/lib/shelf-pages";
+import { abs, breadcrumbLd, JsonLd, ORG_ID, pageMeta, WEBSITE_ID } from "@/lib/site";
+import { reviewSnippet } from "@/lib/server/reviews";
 
 export const dynamicParams = true;
 export const revalidate = 60;
 
-const bySlug = (slug: string) => PRODUCTS.find((p) => CONTENT[p.id]?.slug === slug);
+const bySlug = (slug: string) => productBySlug(PRODUCTS, slug);
 
 export function generateStaticParams() {
   return PRODUCTS.map((p) => ({ slug: CONTENT[p.id].slug }));
@@ -39,11 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const c = contentOf(p), kw = keywordOf(p), t = deliveryTypes(p)[0];
   const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`}، ${soldOut(p) ? "مشخصات و گارانتی" : `از ${money(minPrice(p))} تومان`}`;
   const description = `${kw} با پرداخت تومانی${soldOut(p) ? "" : `، از ${money(minPrice(p))} تومان`}. ${deliveryOf(p, t).title}، تحویل ${whenOf(p, t)}، ${warrantyOf(p).label}.`;
-  return {
-    title, description,
-    alternates: { canonical: `/${c.slug}` },
-    openGraph: { title, description, url: `/${c.slug}`, type: "website", locale: "fa_IR", siteName: "AccDrop" },
-  };
+  return pageMeta({ title, description, path: `/${c.slug}`, image: `/og/${c.slug}.png` });
 }
 
 /** What happens after payment, for one delivery method. */
@@ -81,8 +80,13 @@ function nameSize(name: string) {
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   await loadCatalog();
-  const p = bySlug((await params).slug);
-  if (!p) notFound();
+  const slug = (await params).slug, p = bySlug(slug);
+  if (!p) {
+    // An imported product's first address was its id (/kp-692); after its slug is renamed, that address moves with it.
+    const moved = productByOldSlug(PRODUCTS, slug);
+    if (moved) permanentRedirect(productHref(moved));
+    notFound();
+  }
   const c = contentOf(p), shelf = shelfOf(p), seo = seoOf(p.id), logo = logoOf(p), [bg, ink, mark] = lookOf(shelf);
   const months = planKeys(p), types = deliveryTypes(p), versions = versionsOf(p);
   const rows = versions.flatMap((v) => v.offers.map((o) => ({ v, o })));
@@ -93,41 +97,52 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
   const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
-  const url = `https://accdrop.ir/${c.slug}`;
+  const url = abs(`/${c.slug}`), image = abs(`/og/${c.slug}.png`);
   const options = months.flatMap((m) => types.filter((t) => p.plans[m]?.[t]).map((t) => ({ m, t, price: priceOf({ id: p.id, plan: m, type: t }).price, out: isOut(p, m, t) })));
   const open = options.filter((o) => !o.out), shown = open.length ? open : options;
   const stock = (out: boolean) => `https://schema.org/${out ? "OutOfStock" : "InStock"}`;
+  // Prices are checked against the supplier every day; a month ahead is the longest a listed price is promised.
+  const validUntil = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  // Delivered online to the order page: no shipping cost, and the time is the product's own delivery time.
+  const shipping = {
+    "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "IRR" },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "IR" },
+    deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: p.etaMinutes > 1440 ? Math.ceil(p.etaMinutes / 1440) : 1, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "DAY" } },
+  };
+  const rated = await reviewSnippet(variantsOf(p).map((x) => x.id));
   const jsonLd = [
     {
-      "@context": "https://schema.org", "@type": "Product", name: c.faName ? `${p.name} (${c.faName})` : p.name, description: c.intro,
-      brand: { "@type": "Brand", name: p.maker }, sku: p.id, category: SHELVES[shelf],
+      "@type": "Product", "@id": `${url}#product`, name: c.faName ? `${p.name} (${c.faName})` : p.name, alternateName: [p.name, c.faName].filter(Boolean),
+      description: [p.description || c.intro, seo?.about[0]].filter(Boolean).join(" "), image: [image], url,
+      brand: { "@type": "Brand", name: p.maker || p.name }, sku: p.id, mpn: p.id, category: SHELVES[shelf],
+      ...(rated ? {
+        aggregateRating: { "@type": "AggregateRating", ratingValue: rated.avg, reviewCount: rated.count, bestRating: 5, worstRating: 1 },
+        review: rated.reviews.map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.name }, datePublished: new Date(r.at).toISOString().slice(0, 10), reviewBody: r.body, reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 } })),
+      } : {}),
       offers: {
         "@type": "AggregateOffer", priceCurrency: "IRR", lowPrice: Math.min(...shown.map((o) => o.price)) * 10, highPrice: Math.max(...shown.map((o) => o.price)) * 10,
-        offerCount: shown.length, availability: stock(!open.length), url, seller: { "@type": "Organization", name: "AccDrop" },
+        offerCount: shown.length, availability: stock(!open.length), url, seller: { "@id": ORG_ID },
         offers: options.map((o) => ({
           "@type": "Offer", name: `${[p.name, isSub(p) ? termOf(p, o.m) : optionLabel(p, o.m), deliveryOf(p, o.t).title].filter(Boolean).join("، ")}`, priceCurrency: "IRR", price: o.price * 10,
-          availability: stock(o.out), url: `${url}?plan=${o.m}&type=${o.t}`,
+          priceValidUntil: validUntil, itemCondition: "https://schema.org/NewCondition", availability: stock(o.out), url: `${url}?plan=${o.m}&type=${o.t}`, seller: { "@id": ORG_ID },
+          shippingDetails: shipping,
         })),
       },
     },
-    {
-      "@context": "https://schema.org", "@type": "BreadcrumbList",
-      itemListElement: [["خانه", "https://accdrop.ir/"], [SHELVES[shelf], `https://accdrop.ir/services?c=${shelf}`], [p.name, url]]
-        .map(([name, item], i) => ({ "@type": "ListItem", position: i + 1, name, item })),
-    },
-    { "@context": "https://schema.org", "@type": "WebPage", name: keywordOf(p), inLanguage: "fa-IR", dateModified: PRICES_UPDATED.iso, url },
-    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    breadcrumbLd([[SHELVES[shelf], shelfHref(shelf)], [p.name, `/${c.slug}`]]),
+    { "@type": "WebPage", "@id": `${url}#page`, url, name: keywordOf(p), inLanguage: "fa-IR", dateModified: PRICES_UPDATED.iso, isPartOf: { "@id": WEBSITE_ID }, mainEntity: { "@id": `${url}#product` }, primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200, height: 630 } },
+    { "@type": "FAQPage", "@id": `${url}#faq`, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ];
 
   return (
     <main className="wrap pdp">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd nodes={jsonLd} />
       {/* The page's header and the site's read as one surface, from the first paint. */}
       <style>{`:root{--hd-bg:${bg};--hd-ink:${ink}}`}</style>
       <div className="pdp-g">
         <header className="pdp-h" data-l={nameSize(p.name)} style={{ "--b": bg, "--i": ink, "--m": mark } as CSSProperties}>
           {logo ? <ProductWall logo={logo} color={mark} /> : <ProductMark id={p.id} className="pdp-m" />}
-          <Crumbs items={[[SHELVES[shelf], `/services?c=${shelf}`], [p.name]]} />
+          <Crumbs items={[[SHELVES[shelf], shelfHref(shelf)], [p.name]]} />
           <h1><bdi>{p.name}</bdi></h1>
           <p>{p.description || c.intro}</p>
           {included.length > 0 && <>

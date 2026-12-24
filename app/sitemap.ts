@@ -1,21 +1,29 @@
 import { loadCatalog } from "@/lib/server/catalog";
 import { allPosts } from "@/lib/server/blog";
 import type { MetadataRoute } from "next";
-import { PRODUCTS } from "@/lib/catalog";
+import { PRICES_UPDATED, PRODUCTS } from "@/lib/catalog";
 import { productHref } from "@/lib/content";
+import { SHELF_PAGES } from "@/lib/shelf-pages";
+import { shelves } from "@/lib/shelves";
+import { abs, ogPath } from "@/lib/site";
 
-export const dynamic = "force-static";
+// Rebuilt hourly, so products added from the admin panel are listed without a new deploy.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await loadCatalog();
-  const base = "https://accdrop.ir";
+  const prices = new Date(PRICES_UPDATED.iso);
+  const posts = await allPosts();
+  const page = (path: string, changeFrequency: "daily" | "weekly" | "monthly", priority: number, lastModified?: Date) =>
+    ({ url: abs(path), changeFrequency, priority, ...(lastModified ? { lastModified } : {}), images: [abs(ogPath(path))] });
   return [
-    { url: `${base}/`, changeFrequency: "daily", priority: 1 },
-    { url: `${base}/services`, changeFrequency: "daily", priority: 0.95 },
-    { url: `${base}/reseller`, changeFrequency: "monthly", priority: 0.6 },
-    ...["about", "faq", "guarantee", "terms", "privacy", "contact"].map((s) => ({ url: `${base}/${s}`, changeFrequency: "monthly" as const, priority: 0.3 })),
-    { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.5 },
-    ...(await allPosts()).map((p) => ({ url: `${base}/blog/${p.slug}`, lastModified: new Date(p.updatedAt), changeFrequency: "monthly" as const, priority: 0.5 })),
-    ...PRODUCTS.map((p) => ({ url: `${base}${productHref(p)}`, changeFrequency: "daily" as const, priority: 0.9 })),
+    page("/", "daily", 1, prices),
+    page("/services", "daily", 0.95, prices),
+    ...shelves().filter((s) => SHELF_PAGES[s.key]).map((s) => page(`/services/${s.key}`, "daily", 0.85, prices)),
+    ...PRODUCTS.map((p) => page(productHref(p), "daily", 0.9, prices)),
+    page("/blog", "weekly", 0.5, posts.length ? new Date(Math.max(...posts.map((p) => p.updatedAt))) : undefined),
+    ...posts.map((p) => page(`/blog/${p.slug}`, "monthly", 0.6, new Date(p.updatedAt))),
+    page("/reseller", "monthly", 0.6),
+    ...["guarantee", "faq", "about", "contact", "terms", "privacy"].map((s) => page(`/${s}`, "monthly", 0.3)),
   ];
 }

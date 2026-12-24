@@ -10,6 +10,7 @@ import { fa, faDate } from "@/lib/format";
 import { PostCard } from "@/components/post-card";
 import { Crumbs, Price, ProductLogo } from "@/components/ui";
 import { Markdown, slugifyHeading } from "@/components/md";
+import { abs, breadcrumbLd, JsonLd, LOGO, ogPath, ORG_ID, pageMeta, SITE, WEBSITE_ID } from "@/lib/site";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -21,7 +22,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await getPost((await params).slug);
   if (!p) return {};
-  return { title: p.title, description: p.excerpt, alternates: { canonical: `/blog/${p.slug}` }, openGraph: { title: p.title, description: p.excerpt, type: "article", locale: "fa_IR" } };
+  return pageMeta({ title: p.title, description: p.excerpt, path: `/blog/${p.slug}`, type: "article", published: new Date(p.createdAt).toISOString(), modified: new Date(p.updatedAt).toISOString() });
 }
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,10 +32,18 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const products = post.products.map((id) => PRODUCTS.find((p) => p.id === id)).filter((p) => !!p);
   const heads = post.body.split("\n").filter((l) => l.startsWith("## ")).map((l) => l.slice(3));
   const more = (await allPosts()).filter((p) => p.slug !== post.slug).slice(0, 2);
-  const ld = { "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.excerpt, datePublished: new Date(post.createdAt).toISOString(), dateModified: new Date(post.updatedAt).toISOString(), inLanguage: "fa-IR", author: { "@type": "Organization", name: "AccDrop" } };
+  const url = abs(`/blog/${post.slug}`);
+  const ld = [
+    { "@type": "BlogPosting", "@id": `${url}#post`, headline: post.title, description: post.excerpt, url, mainEntityOfPage: url, image: { "@type": "ImageObject", url: abs(ogPath(`/blog/${post.slug}`)), width: 1200, height: 630 },
+      datePublished: new Date(post.createdAt).toISOString(), dateModified: new Date(post.updatedAt).toISOString(), inLanguage: "fa-IR", keywords: post.tags.join("، "),
+      wordCount: post.body.split(/\s+/).length, isPartOf: { "@id": WEBSITE_ID },
+      author: { "@type": "Organization", "@id": ORG_ID, name: SITE.name, url: `${SITE.url}/` }, publisher: { "@type": "Organization", "@id": ORG_ID, name: SITE.name, logo: { "@type": "ImageObject", url: LOGO } },
+      ...(products.length ? { about: products.map((p) => ({ "@type": "Product", name: p.name, url: abs(productHref(p)) })) } : {}) },
+    breadcrumbLd([["بلاگ", "/blog"], [post.title, `/blog/${post.slug}`]]),
+  ];
   return (
     <main className="wrap bp">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      <JsonLd nodes={ld} />
       <header className="band">
         <Crumbs items={[["بلاگ", "/blog"], [post.title]]} />
         <small>{post.tags.join("، ")}</small><h1>{post.title}</h1><p>{post.excerpt}</p><small>{faDate(post.createdAt, false)}، {fa(readMinutes(post.body))} دقیقه مطالعه</small></header>

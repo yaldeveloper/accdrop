@@ -3,14 +3,15 @@ import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
 import { Icon } from "@/components/brand";
 import { SHOP_FAQ } from "@/lib/faq";
+import { abs, breadcrumbLd, JsonLd, pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "سؤالات متداول", description: "پاسخ سؤالات متداول درباره خرید، پرداخت کارت به کارت، تحویل، گارانتی و تمدید اشتراک در اک‌دراپ.", alternates: { canonical: "/faq" } };
+export const metadata: Metadata = pageMeta({ title: "سؤالات متداول خرید اکانت و اشتراک خارجی", description: "پاسخ سؤالات متداول درباره خرید، پرداخت کارت به کارت، تحویل، گارانتی و تمدید اشتراک در اک‌دراپ.", path: "/faq" });
 
 export default function FaqPage() {
-  const ld = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: SHOP_FAQ.flatMap((g) => g.items).map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+  const ld = { "@type": "FAQPage", "@id": `${abs("/faq")}#faq`, mainEntity: SHOP_FAQ.flatMap((g) => g.items).map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return (
     <DocPage title="سؤالات متداول">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <JsonLd nodes={[ld, breadcrumbLd([["سؤالات متداول", "/faq"]])]} />
       {SHOP_FAQ.map((g) => (
         <section key={g.title}><h2 className="faq-t">{g.title}</h2>
           <div className="qa">{g.items.map(([q, a]) => <details key={q}><summary>{q}<Icon id="down" /></summary><p>{a}</p></details>)}</div></section>

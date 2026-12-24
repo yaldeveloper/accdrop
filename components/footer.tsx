@@ -7,6 +7,7 @@ import { useAccount } from "./account";
 import { Icon, Wordmark } from "./brand";
 import { openChat } from "./chat";
 import { PixelDrop, PixelEdge } from "./pixels";
+import { shelfHref } from "@/lib/shelf-pages";
 
 const SOCIAL = { telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "", instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "" };
 
@@ -19,7 +20,7 @@ export function Footer() {
       <PixelEdge className="ft-edge" />
       <div className="ft-body">
         <div className="wrap">
-          <nav className="ft-cats" aria-label="دسته‌بندی سرویس‌ها"><ul>{shelves().map((s) => <li key={s.key}><Link href={`/services?c=${s.key}`}>{s.title}</Link></li>)}</ul></nav>
+          <nav className="ft-cats" aria-label="دسته‌بندی سرویس‌ها"><ul>{shelves().map((s) => <li key={s.key}><Link href={shelfHref(s.key)}>{s.title}</Link></li>)}</ul></nav>
           <button type="button" className="ft-chat" onClick={openChat}>
             <Icon id="chat" /><span><b>گفتگو با پشتیبانی</b><small>هر روز، ۹ صبح تا ۱۲ شب</small></span><Icon id="left" />
           </button>

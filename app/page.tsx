@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { abs, JsonLd, organizationLd, pageMeta, websiteLd } from "@/lib/site";
+import { contentOf, productHref } from "@/lib/content";
 import Link from "next/link";
 import { brandOf, familySoldOut, kindOf, listed, planKeys, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
@@ -18,12 +20,13 @@ import { ProductLogo } from "@/components/ui";
 import { untimed } from "@/lib/terms";
 import { cardPrice } from "@/lib/versions";
 import { TrackList } from "@/components/track";
+import { shelfHref } from "@/lib/shelf-pages";
 
 export const revalidate = 60;
-export const metadata: Metadata = {
-  title: { absolute: "اک‌دراپ | خرید اشتراک ChatGPT، Gemini، اسپاتیفای و سرویس‌های جهانی با تومان" },
-  alternates: { canonical: "/" },
-};
+export const metadata: Metadata = pageMeta({
+  title: "اک‌دراپ | خرید اشتراک ChatGPT، Gemini، اسپاتیفای و سرویس‌های جهانی با تومان", absolute: true, path: "/",
+  description: "خرید اکانت ChatGPT Plus، Gemini، Claude، اسپاتیفای، CapCut، LinkedIn Premium، تلگرام پرمیوم و گیفت کارت با تومان؛ بدون کارت ارزی، تحویل در صفحه سفارش، گارانتی مشخص و پشتیبانی فارسی.",
+});
 
 /** Curated order of the first products until there are enough real sales to rank. */
 const PICKS = ["chatgpt", "gemini", "claude-pro-renew", "canva-pro", "capcut", "spotify", "tgpremium", "perplexity", "linkedin", "microsoft-365", "duolingo", "itunes-us"];
@@ -45,20 +48,17 @@ export default async function Home() {
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
   const gifts = open.filter((p) => kindOf(p) === "gift");
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[0], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
-  const ld = { "@context": "https://schema.org", "@graph": [
-    { "@type": "Organization", "@id": "https://accdrop.ir/#org", name: "AccDrop", alternateName: "اک‌دراپ", url: "https://accdrop.ir/", logo: "https://accdrop.ir/brand/wordmark.svg", email: "hello@accdrop.ir" },
-    { "@type": "WebSite", url: "https://accdrop.ir/", name: "اک‌دراپ", inLanguage: "fa-IR", publisher: { "@id": "https://accdrop.ir/#org" },
-      potentialAction: { "@type": "SearchAction", target: "https://accdrop.ir/services?q={search_term_string}", "query-input": "required name=search_term_string" } },
-  ] };
+  const ld = [organizationLd(), websiteLd(),
+    { "@type": "ItemList", "@id": `${abs("/")}#top`, name: "پیشنهاد اک‌دراپ", itemListElement: top.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productHref(p)), name: contentOf(p).faName ? `${p.name} (${contentOf(p).faName})` : p.name })) }];
   return (
     <main className="home">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <JsonLd nodes={ld} />
       <HeroWall slides={heroSlides([...new Set([...top, ...titled])])} />
       <div className="wrap">
         <section className="sec sec-first" aria-labelledby="cat-h">
           <div className="sec-h"><h2 id="cat-h">همه دسته‌بندی‌ها</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
           <ul className={`cats ${cats.length % 2 ? "cats-odd" : ""}`}>{cats.map((c) => (
-            <li key={c.key}><Link href={`/services?c=${c.key}`}>
+            <li key={c.key}><Link href={shelfHref(c.key)}>
               <span className="cat-m" aria-hidden="true">{c.marks.length ? c.marks.map((p) => <ProductLogo key={p.id} id={p.id} size={34} />) : <Icon id={SHELF_ICON[c.key]} />}</span>
               <b>{c.title}</b>
               <small>{c.from !== null ? <>از <span className="price"><b>{money(c.from)}</b></span> تومان</> : `${fa(c.count)} سرویس`}</small>

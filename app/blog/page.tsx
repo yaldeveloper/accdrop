@@ -3,13 +3,10 @@ import Link from "next/link";
 import { allPosts } from "@/lib/server/blog";
 import { PostCard } from "@/components/post-card";
 import { Crumbs, EmptyState } from "@/components/ui";
+import { abs, breadcrumbLd, JsonLd, ORG_ID, pageMeta, WEBSITE_ID } from "@/lib/site";
 
 export const revalidate = 60;
-export const metadata: Metadata = {
-  title: "بلاگ اک‌دراپ: راهنمای خرید و مقایسه سرویس‌های هوش مصنوعی",
-  description: "راهنمای خرید، مقایسه و آموزش ChatGPT، Gemini، Perplexity و سرویس‌های دیجیتال دیگر به زبان ساده.",
-  alternates: { canonical: "/blog" },
-};
+export const metadata: Metadata = pageMeta({ title: "بلاگ اک‌دراپ: راهنمای خرید و مقایسه سرویس‌های هوش مصنوعی", description: "راهنمای خرید، مقایسه و آموزش ChatGPT، Gemini، Perplexity و سرویس‌های دیجیتال دیگر به زبان ساده.", path: "/blog" });
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
   const { tag } = await searchParams;
@@ -18,6 +15,11 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const list = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
   return (
     <main className="wrap bl">
+      <JsonLd nodes={[
+        { "@type": "Blog", "@id": `${abs("/blog")}#blog`, url: abs("/blog"), name: "بلاگ اک‌دراپ", inLanguage: "fa-IR", isPartOf: { "@id": WEBSITE_ID }, publisher: { "@id": ORG_ID },
+          blogPost: posts.map((p) => ({ "@type": "BlogPosting", headline: p.title, url: abs(`/blog/${p.slug}`), datePublished: new Date(p.createdAt).toISOString(), dateModified: new Date(p.updatedAt).toISOString() })) },
+        breadcrumbLd([["بلاگ", "/blog"]]),
+      ]} />
       <header className="band">
         <Crumbs items={[["بلاگ"]]} />
         <h1>راهنمای خرید و مقایسه</h1><p>مطالبی برای انتخاب آگاهانه سرویس‌های هوش مصنوعی و ابزارهای دیجیتال.</p></header>

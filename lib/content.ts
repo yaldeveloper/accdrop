@@ -164,3 +164,7 @@ export const CONTENT: Record<string, ProductContent> = {
 
 export const contentOf = (p: Product) => CONTENT[p.id];
 export const productHref = (p: Product) => `/${CONTENT[p.id].slug}`;
+
+/** The product at /{slug}. Its id also works, so a product imported under its id keeps old links after its slug is renamed. */
+export const productBySlug = (products: Product[], slug: string) => products.find((p) => CONTENT[p.id]?.slug === slug);
+export const productByOldSlug = (products: Product[], slug: string) => products.find((p) => p.id === slug && CONTENT[p.id] && CONTENT[p.id].slug !== slug);

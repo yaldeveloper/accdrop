@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { familySoldOut, listed } from "@/lib/catalog";
 import { browse, NO_FILTERS, SORTS, type Filters, type SortKey } from "@/lib/search";
-import { asShelf, shelves, SHELVES } from "@/lib/shelves";
+import { asShelf, shelves, SHELVES, type Shelf } from "@/lib/shelves";
 import { cardPrice } from "@/lib/versions";
 import { WAYS, waysOf, type Way } from "@/lib/terms";
 import { track } from "@/lib/analytics";
@@ -16,11 +16,11 @@ import { Dialog, DialogHead, EmptyState } from "./ui";
 import { TrackList } from "./track";
 
 /** The address holds the whole state (?c=ai&q=…&stock=1&min=&max=&way=own&sort=cheap), so a list can be shared and Back returns to it. */
-function read(sp: Pick<URLSearchParams, "get">, canRank: boolean): Filters {
+function read(sp: Pick<URLSearchParams, "get">, canRank: boolean, base: Shelf | null = null): Filters {
   const n = (k: string) => Math.max(0, Math.trunc(Number(sp.get(k)) || 0));
   const way = sp.get("way"), sort = sp.get("sort");
   return {
-    q: sp.get("q") ?? "", shelf: asShelf(sp.get("c")), stock: sp.get("stock") === "1", min: n("min"), max: n("max"),
+    q: sp.get("q") ?? "", shelf: asShelf(sp.get("c")) ?? base, stock: sp.get("stock") === "1", min: n("min"), max: n("max"),
     way: way && way in WAYS ? (way as Way) : null,
     sort: sort && sort in SORTS && (sort !== "popular" || canRank) ? (sort as SortKey) : "featured",
   };
@@ -46,38 +46,40 @@ function priceSteps() {
 }
 
 type Params = Pick<URLSearchParams, "get" | "toString">;
-export function ServiceBrowser({ popular }: { popular: string[] }) {
-  return <Browser params={useSearchParams()} popular={popular} />;
+/** `shelf` is the category a landing page (/services/ai) opens on. */
+export function ServiceBrowser({ popular, shelf = null }: { popular: string[]; shelf?: Shelf | null }) {
+  return <Browser params={useSearchParams()} popular={popular} base={shelf} />;
 }
 /** The unfiltered page as static HTML: crawlers read it, and the list is on screen before the address is known. */
-export function ServiceBrowserShell({ popular }: { popular: string[] }) {
-  return <Browser params={NO_PARAMS} popular={popular} />;
+export function ServiceBrowserShell({ popular, shelf = null }: { popular: string[]; shelf?: Shelf | null }) {
+  return <Browser params={NO_PARAMS} popular={popular} base={shelf} />;
 }
 const NO_PARAMS = new URLSearchParams();
 
-function Browser({ params, popular }: { params: Params; popular: string[] }) {
+function Browser({ params, popular, base }: { params: Params; popular: string[]; base: Shelf | null }) {
   const canRank = popular.length >= 4;
-  const [f, setF] = useState<Filters>(() => read(params, canRank));
+  const [f, setF] = useState<Filters>(() => read(params, canRank, base));
   const [sheet, setSheet] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const mine = useRef(write(f));
+  // On a landing page the category is in the path, not the query.
+  const mine = useRef(base ? params.toString() : write(f));
 
   // A link to another category or the Back button changed the address: follow it.
   useEffect(() => {
     const now = params.toString();
     if (now === mine.current) return;
     mine.current = now;
-    setF(read(new URLSearchParams(now), canRank));
-  }, [params, canRank]);
+    setF(read(new URLSearchParams(now), canRank, base));
+  }, [params, canRank, base]);
 
   /** Typing replaces the address; choosing a category is a step Back can undo. */
   const set = (patch: Partial<Filters>, step = false) => {
     const next = { ...f, ...patch };
     setF(next);
-    const qs = write(next);
-    if (qs === mine.current) return;
+    const qs = write(next), url = qs ? `/services?${qs}` : "/services";
     mine.current = qs;
-    history[step ? "pushState" : "replaceState"](null, "", qs ? `/services?${qs}` : "/services");
+    if (url === location.pathname + location.search) return;
+    history[step ? "pushState" : "replaceState"](null, "", url);
   };
 
   const q = useDeferredValue(f.q);

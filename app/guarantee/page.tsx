@@ -10,14 +10,11 @@ import { fa } from "@/lib/format";
 import { loadCatalog } from "@/lib/server/catalog";
 import { SHELF_ICON, shelfOf, shelves } from "@/lib/shelves";
 import { warrantyOf } from "@/lib/facts";
+import { pageMeta } from "@/lib/site";
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: "گارانتی و بازگشت وجه",
-  description: "شرایط گارانتی، لغو سفارش و بازگشت وجه در اک‌دراپ و مدت گارانتی هر محصول.",
-  alternates: { canonical: "/guarantee" },
-};
+export const metadata: Metadata = pageMeta({ title: "گارانتی و بازگشت وجه", description: "شرایط گارانتی، لغو سفارش و بازگشت وجه در اک‌دراپ و مدت گارانتی هر محصول.", path: "/guarantee" });
 
 export default async function GuaranteePage() {
   await loadCatalog();

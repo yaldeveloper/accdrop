@@ -3,8 +3,9 @@ import Link from "next/link";
 import { ChatCard } from "@/components/chat-card";
 import { DocPage } from "@/components/doc-page";
 import { Icon } from "@/components/brand";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "تماس با ما", description: "پشتیبانی فارسی اک‌دراپ، هر روز ۹ صبح تا ۱۲ شب؛ گفتگوی آنلاین، تیکت و ایمیل.", alternates: { canonical: "/contact" } };
+export const metadata: Metadata = pageMeta({ title: "تماس با ما", description: "پشتیبانی فارسی اک‌دراپ، هر روز ۹ صبح تا ۱۲ شب؛ گفتگوی آنلاین، تیکت و ایمیل.", path: "/contact" });
 
 export default function ContactPage() {
   return (
