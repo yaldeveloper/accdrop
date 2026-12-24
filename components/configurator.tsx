@@ -141,11 +141,11 @@ export function Configurator({ product }: { product: Product }) {
 
       <div className="cf-sum">
         <dl className="cf-f" aria-live="polite">
-          {!showPlans && isSub(p) && !untimed(p, sel.plan) && <div><dt>مدت</dt><dd>{termOf(p, sel.plan)}</dd></div>}
-          <div><dt>دریافت</dt><dd>{showOffers ? receive.title : <>{version.offers[0]?.title ?? receive.title}<small>{version.offers[0]?.detail ?? receive.detail}</small></>}</dd></div>
-          <div><dt>زمان تحویل</dt><dd>{whenOf(p, sel.type)}<small>پس از تأیید پرداخت</small></dd></div>
-          <div><dt>گارانتی</dt><dd className={`w-${warranty.level}`}>{warranty.label}<small>{warranty.note}</small></dd></div>
-          {ask && <div><dt>اطلاعات لازم</dt><dd>{ask}{p.ask?.password ? <small>فعال‌سازی فقط با ورود به حساب ممکن است؛ پس از آن رمز را تغییر دهید.</small> : <small>رمز حساب لازم نیست.</small>}</dd></div>}
+          {!showPlans && isSub(p) && !untimed(p, sel.plan) && <div><dt><Icon id="receipt" />مدت</dt><dd>{termOf(p, sel.plan)}</dd></div>}
+          <div><dt><Icon id="box" />دریافت</dt><dd>{showOffers ? receive.title : <>{version.offers[0]?.title ?? receive.title}<small>{version.offers[0]?.detail ?? receive.detail}</small></>}</dd></div>
+          <div><dt><Icon id="clock" />زمان تحویل</dt><dd>{whenOf(p, sel.type)}<small>پس از تأیید پرداخت</small></dd></div>
+          <div><dt><Icon id="shield" />گارانتی</dt><dd className={`w-${warranty.level}`}>{warranty.label}{warranty.level !== "period" && <small>{warranty.note}</small>}</dd></div>
+          {ask && <div><dt><Icon id="user" />اطلاعات لازم</dt><dd>{ask}{p.ask?.password ? <small>فعال‌سازی فقط با ورود به حساب ممکن است؛ پس از آن رمز را تغییر دهید.</small> : <small>رمز حساب لازم نیست.</small>}</dd></div>}
         </dl>
 
         {out ? (

@@ -134,6 +134,25 @@ await Promise.all([
     await page.keyboard.press("Escape"); await page.locator("dialog[open]").waitFor({ state: "detached" }).catch(() => {});
     assert.equal(await page.locator("dialog[open]").count(), 0);
   }),
+  journey("menu: a category shows its products, arrows move between categories, Escape returns focus", DESK, async (page) => {
+    await page.goto(BASE);
+    const btn = page.locator(".hd-cat>button"), tabs = page.locator(".mm [role=tab]"), names = () => page.locator(".mm-t b").allTextContents();
+    await btn.click(); const first = await names(); assert.ok(first.length > 0);
+    await tabs.nth(1).hover(); await page.waitForFunction(() => document.querySelectorAll(".mm [role=tab]")[1].getAttribute("aria-selected") === "true"); assert.notDeepEqual(await names(), first);
+    await tabs.nth(1).focus(); await page.keyboard.press("ArrowDown"); assert.equal(await tabs.nth(2).getAttribute("aria-selected"), "true");
+    await page.keyboard.press("Escape"); assert.ok(await btn.evaluate((e) => e === document.activeElement), "focus returns to the button"); assert.equal(await page.locator(".mm-g").count(), 0);
+    await btn.click(); const price = digits(await page.locator(".mm-p .price b").first().innerText()); await page.locator(".mm-p").first().click(); await page.locator(".cf").waitFor();
+    assert.equal(digits(await page.locator(".cf-buy .price b").first().innerText()), price, "the menu's price is the product page's price"); assert.equal(await page.locator(".mm-g").count(), 0, "the menu closes");
+  }),
+  journey("menu on a phone: opens from the bottom bar, and a version or duration opens at its own price", PHONE, async (page) => {
+    await page.goto(BASE); await page.locator(".bnav button", { hasText: "سرویس" }).click();
+    const d = page.locator("dialog.dlg-menu[open]"); await d.waitFor(); await d.locator("[role=tab]").nth(1).click(); await d.locator(".mm-p").first().waitFor();
+    const v = d.locator(".mm-o a").last(), tabs = await d.locator("[role=tab]").all();
+    for (const t of tabs) { await t.click(); if (await v.count()) break; }
+    const price = digits(await v.locator(".num").innerText());
+    await v.click(); await page.locator(".cf").waitFor(); await d.waitFor({ state: "hidden" });
+    assert.equal(digits(await page.locator(".cf-buy .price b").first().innerText()), price);
+  }),
   journey("services: category, filter and sort live in the address and survive a reload and Back", DESK, async (page, shot) => {
     await page.goto(`${BASE}/services`);
     const all = await page.locator(".pc").count();
