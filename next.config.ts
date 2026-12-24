@@ -35,6 +35,10 @@ const nextConfig: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
       ],
     }, {
+      // Font files carry their version in the name (app/fonts.css), so browsers may keep them for a year.
+      source: "/fonts/:file*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }, {
       // Later rules win for the same header.
       source: "/admin/:path*",
       headers: [{ key: "Content-Security-Policy", value: admin }, { key: "X-Frame-Options", value: "DENY" }],

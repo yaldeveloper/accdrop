@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/estedad";
+import { preload } from "react-dom";
+import "./fonts.css";
 import "./admin.css";
 import "./ui.css";
 import "./shop.css";
@@ -44,6 +45,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#B9F54A", viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  for (const s of ["arabic", "latin"]) preload(`/fonts/estedad-${s}-5.3.1.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   await loadCatalog();
   const catalog = publicCatalog();
   return (
