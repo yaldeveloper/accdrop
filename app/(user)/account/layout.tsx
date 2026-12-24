@@ -14,11 +14,12 @@ const NAV = [
   ["/account/payments", "پرداخت‌ها", "card"],
   ["/account/tickets", "تیکت‌ها", "chat"],
   ["/account/profile", "اطلاعات حساب", "user"],
+  ["/account/invite", "دعوت از دوستان", "gift"],
   ["/account/reseller", "نمایندگی", "users"],
 ] as const;
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
-  const { ready, user, logout } = useAccount();
+  const { ready, user, logout, invite, credit } = useAccount();
   const router = useRouter();
   const path = usePathname();
   useEffect(() => { if (ready && !user) router.replace(`/login?next=${encodeURIComponent(path + window.location.search)}`); }, [ready, user, path, router]);
@@ -30,7 +31,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
       <aside className="acct-side">
         <p className="acct-me"><span aria-hidden="true"><Icon id="user" /></span><span><b>{user.name || "حساب کاربری"}</b><small className="num">{fa(user.mobile)}</small></span></p>
         <nav className="acct-nav" aria-label="حساب کاربری">
-          {NAV.map(([href, label, icon]) => {
+          {NAV.filter(([href]) => href !== "/account/invite" || invite || credit > 0 || path.startsWith(href)).map(([href, label, icon]) => {
             const on = href === "/account" ? path === href : path.startsWith(href);
             return <Link key={href} href={href} className={on ? "on" : ""} aria-current={on ? "page" : undefined}><Icon id={icon} />{label}</Link>;
           })}

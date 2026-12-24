@@ -17,7 +17,11 @@ export type OrderStatus = "pending" | "review" | "paid" | "activating" | "active
 /** What a customer reported about a card-to-card transfer, and the admin's note when it could not be found. */
 export type Transfer = { ref?: string; receipt?: boolean; at: string; rejected?: string; rejectedAt?: string; last4?: string; time?: string };
 export type Order = {
-  code: string; createdAt: number; lines: OrderLine[]; subtotal: number; discount: number; total: number; mobile: string;
+  code: string; createdAt: number; lines: OrderLine[]; subtotal: number; discount: number; mobile: string;
+  /** What is paid in money, after the discount and store credit. */
+  total: number;
+  /** Store credit paid on the order (Toman); it comes back to the account if the order is canceled or refunded. */
+  credit?: number;
   status: OrderStatus; paidAt?: number | null; activatedAt?: number | null; refId?: string; adminNote?: string;
   payMethod?: string;
   transfer?: Transfer | null;

@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { MIN_PASSWORD, normalizeMobile, validMobile } from "@/lib/account";
 import { track } from "@/lib/analytics";
 import { fa } from "@/lib/format";
 import { Icon } from "./brand";
-import { useAccount } from "./account";
+import { invitedBy, useAccount } from "./account";
 
 const ERRORS: Record<string, string> = {
   wrong: "شماره موبایل یا رمز عبور درست نیست.",
@@ -37,13 +37,16 @@ type Bad = { mobile?: string; password?: string; form?: string };
 
 /** Mobile + password sign-in, with a tab for creating an account. No SMS is involved. */
 export function LoginFlow({ onDone, compact = false }: { onDone: () => void; compact?: boolean }) {
-  const { signIn } = useAccount();
+  const { signIn, invite } = useAccount();
   const [up, setUp] = useState(false);
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [bad, setBad] = useState<Bad>({});
   const [busy, setBusy] = useState(false);
+  /** Came from a friend's invite link: offer a new account first. */
+  const [invited, setInvited] = useState(false);
+  useEffect(() => { if (invitedBy()) { setInvited(true); setUp(true); } }, []);
 
   const submit = async () => {
     const b: Bad = {};
@@ -73,6 +76,7 @@ export function LoginFlow({ onDone, compact = false }: { onDone: () => void; com
           onChange={(e) => { setMobile(e.target.value); setBad({}); }} />
         {bad.mobile && <small className="err" id="lg-m-e">{bad.mobile}</small>}
       </div>
+      {up && invited && invite && <p className="note info"><Icon id="gift" /><span>با دعوت یکی از دوستانتان آمده‌اید. حسابتان را بسازید؛ پس از اولین خریدتان، دوستتان هدیه می‌گیرد.</span></p>}
       {up && <div className="fld"><label htmlFor="lg-n">نام و نام خانوادگی <small>اختیاری</small></label><input id="lg-n" type="text" autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></div>}
       <PasswordInput id="lg-p" label="رمز عبور" autoComplete={up ? "new-password" : "current-password"} value={password} onChange={(v) => { setPassword(v); setBad({}); }} bad={bad.password}
         hint={up ? `دست‌کم ${fa(MIN_PASSWORD)} نویسه. آن را در جای امنی نگه دارید.` : undefined} />

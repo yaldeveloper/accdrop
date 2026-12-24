@@ -4,8 +4,15 @@ import { cardInfo } from "@/lib/server/card";
 import { cryptoConfigured } from "@/lib/server/crypto";
 import { db } from "@/lib/server/db";
 import { body, fail, json, route, withUser } from "@/lib/server/http";
+import { creditBalance, referralConfig } from "@/lib/server/referral";
+import { referralOn } from "@/lib/referral";
 
-export const GET = route(async () => json({ user: await currentUser(), pay: { card: !!cardInfo(), crypto: cryptoConfigured() } }));
+/** `credit` is the store credit the account can spend; `invite` says the friend-referral program is on. */
+export const GET = route(async () => {
+  const user = await currentUser();
+  const [credit, config] = await Promise.all([user ? creditBalance(user.mobile) : 0, referralConfig()]);
+  return json({ user, pay: { card: !!cardInfo(), crypto: cryptoConfigured() }, credit, invite: referralOn(config) });
+});
 
 export const PATCH = route(async (req: Request) => withUser(async (u) => {
   const { name, email } = await body<{ name: string; email: string }>(req);
