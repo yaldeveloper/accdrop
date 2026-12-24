@@ -3,18 +3,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { HeroSlide } from "@/lib/hero";
-import type { Shelf } from "@/lib/shelves";
+import { HOME_LOOK, lookOf } from "@/lib/looks";
 import { pixelWall, type Wall } from "@/lib/pixel-wall";
 import { productById } from "@/lib/catalog";
 import { itemOf, track } from "@/lib/analytics";
 import { money } from "@/lib/format";
 import { Price } from "./ui";
-
-/** Ground, text and pixel colour of each slide. */
-const LOOK: Partial<Record<Shelf | "home", [string, string, string]>> = {
-  home: ["#B9F54A", "#0B0C0E", "#0B0C0E"], ai: ["#0B0C0E", "#FFFFFF", "#B9F54A"], design: ["#6D28D9", "#FFFFFF", "#FFFFFF"], music: ["#1ED760", "#0B0C0E", "#0B0C0E"],
-  learn: ["#FFE14D", "#0B0C0E", "#0B0C0E"], soft: ["#FF7A45", "#0B0C0E", "#0B0C0E"], social: ["#39ADF0", "#0B0C0E", "#FFFFFF"],
-};
 
 /** «Spotify Premium یک ماهه» reads right to left although it starts with a Latin word. */
 const dirOf = (name: string) => (/[\u0600-\u06FF]/.test(name) ? "rtl" : "ltr");
@@ -29,7 +23,7 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
   const [rest, setRest] = useState(false); // under the pointer or off screen: wait, don't stop
   const [moved, setMoved] = useState(false);
   const count = slides.length + 1, slide = at ? slides[at - 1] : null, item = slide?.items[Math.min(n, slide.items.length - 1)] ?? null;
-  const [bg, ink, dots] = LOOK[slide?.key ?? "home"] ?? LOOK.home!;
+  const [bg, ink, dots] = slide ? lookOf(slide.key) : HOME_LOOK;
 
   const open = (i: number, k = 0) => { setMoved(true); setAt((i + count) % count); setN(k); };
   const next = () => (slide && n + 1 < slide.items.length ? setN(n + 1) : open(at + 1));

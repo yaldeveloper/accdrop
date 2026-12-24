@@ -24,7 +24,8 @@ function maskOf(src: string, n: number): Promise<Mask> {
 
 export type Wall = { show: (logo: string | null, color: string) => void; touch: (x: number, y: number) => void; resize: () => void; run: (on: boolean) => void };
 
-export function pixelWall(cv: HTMLCanvasElement, still: boolean, floor: () => number): Wall {
+/** `place` puts the logo somewhere else than the home hero does: its size and its distance from the left, in pixels. */
+export function pixelWall(cv: HTMLCanvasElement, still: boolean, floor: () => number, place?: (w: number, h: number) => { size: number; left: number; cell: number }): Wall {
   const x = cv.getContext("2d")!;
   let W = 0, H = 0, raf = 0, last = 0, turn = 0, color = "#000", logo: string | null = null, layers: Layer[] = [], heat: { x: number; y: number; t: number }[] = [];
   const wide = () => W >= 768;
@@ -50,11 +51,11 @@ export function pixelWall(cv: HTMLCanvasElement, still: boolean, floor: () => nu
   const loop = (now: number) => { raf = requestAnimationFrame(loop); if (now - last < 24) return; last = now; draw(now); };
 
   const aim = async () => {
-    const mine = ++turn, g = (wide() ? 19 : 12) / (logo && FINE.test(logo) ? 2 : 1), box = wide() ? Math.min(H - floor() - 30, W * 0.42) : Math.min(238, W * 0.62), n = Math.max(8, Math.round(box / g));
+    const mine = ++turn, put = place?.(W, H), g = (put?.cell ?? (wide() ? 19 : 12)) / (logo && FINE.test(logo) ? 2 : 1), box = put ? put.size : wide() ? Math.min(H - floor() - 30, W * 0.42) : Math.min(238, W * 0.62), n = Math.max(8, Math.round(box / g));
     const mask = logo ? await maskOf(logo, n).catch(() => null) : null;
     if (mine !== turn) return;
     const cols = Math.ceil(W / g), rows = Math.ceil(H / g), top = layers.at(-1), same = top && top.g === g && top.cols === cols && top.rows === rows;
-    const goal = new Float32Array(cols * rows), wait = new Float32Array(cols * rows), left = wide() ? Math.round(W * 0.05 / g) : 0, up = Math.floor((H - floor() - (wide() ? 16 : 10)) / g) - n;
+    const goal = new Float32Array(cols * rows), wait = new Float32Array(cols * rows), left = put ? Math.round(put.left / g) : wide() ? Math.round(W * 0.05 / g) : 0, up = Math.floor((H - floor() - (wide() ? 16 : 10)) / g) - n;
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const a = i - left, b = j - up, c = j * cols + i, big = Math.max(3, Math.round(n / 4));
       if (mask) goal[c] = a >= 0 && b >= 0 && a < n && b < n ? mask.on[b * n + a] : 0;
