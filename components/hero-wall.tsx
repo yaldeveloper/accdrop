@@ -9,6 +9,7 @@ import { productById } from "@/lib/catalog";
 import { itemOf, track } from "@/lib/analytics";
 import { money } from "@/lib/format";
 import { Price } from "./ui";
+import { Icon } from "./brand";
 
 /** «Spotify Premium یک ماهه» reads right to left although it starts with a Latin word. */
 const dirOf = (name: string) => (/[\u0600-\u06FF]/.test(name) ? "rtl" : "ltr");
@@ -78,8 +79,13 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
           ) : (
             <>
               <h1>اشتراک جهانی،<br />پرداخت ایرانی</h1>
-              <p>خرید و تمدید سرویس‌های محبوب، با تومان</p>
-              <Link className="btn" href="/services">مشاهده سرویس‌ها</Link>
+              <p>از ChatGPT و Gemini تا اسپاتیفای، بدون کارت ارزی</p>
+              <Link className="btn" href="/services">انتخاب سرویس<Icon id="left" /></Link>
+              <ul className="hw-ok">
+                <li><Icon id="card" />کارت به کارت با هر بانکی</li>
+                <li><Icon id="shield" />کار نکرد؟ پولتان برمی‌گردد</li>
+                <li><Icon id="chat" />پشتیبانی فارسی تا ۱۲ شب</li>
+              </ul>
             </>
           )}
         </div>

@@ -47,7 +47,7 @@ export default async function Home() {
   });
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
   const gifts = open.filter((p) => kindOf(p) === "gift");
-  const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[0], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
+  const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = [organizationLd(), websiteLd(),
     { "@type": "ItemList", "@id": `${abs("/")}#top`, name: "پیشنهاد اک‌دراپ", itemListElement: top.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productHref(p)), name: contentOf(p).faName ? `${p.name} (${contentOf(p).faName})` : p.name })) }];
   return (
@@ -56,7 +56,7 @@ export default async function Home() {
       <HeroWall slides={heroSlides([...new Set([...top, ...titled])])} />
       <div className="wrap">
         <section className="sec sec-first" aria-labelledby="cat-h">
-          <div className="sec-h"><h2 id="cat-h">همه دسته‌بندی‌ها</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
+          <div className="sec-h"><h2 id="cat-h">دنبال چه سرویسی هستید؟</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
           <ul className={`cats ${cats.length % 2 ? "cats-odd" : ""}`}>{cats.map((c) => (
             <li key={c.key}><Link href={shelfHref(c.key)}>
               <span className="cat-m" aria-hidden="true">{c.marks.length ? c.marks.map((p) => <ProductLogo key={p.id} id={p.id} size={34} />) : <Icon id={SHELF_ICON[c.key]} />}</span>
@@ -68,8 +68,8 @@ export default async function Home() {
 
         <section className="sec" aria-labelledby="top-h">
           <div className="sec-h">
-            <div><h2 id="top-h">{ranked ? "محبوب‌ترین اشتراک‌ها" : "پیشنهاد اک‌دراپ"}</h2>{ranked && <p>بر اساس سفارش‌های ۹۰ روز گذشته</p>}</div>
-            <Link className="more" href="/services">همه</Link>
+            <div><h2 id="top-h">{ranked ? "محبوب‌ترین اشتراک‌ها" : "پیشنهاد اک‌دراپ"}</h2><p>{ranked ? "بر اساس سفارش‌های ۹۰ روز گذشته" : "قیمت‌ها به تومان و به‌روز با نرخ امروز دلار"}</p></div>
+            <Link className="more" href="/services">همه سرویس‌ها</Link>
           </div>
           <ProductGrid items={top.map(publicProduct)} list="home_top" />
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
@@ -83,11 +83,11 @@ export default async function Home() {
 
       <div className="wrap">
         <section className="sec trust trust-lime" aria-labelledby="t-h">
-          <h2 id="t-h">خرید از اک‌دراپ چگونه انجام می‌شود؟</h2>
+          <h2 id="t-h">سه قدم تا اشتراک، بدون کارت ارزی</h2>
           <ol>
-            <li><b>پلن را انتخاب کنید</b><p>روش تحویل، زمان تحویل و مدت گارانتی هر پلن پیش از پرداخت مشخص است.</p></li>
-            <li><b>به تومان پرداخت کنید</b><p>مبلغ را کارت به کارت کنید و رسید را ثبت کنید. بررسی رسید در ساعت کاری معمولاً کمتر از یک ساعت زمان می‌برد.</p></li>
-            <li><b>سفارش را تحویل بگیرید</b><p>کد، لینک یا اطلاعات ورود در صفحه سفارش قرار می‌گیرد. اگر کار نکرد، جایگزین می‌شود یا مبلغ بازمی‌گردد.</p></li>
+            <li><b>انتخاب کنید</b><p>قبل از پرداخت دقیقاً می‌بینید چه می‌گیرید: اکانت آماده، کد، یا فعال‌سازی روی حساب خودتان. زمان تحویل و گارانتی هم همان‌جا نوشته شده.</p></li>
+            <li><b>کارت به کارت کنید</b><p>با هر کارت بانکی، مبلغ دقیق را واریز و شماره پیگیری را ثبت کنید. رسیدها هر روز از ۹ صبح تا ۱۲ شب، معمولاً در کمتر از یک ساعت تأیید می‌شوند.</p></li>
+            <li><b>تحویل بگیرید</b><p>کد، لینک یا اطلاعات ورود در صفحه سفارش ظاهر می‌شود. کار نکرد؟ عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم.</p></li>
           </ol>
           <p className="trust-l"><Link className="link" href="/guarantee">شرایط گارانتی و بازگشت وجه</Link></p>
         </section>

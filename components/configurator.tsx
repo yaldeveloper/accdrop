@@ -161,7 +161,7 @@ export function Configurator({ product }: { product: Product }) {
             <button type="button" className="btn btn-line btn-block" onClick={add}>افزودن به سبد خرید</button>
           </div>
         )}
-        <p className="cf-help">برای انتخاب {kindOf(p) === "gift" ? "کارت" : "پلن"} راهنمایی لازم دارید؟ <button type="button" className="link" onClick={openChat}>پرسش از پشتیبانی</button></p>
+        <p className="cf-help">مطمئن نیستید کدام {kindOf(p) === "gift" ? "کارت" : "پلن"} به کارتان می‌آید؟ <button type="button" className="link" onClick={openChat}>از پشتیبانی بپرسید</button></p>
       </div>
 
       {!out && (

@@ -98,7 +98,7 @@ export function ChatWidget() {
           <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="بستن"><Icon id="x" /></button>
         </header>
         <div className="chat-list" ref={list} aria-live="polite">
-          <div className="chat-m admin"><p>سلام{user?.name ? ` ${user.name}` : ""}، پرسش خود درباره انتخاب سرویس، خرید یا سفارش را همین‌جا بنویسید.</p></div>
+          <div className="chat-m admin"><p>سلام{user?.name ? ` ${user.name}` : ""}! بین دو پلن مانده‌اید، منتظر تأیید رسید هستید یا سفارشتان مشکلی دارد؟ همین‌جا بنویسید؛ پشتیبان واقعی جواب می‌دهد.</p></div>
           {msgs.map((m, i) => {
             const day = i === 0 || new Date(msgs[i - 1].at).toDateString() !== new Date(m.at).toDateString();
             return (
