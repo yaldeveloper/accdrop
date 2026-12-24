@@ -9,6 +9,7 @@ import { StoreProvider } from "@/components/store";
 import { AccountProvider } from "@/components/account";
 import { SiteChrome } from "@/components/chrome";
 import { CatalogBoot } from "@/components/catalog-boot";
+import { TelegramMiniApp } from "@/components/telegram";
 import { loadCatalog } from "@/lib/server/catalog";
 import { publicCatalog } from "@/lib/catalog-sync";
 
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="fa" dir="rtl">
       <body>
         <Sprites />
-        <CatalogBoot catalog={catalog}><AccountProvider><StoreProvider><SiteChrome>{children}</SiteChrome></StoreProvider></AccountProvider></CatalogBoot>
+        <CatalogBoot catalog={catalog}><AccountProvider><TelegramMiniApp /><StoreProvider><SiteChrome>{children}</SiteChrome></StoreProvider></AccountProvider></CatalogBoot>
       </body>
     </html>
   );

@@ -15,7 +15,7 @@ site=$(envget SITE_URL)
 [ -n "$tok" ] || { echo "Set TELEGRAM_BOT_TOKEN or ALERT_TELEGRAM_TOKEN in $APP/.env.local first"; exit 1; }
 tg() { curl -fsS -m 30 "$api/bot$tok/$1" -H 'content-type: application/json' -d "$2"; echo; }
 
-if [ "${1:-}" = "off" ]; then tg deleteWebhook '{}'; exit 0; fi
+if [ "${1:-}" = "off" ]; then tg deleteWebhook '{}'; tg setChatMenuButton '{"menu_button":{"type":"commands"}}'; exit 0; fi
 [[ "$site" == https://* ]] || { echo "SITE_URL must be the https address of the site (e.g. https://accdrop.ir)"; exit 1; }
 
 secret=$(envget TELEGRAM_WEBHOOK_SECRET)
@@ -33,4 +33,6 @@ tg setWebhook "{\"url\":\"${site%/}/api/telegram\",\"secret_token\":\"$secret\",
 tg setMyCommands '{"commands":[{"command":"start","description":"منوی اصلی"},{"command":"shop","description":"فروشگاه"},{"command":"orders","description":"سفارش‌های من"},{"command":"help","description":"پشتیبانی"}]}'
 tg setMyDescription '{"description":"اشتراک ChatGPT، Claude، Gemini و سرویس‌های پرمیوم با قیمت و گارانتی اک‌دراپ. سفارش، پرداخت و تحویل همین‌جا."}'
 tg setMyShortDescription '{"short_description":"خرید اشتراک هوش مصنوعی و سرویس‌های پرمیوم | accdrop.ir"}'
+# «فروشگاه» beside the text box opens the store as a Mini App (lib/server/bot/webapp.ts; the site also sets it by itself).
+tg setChatMenuButton "{\"menu_button\":{\"type\":\"web_app\",\"text\":\"فروشگاه\",\"web_app\":{\"url\":\"${site%/}/\"}}}"
 tg getWebhookInfo '{}'
