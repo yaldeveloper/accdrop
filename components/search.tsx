@@ -14,6 +14,7 @@ import { Icon } from "./brand";
 import { Dialog, Price, ProductLogo } from "./ui";
 import { useStore } from "./store";
 import { cardHref, nameOf, useOf } from "@/lib/cards";
+import { shelfHref } from "@/lib/shelf-pages";
 
 const MAX = 7;
 
@@ -64,7 +65,7 @@ export function SearchDialog() {
           <>
             <h2 className="sr-h">دسته‌بندی‌ها</h2>
             <ul className="sr-cats">{shelves().map((s) => (
-              <li key={s.key}><Link href={`/services?c=${s.key}`} onClick={close}><Icon id={SHELF_ICON[s.key]} />{s.title}</Link></li>
+              <li key={s.key}><Link href={shelfHref(s.key)} onClick={close}><Icon id={SHELF_ICON[s.key]} />{s.title}</Link></li>
             ))}</ul>
           </>
         ) : found.length ? (

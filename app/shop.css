@@ -448,3 +448,4 @@ small.w-period,dd.w-period{color:var(--ok)!important}small.w-none,small.w-short,
   .cf-steps{gap:16px}.cf-sum{gap:14px}
   .pdp-b{grid-column:1;margin-top:20px;gap:64px}.buybar2{display:none}
 }
+.cat-oth{line-height:2.1;color:var(--text-2)}

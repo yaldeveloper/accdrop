@@ -53,3 +53,16 @@ export async function pendingReviewCount() {
   const [r] = await sql`select count(*)::int as n from reviews where status = 'pending'`;
   return Number(r.n);
 }
+
+/** Rating summary and a few recent reviews for a product page's structured data; null without a database or reviews. */
+export async function reviewSnippet(ids: string[]) {
+  try {
+    const sql = await db();
+    const [s] = await sql`select count(*)::int as n, coalesce(avg(rating), 0)::float as avg from reviews where product_id in ${sql(ids)} and status = 'approved'`;
+    if (!s?.n) return null;
+    const rows = await sql`select * from reviews where product_id in ${sql(ids)} and status = 'approved' and length(body) > 0 order by created_at desc limit 5`;
+    return { count: s.n as number, avg: Math.round(Number(s.avg) * 10) / 10, reviews: rows.map((r) => row(r)) };
+  } catch {
+    return null;
+  }
+}

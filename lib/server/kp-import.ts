@@ -48,6 +48,14 @@ export function durationLabel(raw: string): string | undefined {
 /** The store does not sell VPNs: never imported, whatever the supplier lists. */
 export const isVpn = (name: string) => /vpn|surfshark|windscribe|express\s?vpn|\bhma\b|nord|proton|\bwarp\b|proxy|فیلترشکن|وی\s?پی\s?ان/i.test(name);
 
+/** A readable page address from the product's Latin name, kept unique by the supplier's id: "ChatGPT Plus 1 Month" → chatgpt-plus-1-month-kp-692.
+ *  A name with no Latin letters keeps the id alone; /{id} also redirects to the slug (app/[slug]/page.tsx). */
+export function slugOf(name: string, id: string) {
+  const words = name.toLowerCase().replace(/\+/g, " plus ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const max = 47 - id.length, base = words.length <= max ? words : words.slice(0, max).replace(/-[^-]*$/, "");
+  return /[a-z]/.test(base) ? `${base}-${id}` : id;
+}
+
 /** The copy of an auto-imported product, from the supplier's own data. */
 function buildPatch(src: "kp" | "lf", e: Ext, toman: number): { name: string; patch: Omit<CatalogPatch, "id"> } {
   const t0 = titleOf(noWarranty(tidy(e.name)));
@@ -65,7 +73,7 @@ function buildPatch(src: "kp" | "lf", e: Ext, toman: number): { name: string; pa
       links: { [`1|${t}`]: { src, id: e.id } },
       deliver: "بعد از پرداخت، تیم اک‌دراپ سفارش شما را انجام می‌دهد و نتیجه را در صفحه سفارش نشان می‌دهد.",
     } as CatalogPatch["product"],
-    content: { slug: id, faName: name, intro: `${name} با قیمت مناسب از اک‌دراپ. بعد از پرداخت، تیم ما سفارش شما را انجام می‌دهد.`, forWho: [] },
+    content: { slug: slugOf(name, id), faName: name, intro: `${name} با قیمت مناسب از اک‌دراپ. بعد از پرداخت، تیم ما سفارش شما را انجام می‌دهد.`, forWho: [] },
   };
   return { name, patch };
 }

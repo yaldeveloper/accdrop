@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = { title: "حریم خصوصی", description: "اک‌دراپ چه اطلاعاتی از شما دریافت می‌کند، برای چه کاری استفاده می‌شود و چه کسی به آن دسترسی دارد.", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = pageMeta({ title: "حریم خصوصی", description: "اک‌دراپ چه اطلاعاتی از شما دریافت می‌کند، برای چه کاری استفاده می‌شود و چه کسی به آن دسترسی دارد.", path: "/privacy" });
 
 export default function PrivacyPage() {
   return (

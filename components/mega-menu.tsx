@@ -13,6 +13,7 @@ import { cardPrice } from "@/lib/versions";
 import { itemOf, track } from "@/lib/analytics";
 import { Icon, ProductMark } from "./brand";
 import { Dialog, DialogHead, Price, ProductLogo } from "./ui";
+import { shelfHref } from "@/lib/shelf-pages";
 
 const SHOWN = 6;
 /** Beside the black list of categories a black ground would not read as open, so there the first category takes the lime. */
@@ -72,7 +73,7 @@ function Browse({ id, onGo }: { id: string; onGo: () => void }) {
             );
           })}
         </ul>
-        <Link className="mm-a" href={`/services?c=${cat.key}`} onClick={onGo}>{items.length ? `همه ${cat.title}` : `مشاهده ${cat.title}`}<Icon id="left" /></Link>
+        <Link className="mm-a" href={shelfHref(cat.key)} onClick={onGo}>{items.length ? `همه ${cat.title}` : `مشاهده ${cat.title}`}<Icon id="left" /></Link>
       </div>
     </div>
   );

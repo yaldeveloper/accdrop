@@ -5,12 +5,9 @@ import { fa } from "@/lib/format";
 import { Icon } from "@/components/brand";
 import { ResellerForm } from "@/components/reseller";
 import { Crumbs } from "@/components/ui";
+import { pageMeta } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "نمایندگی فروش اکانت هوش مصنوعی | همکاری در فروش",
-  description: "با قیمت همکاری اشتراک ChatGPT، Gemini، Perplexity و سرویس‌های دیگر را بفروشید؛ تحویل و گارانتی با اک‌دراپ است.",
-  alternates: { canonical: "/reseller" },
-};
+export const metadata: Metadata = pageMeta({ title: "نمایندگی فروش اکانت هوش مصنوعی | همکاری در فروش", description: "با قیمت همکاری اشتراک ChatGPT، Gemini، Perplexity و سرویس‌های دیگر را بفروشید؛ تحویل و گارانتی با اک‌دراپ است.", path: "/reseller" });
 
 const PCT = fa(Math.round(RESELLER_RATE * 100));
 

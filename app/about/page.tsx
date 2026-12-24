@@ -6,13 +6,10 @@ import { ProofStrip } from "@/components/proof";
 import { listed } from "@/lib/catalog";
 import { fa } from "@/lib/format";
 import { loadCatalog } from "@/lib/server/catalog";
+import { pageMeta } from "@/lib/site";
 
 export const revalidate = 60;
-export const metadata: Metadata = {
-  title: "درباره ما",
-  description: "اک‌دراپ فروشگاه اشتراک سرویس‌های خارجی با پرداخت تومانی است. اینجا بخوانید چه کاری انجام می‌دهیم و سفارش شما چگونه پیش می‌رود.",
-  alternates: { canonical: "/about" },
-};
+export const metadata: Metadata = pageMeta({ title: "درباره ما: فروشگاه اشتراک سرویس‌های خارجی با پرداخت تومانی", description: "اک‌دراپ فروشگاه اشتراک سرویس‌های خارجی با پرداخت تومانی است. اینجا بخوانید چه کاری انجام می‌دهیم و سفارش شما چگونه پیش می‌رود.", path: "/about" });
 
 export default async function AboutPage() {
   await loadCatalog();
