@@ -10,7 +10,7 @@ export const botToken = () => process.env.TELEGRAM_BOT_TOKEN || process.env.ALER
 const base = () => (process.env.ALERT_TELEGRAM_API || "https://api.telegram.org").replace(/\/$/, "");
 
 /** `text` is shown next to the custom emoji `icon`; `plain` (text with an ordinary emoji) is shown when custom emoji are off. */
-export type Button = { text: string; plain?: string; icon?: string; callback_data?: string; url?: string };
+export type Button = { text: string; plain?: string; icon?: string; callback_data?: string; url?: string; web_app?: { url: string } };
 export type Keyboard = Button[][];
 type Result<T = unknown> = { ok: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } };
 

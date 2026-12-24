@@ -64,10 +64,12 @@ export async function emojiKit() {
   /** A callback button: with a premium icon when the slot has one, else the ordinary emoji in front of the text. */
   const b = (s: Slot | null, text: string, data: string): Button => ({ text, plain: s ? `${SLOTS[s]} ${text}` : text, icon: s ? ids[s] : undefined, callback_data: data });
   const link = (s: Slot | null, text: string, url: string): Button => ({ text, plain: s ? `${SLOTS[s]} ${text}` : text, icon: s ? ids[s] : undefined, url });
+  /** A button that opens the Mini App (the store inside Telegram, see webapp.ts) at `url`. */
+  const app = (s: Slot | null, text: string, url: string): Button => ({ text, plain: s ? `${SLOTS[s]} ${text}` : text, icon: s ? ids[s] : undefined, web_app: { url } });
   /** A product's service logo in text, or `otherwise` while custom emoji are off. */
   const logo = (p: Product, otherwise: string = e("star")) => (off ? otherwise : `<tg-emoji emoji-id="${productIcon(p, own)}">⭐️</tg-emoji>`);
   /** A product's button: its service logo, else an icon for its category. */
   const prod = (p: Product, text: string, data: string): Button => ({ ...b(shelfOf(p), text, data), icon: off ? undefined : productIcon(p, own) });
-  return { e, b, link, ids, logo, prod };
+  return { e, b, link, app, ids, logo, prod };
 }
 export type Kit = Awaited<ReturnType<typeof emojiKit>>;

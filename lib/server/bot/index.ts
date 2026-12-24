@@ -26,6 +26,7 @@ import { hit } from "../limit";
 import { PAY_HOURS, createOrder, discountRate, forCustomer, isPartner, loadOrders, payOrder, submitTransfer } from "../orders";
 import { SLOTS, emojiKit, saveEmoji, type Kit, type Slot } from "./emoji";
 import { buildLogos } from "./logos";
+import { ensureMenuButton, webAppOn, webAppUrl } from "./webapp";
 import { answer, call, download, edit, esc, send, type Keyboard } from "./telegram";
 
 // ----- Telegram update shapes (only the fields used here) -----
@@ -53,6 +54,8 @@ type Screen = { html: string; kb?: Keyboard };
 const PAGE = 8;
 const RECEIPT_MAX = 900_000;
 const site = () => siteUrl();
+/** A page of the store: opened as the Mini App inside Telegram when it can be, else as a link to the site. */
+const page = (k: Kit, s: Slot | null, text: string, path: string) => (webAppOn() ? k.app(s, text, `${site()}${path}`) : k.link(s, text, `${site()}${path}`));
 
 // ----- Chats -----
 async function loadChat(id: number, from: TgUser): Promise<Chat> {
@@ -96,9 +99,10 @@ function home(k: Kit, name: string): Screen {
       `${e("support")} پشتیبانی و گارانتی طبق شرایط هر محصول`,
     ].join("\n"),
     kb: [
-      [b("shop", "فروشگاه", "shop")],
+      ...(webAppOn() ? [[k.app("site", "باز کردن فروشگاه", webAppUrl())]] : []),
+      [b("shop", "خرید در چت", "shop")],
       [b("box", "سفارش‌های من", "my"), b("support", "پشتیبانی", "help")],
-      [k.link("site", "سایت اک‌دراپ", site())],
+      ...(webAppOn() ? [] : [[k.link("site", "سایت اک‌دراپ", site())]]),
     ],
   };
 }
@@ -233,7 +237,7 @@ async function payScreen(k: Kit, code: string, mobile: string): Promise<Screen> 
       `${k.e("receipt")} بعد از واریز، <b>عکس رسید</b> یا <b>شماره پیگیری</b> را همین‌جا بفرستید.`,
       `${k.e("wait")} این سفارش تا ${fa(PAY_HOURS)} ساعت منتظر رسید می‌ماند؛ بعد از آن به‌خاطر تغییر قیمت لغو می‌شود.`,
     ].filter((x) => x !== null).join("\n"),
-    kb: [[k.link("site", "صفحه سفارش در سایت", `${site()}/orders/${o.code}`)], [k.b("box", "سفارش‌های من", "my")]],
+    kb: [[page(k, "site", "صفحه سفارش", `/orders/${o.code}`)], [k.b("box", "سفارش‌های من", "my")]],
   };
 }
 
@@ -277,7 +281,7 @@ async function orderScreen(k: Kit, code: string, mobile: string): Promise<Screen
   if (!o) return { html: `${k.e("warn")} این سفارش پیدا نشد.`, kb: [[k.b("box", "سفارش‌های من", "my")]] };
   const kb: Keyboard = [];
   if (o.status === "pending" && o.payMethod === "card") kb.push([k.b("card", o.transfer?.rejected ? "ارسال دوباره رسید" : "پرداخت و ارسال رسید", cb("pay", o.code))]);
-  kb.push([k.link("site", "جزئیات در سایت", `${site()}/orders/${o.code}`)]);
+  kb.push([page(k, "site", "جزئیات سفارش", `/orders/${o.code}`)]);
   kb.push([k.b("back", "سفارش‌های من", "my"), k.b("home", "منوی اصلی", "home")]);
   return { html: orderText(k, o), kb };
 }
@@ -468,6 +472,7 @@ export async function handleUpdate(u: Update) {
   if (!m || !from || m.chat.type !== "private") { if (u.callback_query) await answer(u.callback_query.id); return; }
   const limited = await hit(`bot:${from.id}`, 40, 60);
   if (!limited.ok) { if (u.callback_query) await answer(u.callback_query.id, "کمی صبر کنید…"); return; }
+  void ensureMenuButton().catch(() => {});
   await loadCatalog(false, { live: true });
   const k = await emojiKit();
   const c = await loadChat(m.chat.id, from);
@@ -549,7 +554,7 @@ async function onButton(k: Kit, c: Chat, id: string, data: string, msgId: number
       // An activation that needs the account's password is ordered on the site: a password shouldn't sit in a chat.
       if (DELIVERY[type].input === "email" && p.ask?.password) return show({
         html: `${k.e("lock")} فعال‌سازی «${esc(p.name)}» به رمز حساب نیاز دارد. برای امنیت شما، رمز را در چت نمی‌گیریم؛ این محصول را از سایت سفارش دهید.`,
-        kb: [[k.link("site", "خرید از سایت", `${site()}/${p.id}`)], [k.b("back", "بازگشت", cb("v", p.id))]],
+        kb: [[page(k, "site", "خرید در فروشگاه", `/${p.id}`)], [k.b("back", "بازگشت", cb("v", p.id))]],
       });
       const sel: Sel = { id: p.id, plan, type };
       if (DELIVERY[type].input) {

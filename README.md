@@ -70,5 +70,12 @@ phone number (the account), pay card to card, send the receipt photo. The admin 
 the bot (`notify.ts`). Turn it on once with `bash deploy/telegram-bot.sh` on the server; `off` removes it. The admin sets premium emoji by
 sending `/emoji` or `/emojipack NAME` to the bot, the logos beside products are in `logos.ts` (`/emojilogos` adds the ones the chosen pack lacks); they need Telegram Premium on the account that owns the bot, else plain emoji show.
 
+The store is also the bot's **Mini App**: «فروشگاه» beside the chat's text box (and «باز کردن فروشگاه» in the bot) opens accdrop.ir
+inside Telegram. The site sets that menu button by itself on the bot's first update after a restart (`lib/server/bot/webapp.ts`).
+A customer whose Telegram account already shared its number with the bot is signed in from Telegram's signed launch data
+(`/api/auth/telegram`); others tap «ورود با شماره تلگرام» on the sign-in page. `components/telegram.tsx` talks to Telegram
+without telegram.org's script. Telegram's web client shows the store in an iframe, so pages allow `frame-ancestors
+https://web.telegram.org` (the admin panel still allows no frame).
+
 Logs: `journalctl -u accdrop-sync -u accdrop-deploy -u accdrop-backup -f`. Pages never fetch suppliers or exchange rates themselves (that breaks
 Next.js static rebuilds); `/api/cron/sync` does.

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoginFlow } from "@/components/login";
 import { useAccount } from "@/components/account";
+import { TelegramLogin } from "@/components/telegram";
 
 /** Only a page of this site: a link like /login?next=https://… must not carry a customer elsewhere after signing in. */
 const inside = (v: string | null) => {
@@ -22,6 +23,7 @@ function Login() {
   }, [ready, user, next, router]);
   return (
     <div className="wrap auth">
+      <TelegramLogin onDone={() => router.replace(inside(next))} />
       <div className="panel"><LoginFlow onDone={() => router.replace(inside(next))} /></div>
       <p className="muted">در حساب کاربری، وضعیت سفارش‌ها، اطلاعات تحویل، زمان پایان اشتراک‌ها و تیکت‌های پشتیبانی را می‌بینید.</p>
     </div>

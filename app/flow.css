@@ -238,3 +238,5 @@
 .auth{padding-block:20px 48px!important}.auth .panel{border:var(--rule);padding:20px}.auth>p{color:var(--text)}
 .auth h1{font-size:34px}
 @media (min-width:768px){.auth{padding-block:56px 88px!important}.auth .panel{padding:32px}}
+/* Sign-in inside the bot's Mini App (components/telegram.tsx) */
+.tg-login{display:grid;gap:8px}.tg-login p{font-size:var(--f-s);text-align:center;color:var(--text)}

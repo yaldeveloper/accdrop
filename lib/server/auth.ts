@@ -121,14 +121,34 @@ export async function adminSetPassword(mobile: string, password: string) {
   return r.length > 0;
 }
 
-async function startSession(mobile: string) {
+/** `embedded`: the page runs inside Telegram's Mini App frame (web.telegram.org shows it in an iframe), where a "lax" cookie
+ *  is not sent; it gets a partitioned cross-site cookie instead, which only that frame can read. */
+async function startSession(mobile: string, embedded = false) {
   const sql = await db();
   const token = randomBytes(32).toString("base64url");
   await sql`delete from sessions where mobile = ${mobile} and expires_at < now()`;
   await sql`insert into sessions (token_hash, mobile, expires_at) values (${hash(token)}, ${mobile}, ${new Date(Date.now() + SESSION_DAYS * 86400_000)})`;
+  const secure = process.env.NODE_ENV === "production";
   (await cookies()).set(COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_DAYS * 86400,
+    httpOnly: true, path: "/", maxAge: SESSION_DAYS * 86400,
+    ...(embedded && secure ? { sameSite: "none" as const, secure: true, partitioned: true } : { sameSite: "lax" as const, secure }),
   });
+}
+
+/** Signs in the customer whose Telegram account shared its phone number with the shop bot (bot_chats.mobile): Telegram
+ *  verified that number, as for the bot's own orders. Admins still sign in only with their password. */
+export async function telegramLogin(tgUser: number, embedded: boolean): Promise<Result> {
+  const r = await hit(`login:tg:${tgUser}`, 20, 900);
+  if (!r.ok) return { ok: false, error: "too_many", wait: r.wait };
+  const sql = await db();
+  const [u] = await sql`
+    select u.mobile, u.blocked from bot_chats b join users u on u.mobile = b.mobile
+    where b.tg_user = ${tgUser} order by b.updated_at desc limit 1`;
+  if (!u) return { ok: false, error: "not_linked" };
+  if (u.blocked) return { ok: false, error: "blocked" };
+  if (isAdminMobile(u.mobile)) return { ok: false, error: "admin" };
+  await startSession(u.mobile, embedded);
+  return { ok: true };
 }
 
 export async function currentUser(): Promise<SessionUser | null> {
