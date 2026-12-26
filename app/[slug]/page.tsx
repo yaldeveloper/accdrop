@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { loadCatalog } from "@/lib/server/catalog";
@@ -10,6 +11,7 @@ import { CONTENT, contentOf, productByOldSlug, productBySlug, productHref, searc
 import { money } from "@/lib/format";
 import { SHELVES, shelfOf } from "@/lib/shelves";
 import { daysOf, termOf } from "@/lib/terms";
+import { familyTitle } from "@/lib/cards";
 import { versionsOf } from "@/lib/versions";
 import { needOf, receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { logoOf } from "@/lib/logos";
@@ -107,13 +109,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     notFound();
   }
   const c = contentOf(p), shelf = shelfOf(p), buying = buyingOf(p.id), logo = logoOf(p), fa = c.faName || p.name;
+  const family = familyTitle(p), title = family?.name ?? p.name, titleFa = family?.fa ?? fa;
   const months = planKeys(p), types = deliveryTypes(p), versions = versionsOf(p);
   // Every option with its own price: version, way of delivery and duration (or card amount).
   const rows = versions.flatMap((v) => v.offers.flatMap((o) => planKeys(o.p).filter((m) => o.p.plans[m]?.[o.type]).map((m) => {
     const term = isSub(o.p) ? termOf(o.p, m) : optionLabel(o.p, m), many = versions.length > 1;
     return {
       key: `${o.p.id}|${m}|${o.type}`, here: o.p.id === p.id, href: `${productHref(o.p)}?plan=${m}&type=${o.type}`, out: isOut(o.p, m, o.type), price: o.p.plans[m]![o.type]!,
-      name: many ? v.name : term || o.title, info: [many || (term && types.length > 1) ? o.title : "", many ? term : "", `تحویل ${whenOf(o.p, o.type)}`, warrantyOf(o.p, m).label].filter(Boolean).join("، "),
+      name: many ? v.name : family ? o.title : term || o.title, info: [many || (!family && term && types.length > 1) ? o.title : "", many || family ? term : "", `تحویل ${whenOf(o.p, o.type)}`, warrantyOf(o.p, m).label].filter(Boolean).join("، "),
     };
   })));
   const guides = (await allPosts()).filter((x) => x.products.includes(p.id) || (p.family && x.products.includes(p.family)));
@@ -124,7 +127,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const faq = [...(buying?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
   const needs = needsFor(p, buying?.needs, !!buying);
-  const dir = /[آ-ی]/.test(p.name) ? "rtl" : undefined; // «iTunes ترکیه» reads from the right
+  const dir = /[آ-ی]/.test(title) ? "rtl" : undefined; // «iTunes ترکیه» reads from the right
   const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
   const url = abs(`/${c.slug}`), image = abs(`/og/${c.slug}.png`);
@@ -159,7 +162,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         })),
       },
     },
-    breadcrumbLd([[SHELVES[shelf], shelfHref(shelf)], [p.name, `/${c.slug}`]]),
+    breadcrumbLd([[SHELVES[shelf], shelfHref(shelf)], [title, `/${c.slug}`]]),
     { "@type": "WebPage", "@id": `${url}#page`, url, name: keywordOf(p), inLanguage: "fa-IR", dateModified: PRICES_UPDATED.iso, isPartOf: { "@id": WEBSITE_ID }, mainEntity: { "@id": `${url}#product` }, primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200, height: 630 } },
     { "@type": "FAQPage", "@id": `${url}#faq`, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ];
@@ -168,22 +171,22 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <main className="wrap pdp">
       <JsonLd nodes={jsonLd} />
       <div className="pdp-g">
-        <header className="pdp-h" data-l={nameSize(p.name)}>
+        <header className="pdp-h" data-l={nameSize(title)}>
           {logo ? <ProductWall logo={logo} /> : <ProductMark id={p.id} className="pdp-m" />}
-          <Crumbs items={[[SHELVES[shelf], shelfHref(shelf)], [p.name]]} />
-          <h1><small>خرید {fa}</small> <bdi dir={dir}>{p.name}</bdi></h1>
-          <p>{p.description || c.intro}</p>
+          <Crumbs items={[[SHELVES[shelf], shelfHref(shelf)], [title]]} />
+          <h1><small>خرید {titleFa}</small> <bdi dir={dir}>{title}</bdi>{family && family.versions.length > 0 && <> <span>{family.versions.map((v, i, l) => <Fragment key={v}>{i > 0 && (i === l.length - 1 ? " و " : "، ")}<bdi>{v}</bdi></Fragment>)}</span></>}</h1>
+          <p>{family?.ways ? `به انتخاب شما: ${family.ways}` : p.description || c.intro}</p>
           <ul>{terms.map((x) => <li key={x}><Icon id="check" /><span>{x}</span></li>)}</ul>
         </header>
         <Configurator key={p.id} product={publicProduct(p)} />
 
         <div className="pdp-b">
           <section aria-labelledby="s-price">
-            <h2 id="s-price">قیمت {fa}</h2>
+            <h2 id="s-price">قیمت {titleFa}</h2>
             <ul className="pl">{rows.map((r) => {
               const tx = <><span><b><bdi>{r.name}</bdi></b><small>{r.info}</small></span><span className="num">{r.out ? "ناموجود" : <>{money(r.price)} <small>تومان</small></>}</span></>;
               // An option of this very page is opened afresh, so the purchase panel starts from it.
-              return <li key={r.key} className={`${r.here && versions.length > 1 ? "on" : ""} ${r.out ? "off" : ""}`}>{r.here ? <a href={`${r.href}#buy`}>{tx}</a> : <Link href={r.href}>{tx}</Link>}</li>;
+              return <li key={r.key} className={`${r.here && rows.some((x) => !x.here) ? "on" : ""} ${r.out ? "off" : ""}`}>{r.here ? <a href={`${r.href}#buy`}>{tx}</a> : <Link href={r.href}>{tx}</Link>}</li>;
             })}</ul>
             {guides.map((g) => <Link key={g.slug} className="link" href={`/blog/${g.slug}`}>{g.title}</Link>)}
           </section>

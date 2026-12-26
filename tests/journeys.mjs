@@ -165,12 +165,16 @@ await Promise.all([
     await shot("services-d");
   }),
   journey("product: versions, delivery and price change together and never preselect a dearer plan", PHONE, async (page, shot) => {
+    await page.goto(`${BASE}/chatgpt-go-ready-account`);
+    assert.doesNotMatch(await page.locator(".pdp-h").innerText(), /اکانت آماده چت|ChatGPT Go/);
     await page.goto(`${BASE}/chatgpt-plus`);
     const prices = (await page.locator(".cf-o .optn:not(.off) .pr").allTextContents()).map(digits);
     assert.equal(digits(await page.locator(".cf-buy .price b").textContent()), Math.min(...prices));
     await shot("product-m");
     await page.locator(".cf-v .optn", { hasText: "Go" }).click(); await page.waitForURL(/go/i);
-    await page.waitForFunction(() => document.querySelector("h1")?.textContent?.includes("Go"));
+    await page.waitForFunction(() => document.querySelector("#s-how")?.textContent?.includes("گو"));
+    // The heading names every version, whichever one is chosen, so nobody thinks only that one is sold.
+    for (const v of ["Go", "Plus", "Business"]) assert.ok((await page.locator(".pdp-h h1").innerText()).includes(v), v);
     assert.ok((await events(page)).includes("select_plan"));
     await page.locator(".buybar2 .btn").click().catch(() => page.locator(".cf-buy .btn-main").click());
     await page.waitForURL(/checkout/);
