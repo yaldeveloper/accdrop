@@ -62,13 +62,17 @@ function stepsFor(p: Product, t: DeliveryType): string[] {
   }
 }
 
+/** Services known to refuse Iranian internet, so their pages say what using them from Iran takes. */
+const IRAN_BLOCKED = /chatgpt|openai|gemini|google|claude|anthropic|grok|xai|perplexity|cursor|copilot|github|canva|figma|grammarly|spotify|netflix|youtube|coursera|zoom|elevenlabs|adobe/i;
+
 function faqFor(p: Product): [string, string][] {
   const w = warrantyOf(p), t = deliveryTypes(p)[0], months = planKeys(p);
   return [
     [`تحویل ${p.name} چقدر زمان می‌برد؟`, `${whenOf(p, t)}، پس از تأیید پرداخت. رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و وضعیت سفارش در حساب کاربری شما نمایش داده می‌شود.`],
-    ["اگر محصول تحویل‌شده کار نکند چه می‌شود؟", `آن را جایگزین می‌کنیم یا کل مبلغ را بازمی‌گردانیم. گارانتی این محصول: ${w.label}. ${w.note}`],
+    ["اگر محصول تحویل‌شده کار نکند چه می‌شود؟", `عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم. گارانتی این محصول: ${w.label}. ${w.note}`],
+    ...(IRAN_BLOCKED.test(`${p.maker} ${p.name}`) ? [[`برای استفاده از ${p.name} در ایران چه لازم است؟`, `${p.maker || p.name} اینترنت ایران را محدود کرده است، پس موقع استفاده به اینترنت بدون محدودیت نیاز دارید. برای اینکه حساب سالم بماند، همیشه با لوکیشن یک کشور ثابت وارد شوید و مدام کشور عوض نکنید.`] as [string, string]] : []),
     ...(isSub(p) ? [["چگونه تمدید کنم؟", `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
-    ["پرداخت چگونه انجام می‌شود؟", "به تومان و کارت به کارت: مبلغ را به کارت اک‌دراپ واریز و رسید را ثبت می‌کنید. به کارت بانکی ارزی یا حساب خارجی نیازی نیست."],
+    ["پرداخت چگونه انجام می‌شود؟", "با همان کارت بانکی خودتان، کارت به کارت: مبلغ را به کارت اک‌دراپ واریز و شماره پیگیری را ثبت می‌کنید. کارت ارزی، پی‌پال یا حساب خارجی لازم نیست."],
   ];
 }
 
@@ -153,7 +157,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         <div className="pdp-b">
           <section aria-labelledby="s-del">
-            <h2 id="s-del">نحوه تحویل و فعال‌سازی</h2>
+            <h2 id="s-del">بعد از پرداخت چه اتفاقی می‌افتد؟</h2>
             {types.map((t) => (
               <div key={t} className="way">
                 {types.length > 1 && <h3>{deliveryOf(p, t).title}</h3>}
@@ -164,7 +168,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
           {rows.length > 1 && (
             <section aria-labelledby="s-cmp">
-              <h2 id="s-cmp">مقایسه پلن‌ها</h2>
+              <h2 id="s-cmp">همه پلن‌ها کنار هم</h2>
               <table className="cmp">
                 <thead><tr><th scope="col">پلن</th><th scope="col">مدت</th><th scope="col">زمان تحویل</th><th scope="col">گارانتی</th><th scope="col">قیمت</th></tr></thead>
                 <tbody>{rows.map(({ v, o }) => {
@@ -184,10 +188,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           )}
 
           <section className="war" aria-labelledby="s-war">
-            <h2 id="s-war">گارانتی و بازگشت وجه</h2>
+            <h2 id="s-war">گارانتی: اگر کار نکرد چه می‌شود؟</h2>
             <b>{warrantyOf(p).label}</b>
             <p>{warrantyOf(p).note}</p>
-            <p>تا پیش از تحویل می‌توانید انصراف دهید و کل مبلغ بازمی‌گردد. <Link className="link" href="/guarantee">شرایط کامل گارانتی</Link></p>
+            <p>منصرف شدید؟ تا وقتی چیزی تحویل نگرفته‌اید، سفارش را لغو کنید تا کل مبلغ برگردد. <Link className="link" href="/guarantee">شرایط کامل گارانتی</Link></p>
           </section>
 
           {seo && (
@@ -220,7 +224,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </div>
 
       <section className="sec" aria-labelledby="s-rel">
-        <div className="sec-h"><h2 id="s-rel">سرویس‌های مشابه</h2></div>
+        <div className="sec-h"><h2 id="s-rel">شاید این‌ها را هم بخواهید</h2></div>
         <ProductGrid items={related.map(publicProduct)} list="related" />
       </section>
     </main>

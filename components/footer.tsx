@@ -31,7 +31,7 @@ export function Footer() {
             <nav aria-label="اک‌دراپ"><h2>اک‌دراپ</h2><ul>
               <li><Link href="/about">درباره ما</Link></li><li><Link href="/blog">بلاگ</Link></li><li><Link href="/reseller">همکاری در فروش</Link></li>
               <li><Link href="/terms">قوانین و مقررات</Link></li><li><Link href="/privacy">حریم خصوصی</Link></li></ul></nav>
-            <p>فروشگاه اشتراک، اکانت و گیفت کارت سرویس‌های بین‌المللی با پرداخت تومانی.</p>
+            <p>اشتراک ChatGPT و Gemini و اسپاتیفای و ده‌ها سرویس جهانی دیگر، با کارت بانکی ایرانی؛ بدون کارت ارزی، با گارانتی روشن و پشتیبانی فارسی.</p>
           </div>
         </div>
         <div className="ft-drop"><div className="wrap"><Wordmark /></div><PixelDrop className="ft-rain" /></div>

@@ -42,7 +42,7 @@ export function CartDrawer() {
             })}
           </ul>
         ) : (
-          <EmptyState icon="bag" title="سبد خرید خالی است" text="سرویس مورد نظرتان را انتخاب کنید تا اینجا نمایش داده شود.">
+          <EmptyState icon="bag" title="سبد خرید خالی است" text="ChatGPT، اسپاتیفای یا هر سرویسی که لازم دارید را اضافه کنید؛ همه‌چیز را یک‌جا پرداخت می‌کنید.">
             <Link className="btn btn-dark" href="/services" onClick={close}>مشاهده سرویس‌ها</Link>
           </EmptyState>
         )}
