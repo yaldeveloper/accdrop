@@ -150,9 +150,9 @@ export function Configurator({ product }: { product: Product }) {
 
         {out ? (
           <div className="cf-out" ref={cta}>
-            <p className="note warn"><Icon id="info" /><span>این پلن در حال حاضر ناموجود است.{elsewhere ? " می‌توانید پلن موجود دیگری را انتخاب کنید." : ""}</span></p>
+            <p className="note warn"><Icon id="info" /><span>این پلن در حال حاضر ناموجود است.{elsewhere ? " می‌توانید پلن موجود دیگری را انتخاب کنید." : " سرویس‌های مشابهی که همین حالا موجودند پایین همین صفحه‌اند."}</span></p>
             {elsewhere ? <button type="button" className="btn btn-dark btn-block" onClick={() => pickOffer(elsewhere)}>انتخاب {versions.length > 1 ? <bdi className="en">{versions.find((v) => v.offers.includes(elsewhere))?.name}</bdi> : elsewhere.title}، {money(elsewhere.price)} تومان</button>
-              : <button type="button" className="btn btn-block" disabled>ناموجود</button>}
+              : <a className="btn btn-dark btn-block" href="#s-rel">دیدن سرویس‌های موجود</a>}
           </div>
         ) : (
           <div className="cf-buy" ref={cta}>

@@ -118,7 +118,7 @@ await Promise.all([
     await page.goto(`${BASE}/faq`);
     const n = await page.locator(".ft-cats a").count(); assert.ok(n > 3);
     await page.locator(".ft-chat").click(); await page.locator(".chat").first().waitFor(); await page.keyboard.press("Escape");
-    await page.locator(".ft-cats a").first().click(); await page.waitForURL(/services\?c=/);
+    await page.locator(".ft-cats a").first().click(); await page.waitForURL(/services\/[a-z]+/);
   }),
   journey("search: Persian, English and mistyped names find the product", PHONE, async (page, shot) => {
     await page.goto(BASE);
@@ -160,7 +160,7 @@ await Promise.all([
     const soft = await page.locator(".pc").count();
     assert.ok(soft > 0 && soft < all);
     await page.locator(".pc").first().click(); await page.locator(".cf").waitFor(); await page.goBack();
-    await page.waitForURL(/c=soft/); await page.locator(".pc").first().waitFor();
+    await page.waitForURL(/services\/soft/); await page.locator(".pc").first().waitFor();
     assert.equal(await page.locator(".pc").count(), soft);
     await shot("services-d");
   }),
@@ -174,6 +174,23 @@ await Promise.all([
     assert.ok((await events(page)).includes("select_plan"));
     await page.locator(".buybar2 .btn").click().catch(() => page.locator(".cf-buy .btn-main").click());
     await page.waitForURL(/checkout/);
+  }),
+  journey("product: every page answers who it is for, what it does and what is needed, and its section links work", PHONE, async (page) => {
+    const xml = await (await fetch(`${BASE}/sitemap.xml`)).text();
+    await page.goto(BASE + "/services");
+    const paths = [...new Set(await page.locator("main a[href]").evaluateAll((l) => l.map((x) => x.getAttribute("href").split("?")[0])))].filter((h) => /^\/[a-z0-9-]+$/.test(h) && xml.includes(`${h}<`));
+    let seen = 0;
+    for (const h of paths) {
+      const r = await page.goto(BASE + h, { waitUntil: "domcontentloaded" });
+      if (!(await page.locator(".pdp").count())) continue;
+      seen++; assert.equal(r.status(), 200, h);
+      for (const id of ["s-fit", "s-ftr", "s-need", "s-del", "s-war", "s-abt", "s-faq"]) assert.equal(await page.locator(`#${id}`).count(), 1, `${h} #${id}`);
+      const dead = await page.locator(".jump a").evaluateAll((l) => l.map((x) => x.getAttribute("href")).filter((x) => !document.querySelector(x)));
+      assert.deepEqual(dead, [], h);
+    }
+    assert.ok(seen > 8, `${seen} product pages`);
+    await page.locator('.jump a[href="#s-war"]').click();
+    await page.waitForFunction(() => { const y = document.querySelector("#s-war").getBoundingClientRect().top; return y >= document.querySelector("header").getBoundingClientRect().bottom - 1 && y < innerHeight; });
   }),
   journey("cart: add, change duration, remove, empty state", DESK, async (page, shot) => {
     await page.goto(BASE + READY);
@@ -281,6 +298,7 @@ await Promise.all([
   journey("keyboard: skip link, search with /, menu and dialogs return focus", DESK, async (page) => {
     await page.goto(BASE); await page.keyboard.press("Tab"); assert.match(await page.evaluate(() => document.activeElement.className), /skip/);
     await page.keyboard.press("/"); await page.locator("dialog[open] input").waitFor(); await page.keyboard.press("Escape");
+    await page.locator("dialog[open]").waitFor({ state: "detached" }); await page.waitForTimeout(100); // closing hands the focus back
     const cart = page.locator(".hd-cart"); await cart.focus(); await page.keyboard.press("Enter"); await page.locator("dialog[open]").waitFor(); await page.keyboard.press("Escape");
     await page.waitForTimeout(100); assert.ok(await cart.evaluate((e) => e === document.activeElement), "focus returns to the cart button");
   }),
