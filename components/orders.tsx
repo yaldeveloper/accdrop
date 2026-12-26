@@ -10,6 +10,7 @@ import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { termOf, untimed } from "@/lib/terms";
 import { Icon } from "./brand";
 import { renewHref } from "./dashboard";
+import { OrderReviews } from "./reviews";
 import { CopyButton, Price, ProductLogo } from "./ui";
 
 const DAY = 86_400_000;
@@ -167,6 +168,33 @@ export function OrderDetail({ order, now, onPay, paying, onCancel }: { order: Or
           </div>
         </section>
       </div>
+      <OrderReviews order={order} />
     </div>
+  );
+}
+
+/**
+ * On a product page: the delivered state of the real order page, for this product and way of delivery, filled with
+ * made-up details, so a buyer sees what they will get before paying. Nothing in it belongs to a customer; the delivered
+ * login or code stays covered, as it is until a buyer taps «نمایش». It is inert: nothing in it can be pressed.
+ */
+export function DeliverySample({ id, plan, type, price, at }: { id: string; plan: OrderLine["plan"]; type: OrderLine["type"]; price: number; at: number }) {
+  const line: OrderLine = {
+    id, plan, type, price, deliveredAt: at,
+    ...(type === "own" ? { email: "you@gmail.com" } : type === "username" ? { username: "@username" } : { secret: "نمونه" }),
+  };
+  const order: Order = { code: "AD-000000", createdAt: at - 40 * 60_000, paidAt: at - 30 * 60_000, activatedAt: at, lines: [line], subtotal: price, discount: 0, total: price, mobile: "", status: "active" };
+  return (
+    <details className="dsm">
+      <summary><span><b>نمونه صفحه تحویل</b><small>بعد از پرداخت، صفحه سفارش شما همین شکل را دارد</small></span><Icon id="down" /></summary>
+      <div className="dsm-f">
+        <span className="dsm-tag">نمونه با اطلاعات ساختگی</span>
+        <div className="od-items" inert>
+          <Status order={order} now={at} />
+          <ul><Line order={order} l={line} /></ul>
+        </div>
+        <small className="muted">اطلاعات واقعی سفارش فقط در حساب کاربری خود شما نمایش داده می‌شود{type === "own" || type === "username" ? "." : " و تا روی «نمایش» نزنید پوشیده می‌ماند."}</small>
+      </div>
+    </details>
   );
 }

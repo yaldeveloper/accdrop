@@ -1,8 +1,13 @@
 import { db } from "./db";
 
 export type Review = { id: number; productId: string; name: string; rating: number; body: string; verified: boolean; reply: string; at: number; status: string; mobile?: string };
+/** A buyer's first name and the first letter of their surname («علی م.»): enough to read as a person, not enough to find one. */
+export const publicName = (name: string) => {
+  const [first, last] = name.trim().split(/\s+/);
+  return !first ? "خریدار اک‌دراپ" : last ? `${first} ${last[0]}.` : first;
+};
 const row = (r: Record<string, unknown>, admin = false): Review => ({
-  id: Number(r.id), productId: String(r.product_id), name: String(r.name || "کاربر اک‌دراپ"), rating: Number(r.rating), body: String(r.body),
+  id: Number(r.id), productId: String(r.product_id), name: admin ? String(r.name || "کاربر اک‌دراپ") : publicName(String(r.name ?? "")), rating: Number(r.rating), body: String(r.body),
   verified: !!r.verified, reply: String(r.reply ?? ""), at: new Date(r.created_at as string).getTime(), status: String(r.status),
   ...(admin ? { mobile: String(r.mobile) } : {}),
 });
@@ -21,12 +26,14 @@ export async function productReviews(ids: string[], mobile?: string) {
   };
 }
 
-export async function addReview(u: { mobile: string; name: string }, productId: string, rating: number, body: string) {
+/** Saves a buyer's review of `productId`. It is marked a verified purchase when they have a paid order for it or for
+ *  another version of the same product (`family`), since one review list covers all versions. */
+export async function addReview(u: { mobile: string; name: string }, productId: string, rating: number, body: string, family: string[] = [productId]) {
   const sql = await db();
   const text = body.trim().slice(0, 1200);
   if (!(rating >= 1 && rating <= 5) || text.length < 5) return { error: "bad_input" };
   const [v] = await sql`select 1 from order_lines l join orders o on o.code = l.order_code
-    where o.mobile = ${u.mobile} and l.product_id = ${productId} and o.status in ('paid','activating','active') limit 1`;
+    where o.mobile = ${u.mobile} and l.product_id in ${sql(family.length ? family : [productId])} and o.status in ('paid','activating','active') limit 1`;
   const r = await sql`insert into reviews (product_id, mobile, name, rating, body, verified)
     values (${productId}, ${u.mobile}, ${u.name}, ${Math.round(rating)}, ${text}, ${!!v})
     on conflict (product_id, mobile) do update set rating = excluded.rating, body = excluded.body, status = 'pending', created_at = now()
@@ -61,6 +68,20 @@ export async function reviewSnippet(ids: string[]) {
     const [s] = await sql`select count(*)::int as n, coalesce(avg(rating), 0)::float as avg from reviews where product_id in ${sql(ids)} and status = 'approved'`;
     if (!s?.n) return null;
     const rows = await sql`select * from reviews where product_id in ${sql(ids)} and status = 'approved' and length(body) > 0 order by created_at desc limit 5`;
+    return { count: s.n as number, avg: Math.round(Number(s.avg) * 10) / 10, reviews: rows.map((r) => row(r)) };
+  } catch {
+    return null;
+  }
+}
+
+/** The newest approved reviews from verified buyers, across the shop, for the home page. Null until there are at least
+ *  `min` of them (a lone review reads as staged), or without a database. Never typed in by hand. */
+export async function recentReviews(limit = 6, min = 3) {
+  try {
+    const sql = await db();
+    const [s] = await sql`select count(*)::int as n, coalesce(avg(rating), 0)::float as avg from reviews where status = 'approved' and verified`;
+    if (!s || s.n < min) return null;
+    const rows = await sql`select * from reviews where status = 'approved' and verified and length(body) > 0 order by created_at desc limit ${limit}`;
     return { count: s.n as number, avg: Math.round(Number(s.avg) * 10) / 10, reviews: rows.map((r) => row(r)) };
   } catch {
     return null;

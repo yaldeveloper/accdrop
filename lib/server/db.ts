@@ -223,6 +223,8 @@ alter table users add column if not exists password_hash text;
 alter table orders add column if not exists transfer jsonb;
 -- The customer asked to cancel before delivery (guarantee page): automatic delivery stops and the admin refunds.
 alter table orders add column if not exists cancel_requested_at timestamptz;
+-- When the buyer was asked on Telegram to review what they received (lib/server/bot/notify.ts › askForReviews).
+alter table orders add column if not exists review_asked_at timestamptz;
 create table if not exists order_receipts (
   order_code text primary key references orders(code) on delete cascade,
   mime text not null,

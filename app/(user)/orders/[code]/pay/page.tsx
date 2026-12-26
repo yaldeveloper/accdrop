@@ -109,6 +109,11 @@ export default function TransferPage() {
           {d.card.bank && <div><dt>بانک</dt><dd>{d.card.bank}</dd></div>}
         </dl>
         <p className="note"><Icon id="info" /><span>مبلغ را کامل و در یک تراکنش واریز کنید.{deadline ? <> مهلت پرداخت و ثبت رسید تا <b>{faDate(deadline)}</b> است؛ پس از آن سفارش لغو می‌شود.</> : null}</span></p>
+        <ul className="pay-safe" aria-label="پیش از واریز بدانید">
+          {d.card.holder && <li><Icon id="user" /><span><b>نام صاحب کارت را چک کنید.</b> همراه‌بانک پیش از تأیید انتقال، نام صاحب کارت مقصد را نشان می‌دهد. باید «{d.card.holder}» باشد. اگر نام دیگری دیدید، واریز نکنید و <Link className="link" href={`/account/tickets/new?topic=payment&order=${code}`}>به پشتیبانی خبر دهید</Link>.</span></li>}
+          <li><Icon id="clock" /><span><b>تأیید رسید:</b> هر روز از ۹ صبح تا ۱۲ شب، معمولاً کمتر از یک ساعت بعد از ثبت رسید. وضعیت را در صفحه سفارش می‌بینید.</span></li>
+          <li><Icon id="refresh" /><span><b>اگر تحویل نشد، پولتان برمی‌گردد.</b> تا وقتی چیزی تحویل نگرفته‌اید می‌توانید سفارش را لغو کنید و کل مبلغ حداکثر تا ۷۲ ساعت کاری به همان کارتی که از آن واریز کرده‌اید برمی‌گردد. <Link className="link" href="/guarantee">شرایط بازگشت وجه</Link></span></li>
+        </ul>
       </section>
 
       <section className="panel">

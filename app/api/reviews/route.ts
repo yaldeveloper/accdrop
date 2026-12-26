@@ -16,7 +16,8 @@ export const GET = route(async (req: Request) => {
 export const POST = route(async (req: Request) => withUser(async (u) => {
   await loadCatalog();
   const b = await body<{ product: string; rating: number; body: string }>(req);
-  if (!PRODUCTS.some((x) => x.id === b.product)) return fail("not_found", 404);
-  const r = await addReview(u, String(b.product), Number(b.rating), String(b.body ?? ""));
+  const p = PRODUCTS.find((x) => x.id === b.product);
+  if (!p) return fail("not_found", 404);
+  const r = await addReview(u, p.id, Number(b.rating), String(b.body ?? ""), variantsOf(p).map((x) => x.id));
   return "error" in r ? fail(r.error!) : json(r);
 }));

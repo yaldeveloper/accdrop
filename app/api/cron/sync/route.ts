@@ -6,6 +6,7 @@ import { dbUrl } from "@/lib/server/db";
 import { runSync, syncEvery } from "@/lib/server/sync";
 import { retryWaitingLines } from "@/lib/server/orders";
 import { purgeEvents } from "@/lib/server/stats";
+import { askForReviews } from "@/lib/server/bot/notify";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,5 +30,7 @@ export async function GET(req: Request) {
   const late = visit ? 0 : await retryWaitingLines().catch((e) => { console.error("retry waiting lines", e); return 0; });
   // Visit statistics older than 90 days are dropped, so the table stays small.
   if (!visit) await purgeEvents().catch((e) => console.error("purge events", e));
-  return NextResponse.json({ ok: true, ran: !!summary, summary, late }, { headers: { "cache-control": "no-store" } });
+  // Buyers whose order was delivered a few days ago are asked once, on Telegram, for a review.
+  const asked = visit ? 0 : await askForReviews().catch((e) => { console.error("ask for reviews", e); return 0; });
+  return NextResponse.json({ ok: true, ran: !!summary, summary, late, asked }, { headers: { "cache-control": "no-store" } });
 }
