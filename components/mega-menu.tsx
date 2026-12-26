@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cardHref, choicesOf, nameOf, useOf } from "@/lib/cards";
 import { familySoldOut, listed, planKeys } from "@/lib/catalog";
 import { money } from "@/lib/format";
-import { HOME_LOOK, lookOf } from "@/lib/looks";
 import { shelfOf, shelves, SHELF_ICON, type Shelf } from "@/lib/shelves";
 import { untimed } from "@/lib/terms";
 import { cardPrice } from "@/lib/versions";
@@ -16,15 +15,13 @@ import { Dialog, DialogHead, Price, ProductLogo } from "./ui";
 import { shelfHref } from "@/lib/shelf-pages";
 
 const SHOWN = 6;
-/** Beside the black list of categories a black ground would not read as open, so there the first category takes the lime. */
-const groundOf = (k: Shelf) => (k === "ai" ? HOME_LOOK : lookOf(k));
 /** What a category shows in the menu: products in stock, those with a proper title first. */
 const picksOf = (key: Shelf) => {
   const all = listed().filter((p) => shelfOf(p) === key && !familySoldOut(p)), raw = (p: (typeof all)[number]) => Number(untimed(p, planKeys(p)[0]));
   return all.sort((a, b) => raw(a) - raw(b)).slice(0, SHOWN);
 };
 
-/** The categories as tabs and, beside them, the open one's products on its own colour. Shared by the header's panel and the phone's sheet. */
+/** The categories as tabs and, beside them, the open one's products. Shared by the header's panel and the phone's sheet. */
 function Browse({ id, onGo }: { id: string; onGo: () => void }) {
   const cats = shelves();
   const [key, setKey] = useState<Shelf>(cats[0]?.key);
@@ -33,7 +30,7 @@ function Browse({ id, onGo }: { id: string; onGo: () => void }) {
   useEffect(() => () => clearTimeout(wait.current), []);
   const cat = cats.find((c) => c.key === key) ?? cats[0];
   if (!cat) return null;
-  const items = picksOf(cat.key), [bg, ink, mark] = groundOf(cat.key);
+  const items = picksOf(cat.key);
   const show = (k: Shelf) => { clearTimeout(wait.current); setKey(k); setHot(null); };
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const to = { ArrowDown: 1, ArrowUp: -1 }[e.key], at = cats.indexOf(cat);
@@ -45,7 +42,7 @@ function Browse({ id, onGo }: { id: string; onGo: () => void }) {
     <div className="mm-g">
       <div className="mm-c" role="tablist" aria-orientation="vertical" aria-label="دسته‌بندی سرویس‌ها" tabIndex={-1} onKeyDown={keys}>
         {cats.map((c) => (
-          <button type="button" role="tab" key={c.key} id={`${id}-t-${c.key}`} aria-selected={c === cat} aria-controls={`${id}-p`} tabIndex={c === cat ? 0 : -1} style={{ "--b": groundOf(c.key)[0], "--i": groundOf(c.key)[1] } as CSSProperties}
+          <button type="button" role="tab" key={c.key} id={`${id}-t-${c.key}`} aria-selected={c === cat} aria-controls={`${id}-p`} tabIndex={c === cat ? 0 : -1}
             onClick={() => show(c.key)}
             // A short wait, so crossing other categories on the way to the products does not switch them.
             onPointerEnter={(e) => { if (e.pointerType === "mouse") wait.current = setTimeout(() => show(c.key), 90); }} onPointerLeave={() => clearTimeout(wait.current)}>
@@ -53,7 +50,7 @@ function Browse({ id, onGo }: { id: string; onGo: () => void }) {
           </button>
         ))}
       </div>
-      <div className="mm-s" role="tabpanel" id={`${id}-p`} aria-labelledby={`${id}-t-${cat.key}`} key={cat.key} style={{ "--b": bg, "--i": ink, "--m": mark } as CSSProperties}>
+      <div className="mm-s" role="tabpanel" id={`${id}-p`} aria-labelledby={`${id}-t-${cat.key}`} key={cat.key}>
         {items.length > 0 && <ProductMark key={hot ?? items[0].id} id={hot ?? items[0].id} className="mm-m" />}
         <ul className="mm-l">
           {items.map((p) => {

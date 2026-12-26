@@ -112,19 +112,19 @@ export const CONTENT: Record<string, ProductContent> = {
   "chatgpt-business": { slug: "chatgpt-business", faName: "چت جی پی تی بیزینس",
     intro: "ChatGPT Business (همان Team) یک‌ماهه روی ایمیل و حساب شما: سقف بالاتر از Plus و حریم خصوصی کاری؛ داده‌های شما برای آموزش مدل استفاده نمی‌شود.",
     forWho: ["کسب‌وکارها و تیم‌ها", "کسی که Plus برایش کم است", "کار با داده‌های محرمانه"] },
-  "chatgpt-plus-full": { slug: "chatgpt-plus-warranty", faName: "چت جی پی تی پلاس با گارانتی", intro: "ChatGPT Plus یک‌ماهه با گارانتی کامل: اکانت آماده با تحویل خودکار و اطمینان بیشتر برای کار جدی.",
+  "chatgpt-plus-full": { slug: "chatgpt-plus-warranty", faName: "چت جی پی تی پلاس با گارانتی", keyword: "خرید اکانت ChatGPT Plus با گارانتی یک‌ماهه", intro: "ChatGPT Plus یک‌ماهه با گارانتی کامل: اکانت آماده با تحویل خودکار و اطمینان بیشتر برای کار جدی.",
     forWho: ["کار حرفه‌ای", "کسانی که ریسک نمی‌کنند", "استفاده روزانه سنگین"] },
   "zoom-pro": { slug: "zoom-pro", faName: "زوم پرو", intro: "Zoom Pro یک‌ماهه با اکانت آماده: جلسه تا ۳۰ ساعت به‌جای ۴۰ دقیقه، تا ۱۰۰ شرکت‌کننده و ضبط ابری. برای کلاس و جلسه‌ای که وسطش قطع نشود.",
     forWho: ["مدرس‌ها", "جلسات کاری", "کلاس آنلاین"] },
   "coursera": { slug: "coursera-plus", faName: "کورسرا پلاس", intro: "Coursera Plus یک‌ساله: هزاران دوره و مدرک حرفه‌ای از دانشگاه‌ها و شرکت‌هایی مثل گوگل و IBM، با گواهی پایان دوره برای رزومه و اپلای.",
     forWho: ["دانشجوها", "اپلای و مهاجرت", "یادگیری مهارت جدید"] },
-  "windows-pro": { slug: "windows-pro-key", faName: "کلید ویندوز پرو", intro: "کلید فعال‌سازی Windows 10 و 11 Pro با تحویل خودکار در صفحه سفارش. کلید را در Settings، بخش Activation وارد کنید و تمام؛ دیگر پیام «Activate Windows» گوشه صفحه نمی‌آید.",
+  "windows-pro": { slug: "windows-pro-key", faName: "لایسنس ویندوز ۱۰ و ۱۱ پرو", keyword: "خرید لایسنس ویندوز ۱۰ و ۱۱ پرو", intro: "کلید فعال‌سازی Windows 10 و 11 Pro با تحویل خودکار در صفحه سفارش. کلید را در Settings، بخش Activation وارد کنید و تمام؛ دیگر پیام «Activate Windows» گوشه صفحه نمی‌آید.",
     forWho: ["نصب ویندوز تازه", "لپ‌تاپ و کامپیوتر جدید", "فعال‌سازی ویندوز"] },
   "canva-pro": { slug: "canva-pro", faName: "کانوا پرو", intro: "Canva Pro روی ایمیل خودتان: همه قالب‌های پرمیوم، حذف پس‌زمینه با یک کلیک، تغییر اندازه طرح برای پست و استوری و بنر، و ابزارهای هوش مصنوعی Magic Studio. طرح‌های قبلی‌تان سر جایش می‌ماند.",
     forWho: ["شبکه‌های اجتماعی", "فروشگاه‌ها", "طراحی بدون تخصص"] },
   "gemini-family": { slug: "gemini-pro-family", faName: "جمنای پرو فمیلی", intro: "Gemini Pro یک‌ماهه روی حساب گوگل شما با قیمت خیلی کم؛ با ایمیل و رمز اکانت فعال می‌شود.",
     forWho: ["شروع با Gemini Pro","دانشجوها","استفاده یک‌ماهه"] },
-  "chatgpt-plus-renew": { slug: "chatgpt-plus-own-account", faName: "چت جی پی تی پلاس روی حساب شما", intro: "ChatGPT Plus روی حساب شخصی شما با کد فعال‌سازی: تاریخچه و تنظیمات حفظ می‌شود و فقط اشتراک Plus فعال می‌شود.",
+  "chatgpt-plus-renew": { slug: "chatgpt-plus-own-account", faName: "چت جی پی تی پلاس روی حساب شما", keyword: "خرید ChatGPT Plus روی حساب خودتان", intro: "ChatGPT Plus روی حساب شخصی شما با کد فعال‌سازی: تاریخچه و تنظیمات حفظ می‌شود و فقط اشتراک Plus فعال می‌شود.",
     forWho: ["کسانی که اکانت قدیمی دارند", "تاریخچه چت مهم است", "نمی‌خواهند اکانت جدید بسازند"] },
   "gemini-pro": { slug: "gemini-pro-account", faName: "جمنای پرو", intro: "اکانت آماده Gemini Pro شش یا هجده‌ماهه: Deep Research، مدل‌های پیشرفته و فضای ابری با تحویل خودکار.",
     forWho: ["پژوهشگرها و دانشجوها", "برنامه‌نویس‌ها", "استفاده بلندمدت"] },
@@ -132,7 +132,7 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["خانواده‌ها", "تیم‌های کوچک", "کسانی که چند نفر را زیر یک اشتراک می‌خواهند"] },
   "gemini-ultra-x20": { slug: "gemini-ultra-x20", faName: "جمنای اولترا X20", intro: "ظرفیت X20 از Gemini Ultra و Antigravity روی ایمیل شما، برای بیشترین نیاز به مدل‌های قدرتمند.",
     forWho: ["کار بسیار سنگین", "برنامه‌نویس‌ها", "تیم‌های کوچک"] },
-  "chatgpt-go-account": { slug: "chatgpt-go-ready-account", faName: "اکانت آماده چت جی پی تی گو", intro: "ChatGPT Go با اکانت آماده و قیمت اقتصادی: سقف پیام و تصویر خیلی بیشتر از نسخه رایگان، بدون اینکه هزینه Plus را بدهید. تحویل خودکار بعد از تأیید پرداخت.",
+  "chatgpt-go-account": { slug: "chatgpt-go-ready-account", faName: "اکانت آماده چت جی پی تی گو", keyword: "خرید اکانت آماده ChatGPT Go", intro: "ChatGPT Go با اکانت آماده و قیمت اقتصادی: سقف پیام و تصویر خیلی بیشتر از نسخه رایگان، بدون اینکه هزینه Plus را بدهید. تحویل خودکار بعد از تأیید پرداخت.",
     forWho: ["استفاده روزمره", "شروع با ChatGPT", "بودجه کم"] },
   "gemini-pro-link": { slug: "gemini-pro-link-18-month", faName: "جمنای پرو لینک هجده ماهه", intro: "لینک فعال‌سازی Gemini Pro هجده‌ماهه روی حساب گوگل شما.",
     forWho: ["استفاده بلندمدت", "دانشجوها", "پژوهشگرها"] },
@@ -140,7 +140,7 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["امتحان Gemini Pro", "استفاده کوتاه‌مدت", "دانشجوها"] },
   "claude-pro-renew": { slug: "claude-pro", faName: "کلود پرو", intro: "Claude Pro یک‌ماهه روی همان حساب Claude خودتان: دست‌کم پنج برابر سقف پیام نسخه رایگان، Projects برای کار با فایل‌ها و متن‌های بلند و دسترسی به Claude Code. چت‌ها و تنظیماتتان دست نمی‌خورد.",
     forWho: ["نویسنده‌ها", "برنامه‌نویس‌ها", "کار با متن‌های بلند"] },
-  "tidal": { slug: "tidal", faName: "تایدال", intro: "TIDAL روی حساب شخصی شما، با کیفیت لاسلس و Hi-Res؛ برای کسی که هدفون خوب دارد و صدای فشرده اذیتش می‌کند.",
+  "tidal": { slug: "tidal", faName: "تایدال", keyword: "خرید اشتراک TIDAL", intro: "TIDAL روی حساب شخصی شما، با کیفیت لاسلس و Hi-Res؛ برای کسی که هدفون خوب دارد و صدای فشرده اذیتش می‌کند.",
     forWho: ["علاقه‌مندان به کیفیت صدا", "موزیک‌دوست‌ها", "شنونده‌های آفلاین"] },
   "expressvpn": { slug: "expressvpn", faName: "اکسپرس وی‌پی‌ان", intro: "اشتراک شش‌ماهه ExpressVPN برای اینترنت آزاد و امن.",
     forWho: ["کار و مطالعه", "استفاده روزانه", "چند دستگاه"] },
@@ -152,17 +152,24 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["استفاده بلندمدت", "کاربران VPN", "چند مکان"] },
   "capcut-trial": { slug: "capcut-pro-7-day", faName: "کپ کات پرو هفت روزه", intro: "CapCut Pro هفت‌روزه، وقتی فقط برای یک پروژه یا یک ریلز مهم خروجی بدون واترمارک و افکت‌های Pro لازم دارید.",
     forWho: ["پروژه کوتاه", "امتحان Pro", "ادیت ویدیو"] },
-  "itunes-us": { slug: "itunes-gift-card-usa", faName: "کارت هدیه آیتیونز آمریکا", intro: "کارت هدیه iTunes آمریکا برای اپ‌استور آمریکا؛ اپل‌آیدی باید هم‌کشور کارت باشد.",
+  "itunes-us": { slug: "itunes-gift-card-usa", faName: "گیفت کارت اپل آمریکا", keyword: "خرید گیفت کارت اپل آمریکا (iTunes)", intro: "کارت هدیه iTunes آمریکا برای اپ‌استور آمریکا؛ اپل‌آیدی باید هم‌کشور کارت باشد.",
     forWho: ["خرید اپ و بازی", "اشتراک‌های اپل", "اپل‌آیدی آمریکا"] },
-  "itunes-uk": { slug: "itunes-gift-card-uk", faName: "کارت هدیه آیتیونز انگلیس", intro: "کارت هدیه iTunes انگلیس برای اپ‌استور انگلیس؛ اپل‌آیدی باید هم‌کشور کارت باشد.",
+  "itunes-uk": { slug: "itunes-gift-card-uk", faName: "گیفت کارت اپل انگلیس", keyword: "خرید گیفت کارت اپل انگلیس (iTunes)", intro: "کارت هدیه iTunes انگلیس برای اپ‌استور انگلیس؛ اپل‌آیدی باید هم‌کشور کارت باشد.",
     forWho: ["خرید اپ و بازی", "اشتراک‌های اپل", "اپل‌آیدی انگلیس"] },
-  "itunes-tr": { slug: "itunes-gift-card-turkey", faName: "کارت هدیه آیتیونز ترکیه", intro: "کارت هدیه iTunes ترکیه برای اپ‌استور ترکیه؛ اپل‌آیدی باید هم‌کشور کارت باشد.",
+  "itunes-tr": { slug: "itunes-gift-card-turkey", faName: "گیفت کارت اپل ترکیه", keyword: "خرید گیفت کارت اپل ترکیه (iTunes)", intro: "کارت هدیه iTunes ترکیه برای اپ‌استور ترکیه؛ اپل‌آیدی باید هم‌کشور کارت باشد.",
     forWho: ["خرید اپ و بازی", "اشتراک‌های اپل", "اپل‌آیدی ترکیه"] },
-  "tgpremium": { slug: "telegram-premium", faName: "تلگرام پرمیوم", intro: "تلگرام پرمیوم روی آیدی خودتان، فقط با نام کاربری؛ نه کد ورود لازم است، نه رمز. آپلود فایل تا ۴ گیگ، دانلود سریع‌تر، تبدیل ویس به متن، استیکر و ری‌اکشن‌های ویژه و تلگرام بدون تبلیغ.",
+  "tgpremium": { slug: "telegram-premium", faName: "تلگرام پرمیوم", keyword: "خرید تلگرام پرمیوم", intro: "تلگرام پرمیوم روی آیدی خودتان، فقط با نام کاربری؛ نه کد ورود لازم است، نه رمز. آپلود فایل تا ۴ گیگ، دانلود سریع‌تر، تبدیل ویس به متن، استیکر و ری‌اکشن‌های ویژه و تلگرام بدون تبلیغ.",
     forWho: ["کاربران فعال تلگرام", "فایل‌های حجیم", "بدون تبلیغ"] },
 };
 
 export const contentOf = (p: Product) => CONTENT[p.id];
+
+/** Versions people look for with the same words as another one: Google is pointed to that one, which lists all their prices. */
+const SAME_SEARCH: Record<string, string> = {
+  "chatgpt-plus-full": "chatgpt", "chatgpt-go-account": "chatgpt-go", "gemini-ultra-x20": "gemini-ultra", "gemini-pro-link": "gemini-pro", "gemini-pro-cdk": "gemini-pro",
+};
+/** The product whose page search engines should show for this one: itself, or the visible one it shares its search with. */
+export const searchPageOf = (p: Product, all: Product[]) => all.find((x) => x.id === SAME_SEARCH[p.id]) ?? p;
 export const productHref = (p: Product) => `/${CONTENT[p.id].slug}`;
 
 /** The product at /{slug}. Its id also works, so a product imported under its id keeps old links after its slug is renamed. */

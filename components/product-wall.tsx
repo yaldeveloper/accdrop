@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { pixelWall } from "@/lib/pixel-wall";
 
 /** The product's logo built from the home hero's pixels, in the bottom corner of its page's header; it parts under the pointer. */
-export function ProductWall({ logo, color }: { logo: string; color: string }) {
+export function ProductWall({ logo }: { logo: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current!, area = c.parentElement!, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -18,10 +18,10 @@ export function ProductWall({ logo, color }: { logo: string; color: string }) {
     const ro = new ResizeObserver(() => { if (c.clientWidth && (c.clientWidth !== width || c.clientHeight !== height)) { width = c.clientWidth; height = c.clientHeight; wall.resize(); } });
     const io = new IntersectionObserver(([e]) => wall.run(e.isIntersecting));
     const touch = (e: PointerEvent) => { const b = c.getBoundingClientRect(); wall.touch(e.clientX - b.left, e.clientY - b.top); };
-    wall.show(logo, color);
+    wall.show(logo, "#0B0C0E");
     ro.observe(c); io.observe(c);
     area.addEventListener("pointermove", touch, { passive: true }); area.addEventListener("pointerdown", touch, { passive: true });
     return () => { ro.disconnect(); io.disconnect(); wall.run(false); area.removeEventListener("pointermove", touch); area.removeEventListener("pointerdown", touch); };
-  }, [logo, color]);
+  }, [logo]);
   return <canvas ref={ref} aria-hidden="true" />;
 }

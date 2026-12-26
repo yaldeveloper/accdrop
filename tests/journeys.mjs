@@ -175,7 +175,7 @@ await Promise.all([
     await page.locator(".buybar2 .btn").click().catch(() => page.locator(".cf-buy .btn-main").click());
     await page.waitForURL(/checkout/);
   }),
-  journey("product: every page answers who it is for, what it does and what is needed, and its section links work", PHONE, async (page) => {
+  journey("product: every page lists each option with its price, says how to buy it and answers buying questions", PHONE, async (page) => {
     const xml = await (await fetch(`${BASE}/sitemap.xml`)).text();
     await page.goto(BASE + "/services");
     const paths = [...new Set(await page.locator("main a[href]").evaluateAll((l) => l.map((x) => x.getAttribute("href").split("?")[0])))].filter((h) => /^\/[a-z0-9-]+$/.test(h) && xml.includes(`${h}<`));
@@ -184,13 +184,16 @@ await Promise.all([
       const r = await page.goto(BASE + h, { waitUntil: "domcontentloaded" });
       if (!(await page.locator(".pdp").count())) continue;
       seen++; assert.equal(r.status(), 200, h);
-      for (const id of ["s-fit", "s-ftr", "s-need", "s-del", "s-war", "s-abt", "s-faq"]) assert.equal(await page.locator(`#${id}`).count(), 1, `${h} #${id}`);
-      const dead = await page.locator(".jump a").evaluateAll((l) => l.map((x) => x.getAttribute("href")).filter((x) => !document.querySelector(x)));
-      assert.deepEqual(dead, [], h);
+      for (const id of ["s-price", "s-how", "s-war", "s-faq"]) assert.equal(await page.locator(`#${id}`).count(), 1, `${h} #${id}`);
+      assert.match(await page.locator("h1").innerText(), /خرید/, h);
+      assert.ok((await page.locator(".pl li").count()) > 0, h);
     }
     assert.ok(seen > 8, `${seen} product pages`);
-    await page.locator('.jump a[href="#s-war"]').click();
-    await page.waitForFunction(() => { const y = document.querySelector("#s-war").getBoundingClientRect().top; return y >= document.querySelector("header").getBoundingClientRect().bottom - 1 && y < innerHeight; });
+    // A price in the list opens the panel on that option.
+    await page.goto(`${BASE}/spotify-premium`);
+    const row = page.locator(".pl li").nth(1), price = digits(await row.locator(".num").innerText());
+    await row.locator("a").click(); await page.waitForURL(/plan=/);
+    await page.waitForFunction((v) => Number(document.querySelector(".cf-buy .price b").textContent.replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\D/g, "")) === v, price);
   }),
   journey("cart: add, change duration, remove, empty state", DESK, async (page, shot) => {
     await page.goto(BASE + READY);
