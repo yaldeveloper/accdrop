@@ -117,7 +117,7 @@ export const guaranteeOf = (p: Product) => p.warranty ??
 
 
 /** When the USDT prices were last reviewed against supplier costs (shown on product pages). */
-export const PRICES_UPDATED = { fa: "آبان ۱۴۰۵", iso: "2026-11-01" };
+export const PRICES_UPDATED = { fa: "دی ۱۴۰۵", iso: "2026-12-26" };
 
 /** The id that owns a product's brand (logo, colours, page copy fallbacks). */
 export const brandOf = (p: Pick<Product, "id" | "family">) => p.family ?? p.id;

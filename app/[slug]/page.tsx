@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import type { CSSProperties } from "react";
 import { loadCatalog } from "@/lib/server/catalog";
 import { PRICES_UPDATED, PRODUCTS, brandOf, variantsOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
-import { seoOf } from "@/lib/seo";
-import { CONTENT, contentOf, productByOldSlug, productBySlug, productHref } from "@/lib/content";
-import { fa, money } from "@/lib/format";
+import { buyingOf } from "@/lib/buying";
+import { allPosts } from "@/lib/server/blog";
+import { CONTENT, contentOf, productByOldSlug, productBySlug, productHref, searchPageOf } from "@/lib/content";
+import { money } from "@/lib/format";
 import { SHELVES, shelfOf } from "@/lib/shelves";
-import { termOf } from "@/lib/terms";
+import { daysOf, termOf } from "@/lib/terms";
 import { versionsOf } from "@/lib/versions";
-import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
+import { needOf, receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { logoOf } from "@/lib/logos";
-import { lookOf } from "@/lib/looks";
 import { Icon, ProductMark } from "@/components/brand";
 import { ProductWall } from "@/components/product-wall";
 import { Configurator } from "@/components/configurator";
@@ -42,7 +41,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const c = contentOf(p), kw = keywordOf(p), t = deliveryTypes(p)[0];
   const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`}، ${soldOut(p) ? "مشخصات و گارانتی" : `از ${money(minPrice(p))} تومان`}`;
   const description = `${kw} با پرداخت تومانی${soldOut(p) ? "" : `، از ${money(minPrice(p))} تومان`}. ${deliveryOf(p, t).title}، تحویل ${whenOf(p, t)}، ${warrantyOf(p).label}.`;
-  return pageMeta({ title, description, path: `/${c.slug}`, image: `/og/${c.slug}.png` });
+  const meta = pageMeta({ title, description, path: `/${c.slug}`, image: `/og/${c.slug}.png`, noindex: !buyingOf(p.id) && soldOut(p) }); // nothing to say and nothing to sell
+  return { ...meta, alternates: { ...meta.alternates, canonical: productHref(searchPageOf(p, PRODUCTS)) } };
 }
 
 /** What happens after payment, for one delivery method. */
@@ -65,13 +65,28 @@ function stepsFor(p: Product, t: DeliveryType): string[] {
 /** Services known to refuse Iranian internet, so their pages say what using them from Iran takes. */
 const IRAN_BLOCKED = /chatgpt|openai|gemini|google|claude|anthropic|grok|xai|perplexity|cursor|copilot|github|canva|figma|grammarly|spotify|netflix|youtube|coursera|zoom|elevenlabs|adobe/i;
 
+const blocked = (p: Product) => IRAN_BLOCKED.test(`${p.maker} ${p.name}`);
+
+/** What to have ready before paying, so nobody buys something they can't activate. */
+function needsFor(p: Product, extra: string[] | undefined, known: boolean): string[] {
+  // A product with no copy of its own may not be an account at all: nothing is said about one.
+  const types = deliveryTypes(p).filter((t) => known || t !== "ready");
+  return [
+    ...(extra ?? types.map((t) => (types.length > 1 ? `${deliveryOf(p, t).title}: ` : "") + needOf(p, t))),
+    ...(blocked(p) ? [`اینترنت بدون محدودیت، چون ${p.maker || p.name} اینترنت ایران را محدود کرده است.`] : []),
+    "کارت بانکی خودتان، برای پرداخت کارت به کارت.",
+  ];
+}
+
 function faqFor(p: Product): [string, string][] {
   const w = warrantyOf(p), t = deliveryTypes(p)[0], months = planKeys(p);
+  const fa = contentOf(p).faName || p.name;
   return [
+    ...(soldOut(p) ? [] : [[`قیمت ${fa} چقدر است؟`, `${months.length > 1 || deliveryTypes(p).length > 1 ? "از " : ""}${money(minPrice(p))} تومان. قیمت‌ها با نرخ روز ارز به‌روز می‌شوند و همان مبلغی که در صفحه می‌بینید، مبلغ نهایی است.`] as [string, string]]),
     [`تحویل ${p.name} چقدر زمان می‌برد؟`, `${whenOf(p, t)}، پس از تأیید پرداخت. رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و وضعیت سفارش در حساب کاربری شما نمایش داده می‌شود.`],
     ["اگر محصول تحویل‌شده کار نکند چه می‌شود؟", `عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم. گارانتی این محصول: ${w.label}. ${w.note}`],
-    ...(IRAN_BLOCKED.test(`${p.maker} ${p.name}`) ? [[`برای استفاده از ${p.name} در ایران چه لازم است؟`, `${p.maker || p.name} اینترنت ایران را محدود کرده است، پس موقع استفاده به اینترنت بدون محدودیت نیاز دارید. برای اینکه حساب سالم بماند، همیشه با لوکیشن یک کشور ثابت وارد شوید و مدام کشور عوض نکنید.`] as [string, string]] : []),
-    ...(isSub(p) ? [["چگونه تمدید کنم؟", `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
+    ...(blocked(p) ? [[`برای استفاده از ${p.name} در ایران چه لازم است؟`, `${p.maker || p.name} اینترنت ایران را محدود کرده است، پس موقع استفاده به اینترنت بدون محدودیت نیاز دارید. برای اینکه حساب سالم بماند، همیشه با لوکیشن یک کشور ثابت وارد شوید و مدام کشور عوض نکنید.`] as [string, string]] : []),
+    ...(isSub(p) && daysOf(p, months[0]) !== null ? [["چگونه تمدید کنم؟", `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
     ["پرداخت چگونه انجام می‌شود؟", "با همان کارت بانکی خودتان، کارت به کارت: مبلغ را به کارت اک‌دراپ واریز و شماره پیگیری را ثبت می‌کنید. کارت ارزی، پی‌پال یا حساب خارجی لازم نیست."],
   ];
 }
@@ -91,14 +106,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     if (moved) permanentRedirect(productHref(moved));
     notFound();
   }
-  const c = contentOf(p), shelf = shelfOf(p), seo = seoOf(p.id), logo = logoOf(p), [bg, ink, mark] = lookOf(shelf);
+  const c = contentOf(p), shelf = shelfOf(p), buying = buyingOf(p.id), logo = logoOf(p), fa = c.faName || p.name;
   const months = planKeys(p), types = deliveryTypes(p), versions = versionsOf(p);
-  const rows = versions.flatMap((v) => v.offers.map((o) => ({ v, o })));
-  // Delivery speed is stated once, from the measured time (whenOf), not as a slogan in the list.
-  const included = p.includes.map((x) => x.replace(/،?\s*تحویل (خودکار|فوری)( و فوری)?/, "").trim()).filter(Boolean);
+  // Every option with its own price: version, way of delivery and duration (or card amount).
+  const rows = versions.flatMap((v) => v.offers.flatMap((o) => planKeys(o.p).filter((m) => o.p.plans[m]?.[o.type]).map((m) => {
+    const term = isSub(o.p) ? termOf(o.p, m) : optionLabel(o.p, m), many = versions.length > 1;
+    return {
+      key: `${o.p.id}|${m}|${o.type}`, here: o.p.id === p.id, href: `${productHref(o.p)}?plan=${m}&type=${o.type}`, out: isOut(o.p, m, o.type), price: o.p.plans[m]![o.type]!,
+      name: many ? v.name : term || o.title, info: [many || (term && types.length > 1) ? o.title : "", many ? term : "", `تحویل ${whenOf(o.p, o.type)}`, warrantyOf(o.p, m).label].filter(Boolean).join("، "),
+    };
+  })));
+  const guides = (await allPosts()).filter((x) => x.products.includes(p.id) || (p.family && x.products.includes(p.family)));
+  // The header says how the purchase goes, not what the service does.
+  const first = types.find((t) => months.some((m) => p.plans[m]?.[t] && !isOut(p, m, t))) ?? types[0];
+  const terms = [`تحویل ${whenOf(p, first)}`, warrantyOf(p).label, "پرداخت کارت به کارت"];
   const asked = new Set<string>();
-  const faq = [...(seo?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
+  const faq = [...(buying?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
+  const needs = needsFor(p, buying?.needs, !!buying);
+  const dir = /[آ-ی]/.test(p.name) ? "rtl" : undefined; // «iTunes ترکیه» reads from the right
   const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
   const url = abs(`/${c.slug}`), image = abs(`/og/${c.slug}.png`);
@@ -117,7 +143,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const jsonLd = [
     {
       "@type": "Product", "@id": `${url}#product`, name: c.faName ? `${p.name} (${c.faName})` : p.name, alternateName: [p.name, c.faName].filter(Boolean),
-      description: [p.description || c.intro, seo?.about[0]].filter(Boolean).join(" "), image: [image], url,
+      description: c.intro || p.description, image: [image], url,
       brand: { "@type": "Brand", name: p.maker || p.name }, sku: p.id, mpn: p.id, category: SHELVES[shelf],
       ...(rated ? {
         aggregateRating: { "@type": "AggregateRating", ratingValue: rated.avg, reviewCount: rated.count, bestRating: 5, worstRating: 1 },
@@ -141,51 +167,38 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <main className="wrap pdp">
       <JsonLd nodes={jsonLd} />
-      {/* The page's header and the site's read as one surface, from the first paint. */}
-      <style>{`:root{--hd-bg:${bg};--hd-ink:${ink}}`}</style>
       <div className="pdp-g">
-        <header className="pdp-h" data-l={nameSize(p.name)} style={{ "--b": bg, "--i": ink, "--m": mark } as CSSProperties}>
-          {logo ? <ProductWall logo={logo} color={mark} /> : <ProductMark id={p.id} className="pdp-m" />}
+        <header className="pdp-h" data-l={nameSize(p.name)}>
+          {logo ? <ProductWall logo={logo} /> : <ProductMark id={p.id} className="pdp-m" />}
           <Crumbs items={[[SHELVES[shelf], shelfHref(shelf)], [p.name]]} />
-          <h1><bdi>{p.name}</bdi></h1>
+          <h1><small>خرید {fa}</small> <bdi dir={dir}>{p.name}</bdi></h1>
           <p>{p.description || c.intro}</p>
-          {included.length > 0 && <>
-            <h2 className="sr">آنچه دریافت می‌کنید</h2>
-            <ul>{included.map((x) => <li key={x}><Icon id="check" /><span>{x}</span></li>)}</ul></>}
+          <ul>{terms.map((x) => <li key={x}><Icon id="check" /><span>{x}</span></li>)}</ul>
         </header>
         <Configurator key={p.id} product={publicProduct(p)} />
 
         <div className="pdp-b">
-          <section aria-labelledby="s-del">
-            <h2 id="s-del">بعد از پرداخت چه اتفاقی می‌افتد؟</h2>
+          <section aria-labelledby="s-price">
+            <h2 id="s-price">قیمت {fa}</h2>
+            <ul className="pl">{rows.map((r) => {
+              const tx = <><span><b><bdi>{r.name}</bdi></b><small>{r.info}</small></span><span className="num">{r.out ? "ناموجود" : <>{money(r.price)} <small>تومان</small></>}</span></>;
+              // An option of this very page is opened afresh, so the purchase panel starts from it.
+              return <li key={r.key} className={`${r.here && versions.length > 1 ? "on" : ""} ${r.out ? "off" : ""}`}>{r.here ? <a href={`${r.href}#buy`}>{tx}</a> : <Link href={r.href}>{tx}</Link>}</li>;
+            })}</ul>
+            {guides.map((g) => <Link key={g.slug} className="link" href={`/blog/${g.slug}`}>{g.title}</Link>)}
+          </section>
+
+          <section aria-labelledby="s-how">
+            <h2 id="s-how">چطور {fa} بخریم؟</h2>
+            <h3>قبل از خرید، این‌ها را آماده کنید</h3>
+            <ul className="need">{needs.map((x) => <li key={x}>{x}</li>)}</ul>
             {types.map((t) => (
               <div key={t} className="way">
-                {types.length > 1 && <h3>{deliveryOf(p, t).title}</h3>}
+                <h3>بعد از پرداخت{types.length > 1 ? `: ${deliveryOf(p, t).title}` : ""}</h3>
                 <ol>{stepsFor(p, t).map((x) => <li key={x}>{x}</li>)}</ol>
               </div>
             ))}
           </section>
-
-          {rows.length > 1 && (
-            <section aria-labelledby="s-cmp">
-              <h2 id="s-cmp">همه پلن‌ها کنار هم</h2>
-              <table className="cmp">
-                <thead><tr><th scope="col">پلن</th><th scope="col">مدت</th><th scope="col">زمان تحویل</th><th scope="col">گارانتی</th><th scope="col">قیمت</th></tr></thead>
-                <tbody>{rows.map(({ v, o }) => {
-                  const terms = planKeys(o.p).filter((m) => o.p.plans[m]?.[o.type]).map((m) => termOf(o.p, m)), here = o.p.id === p.id;
-                  return (
-                    <tr key={`${o.p.id}|${o.type}`} className={here ? "on" : ""}>
-                      <th scope="row"><Link href={`${productHref(o.p)}?type=${o.type}`} aria-current={here && types.length === 1 ? "page" : undefined}>{versions.length > 1 && <bdi className="en">{v.name}</bdi>}<span>{o.title}</span></Link></th>
-                      <td data-l="مدت">{terms.length > 4 ? `${fa(terms.length)} گزینه` : terms.join("، ")}</td>
-                      <td data-l="زمان تحویل">{whenOf(o.p, o.type)}</td>
-                      <td data-l="گارانتی">{warrantyOf(o.p).label}</td>
-                      <td data-l="قیمت" className="num">{o.out ? "ناموجود" : <>{terms.length > 1 && <small>از </small>}{money(o.price)} <small>تومان</small></>}</td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table>
-            </section>
-          )}
 
           <section className="war" aria-labelledby="s-war">
             <h2 id="s-war">گارانتی: اگر کار نکرد چه می‌شود؟</h2>
@@ -194,30 +207,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <p>منصرف شدید؟ تا وقتی چیزی تحویل نگرفته‌اید، سفارش را لغو کنید تا کل مبلغ برگردد. <Link className="link" href="/guarantee">شرایط کامل گارانتی</Link></p>
           </section>
 
-          {seo && (
-            <section aria-labelledby="s-abt">
-              <h2 id="s-abt">درباره <bdi>{p.name}</bdi></h2>
-              {seo.about.map((t) => <p key={t}>{t}</p>)}
-              <h3>امکانات</h3>
-              <dl className="feat">{seo.features.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-              {seo.freeVsPaid.length > 0 && <>
-                <h3>تفاوت با نسخه رایگان</h3>
-                <table className="fvp">
-                  <thead><tr><th scope="col"><span className="sr">ویژگی</span></th><th scope="col">رایگان</th><th scope="col"><bdi>{p.name}</bdi></th></tr></thead>
-                  <tbody>{seo.freeVsPaid.map(([k, a, b]) => <tr key={k}><th scope="row">{k}</th><td>{a}</td><td>{b}</td></tr>)}</tbody>
-                </table></>}
-              <p className="plat"><b>پلتفرم‌ها:</b> {seo.platforms.join("، ")}</p>
-            </section>
-          )}
-          {!seo && c.intro && (
-            <section aria-labelledby="s-abt"><h2 id="s-abt">درباره <bdi>{p.name}</bdi></h2><p>{c.intro}</p>
-              {c.forWho.length > 0 && <p><b>مناسب برای:</b> {c.forWho.join("، ")}</p>}</section>
-          )}
-
           <Reviews productId={p.id} name={p.name} />
 
           <section aria-labelledby="s-faq">
-            <h2 id="s-faq">سؤالات متداول</h2>
+            <h2 id="s-faq">سؤال‌های خرید {fa}</h2>
             <div className="qa">{faq.map(([q, a]) => <details key={q}><summary>{q}<Icon id="down" /></summary><p>{a}</p></details>)}</div>
           </section>
         </div>

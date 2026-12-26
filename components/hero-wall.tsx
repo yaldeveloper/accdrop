@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { HeroSlide } from "@/lib/hero";
-import { HOME_LOOK, lookOf } from "@/lib/looks";
 import { pixelWall, type Wall } from "@/lib/pixel-wall";
 import { productById } from "@/lib/catalog";
 import { itemOf, track } from "@/lib/analytics";
@@ -24,7 +23,6 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
   const [rest, setRest] = useState(false); // under the pointer or off screen: wait, don't stop
   const [moved, setMoved] = useState(false);
   const count = slides.length + 1, slide = at ? slides[at - 1] : null, item = slide?.items[Math.min(n, slide.items.length - 1)] ?? null;
-  const [bg, ink, dots] = slide ? lookOf(slide.key) : HOME_LOOK;
 
   const open = (i: number, k = 0) => { setMoved(true); setAt((i + count) % count); setN(k); };
   const next = () => (slide && n + 1 < slide.items.length ? setN(n + 1) : open(at + 1));
@@ -40,13 +38,7 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
     setAuto(!still);
     return () => { ro.disconnect(); io.disconnect(); w.run(false); };
   }, []);
-  useEffect(() => { wall.current?.show(item?.logo ?? null, dots); }, [item?.logo, dots]);
-  // The header takes the slide's colours, so the two read as one surface.
-  useEffect(() => {
-    const s = document.documentElement.style;
-    s.setProperty("--hd-bg", bg); s.setProperty("--hd-ink", ink);
-    return () => { s.removeProperty("--hd-bg"); s.removeProperty("--hd-ink"); };
-  }, [bg, ink]);
+  useEffect(() => { wall.current?.show(item?.logo ?? null, "#0B0C0E"); }, [item?.logo]);
   // Keep the open tab in view inside its own row, without moving the page.
   useEffect(() => {
     const row = tabs.current, on = row?.children[at] as HTMLElement | undefined;
@@ -63,7 +55,7 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
   const run = { animationPlayState: rest ? "paused" : "running" } as CSSProperties;
 
   return (
-    <section className={`hw ${moved ? "hw-go" : ""}`} ref={box} aria-roledescription="اسلایدر" aria-label="دسته‌بندی‌ها و چند سرویس هر کدام" style={{ "--b": bg, "--i": ink } as CSSProperties}
+    <section className={`hw ${moved ? "hw-go" : ""}`} ref={box} aria-roledescription="اسلایدر" aria-label="دسته‌بندی‌ها و چند سرویس هر کدام"
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setRest(true); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setRest(false); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) setAuto(false); }}>
       <div className="hw-s" onPointerMove={touch} onPointerDown={(e) => { from.current = [e.clientX, e.clientY]; touch(e); }} onPointerUp={swipe} onPointerCancel={() => { from.current = null; }}>

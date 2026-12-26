@@ -28,6 +28,16 @@ export function receiveOf(p: Product, t: DeliveryType): Receive {
   }
 }
 
+/** What the customer needs at hand for one delivery method, before paying. */
+export function needOf(p: Product, t: DeliveryType): string {
+  switch (t) {
+    case "own": return p.ask?.password ? `ایمیل و رمز حساب ${p.maker} شما. بعد از فعال‌سازی، رمز را عوض کنید.` : `${p.ask?.short ?? "ایمیل"} حساب ${p.maker} شما. رمز لازم نیست.`;
+    case "username": return "آیدی تلگرام (@username) گیرنده. رمز و کد ورود لازم نیست.";
+    case "code": if (receiveOf(p, t).title !== "اکانت آماده") return `یک حساب ${p.maker} که بتوانید وارد آن شوید.`;
+  }
+  return "حساب قبلی لازم نیست؛ اطلاعات ورود را ما می‌دهیم.";
+}
+
 /** When it arrives, in words: «فوری»، «حدود ۵ دقیقه»… */
 export function whenOf(p: Product, t?: DeliveryType): string {
   if (p.etaMinutes === 0) return "فوری، همان لحظه";
