@@ -240,3 +240,13 @@
 @media (min-width:768px){.auth{padding-block:56px 88px!important}.auth .panel{padding:32px}}
 /* Sign-in inside the bot's Mini App (components/telegram.tsx) */
 .tg-login{display:grid;gap:8px}.tg-login p{font-size:var(--f-s);text-align:center;color:var(--text)}
+
+/* Card-to-card: what to check before paying (orders/[code]/pay) */
+.pay-safe{display:grid;gap:12px;margin-top:16px;padding:16px;background:var(--brand-soft);border:var(--rule);font-size:var(--f-s);line-height:1.9}
+.pay-safe li{display:flex;gap:10px;align-items:flex-start}.pay-safe svg.i{flex:none;margin-top:4px}
+
+/* Delivered order: review each product (components/reviews.tsx › OrderReviews) */
+.orv{margin-top:18px;display:grid;gap:10px;scroll-margin-top:90px}
+.orv>p{font-size:var(--f-s);line-height:1.9}
+.orv-i{display:grid;gap:12px;padding-block:16px;border-top:var(--rule)}
+.orv-h{display:flex;align-items:center;gap:10px}.orv-h .stars{margin-inline-start:auto}

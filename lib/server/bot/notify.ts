@@ -2,6 +2,8 @@
 // (with what was delivered, under a spoiler), canceled or refunded. Sent to the bot chat linked to the order's mobile,
 // for orders placed in the bot or on the site. Each state is sent once. Never throws and never delays the caller.
 import { db } from "../db";
+import { productById } from "@/lib/catalog";
+import { loadCatalog } from "../catalog";
 import { loadOrders } from "../orders";
 import { siteUrl } from "../crypto";
 import { emojiKit } from "./emoji";
@@ -51,4 +53,43 @@ async function run(code: string) {
     [b("box", "سفارش‌های من", "my")],
   ];
   await send(Number(chat.chat_id), orderText(k, o, title) + (note ? `\n\n${note}` : ""), kb);
+}
+
+/** Days after delivery when a buyer is asked for a review: long enough to have really used it. REVIEW_ASK_DAYS, default 3. */
+const askDays = () => Math.max(1, Number(process.env.REVIEW_ASK_DAYS) || 3);
+
+/**
+ * Asks buyers on Telegram what they think of what they received, once per order, some days after delivery (called by
+ * the cron). Only delivered orders that were not canceled or refunded, only buyers linked to the bot, and only for
+ * products they have not reviewed yet. The button opens the review form on the order page, where the review is saved
+ * as a verified purchase. Returns how many were asked.
+ */
+export async function askForReviews(limit = 20) {
+  if (!botToken()) return 0;
+  const sql = await db();
+  const due = await sql`select o.code, o.mobile, c.chat_id from orders o
+    join lateral (select chat_id from bot_chats where mobile = o.mobile order by updated_at desc limit 1) c on true
+    where o.status = 'active' and o.review_asked_at is null and o.cancel_requested_at is null
+      and o.activated_at < now() - make_interval(days => ${askDays()}) and o.activated_at > now() - interval '30 days'
+    order by o.activated_at limit ${limit}`;
+  if (!due.length) return 0;
+  await loadCatalog();
+  const k = await emojiKit();
+  let asked = 0;
+  for (const d of due) {
+    // Marked first, so a slow Telegram never makes the next tick ask twice.
+    const mine = await sql`update orders set review_asked_at = now() where code = ${d.code} and review_asked_at is null returning code`;
+    if (!mine.length) continue;
+    const ids = await sql`select distinct l.product_id from order_lines l where l.order_code = ${d.code}
+      and not exists (select 1 from reviews r where r.mobile = ${d.mobile} and r.product_id = l.product_id)`;
+    if (!ids.length) continue;
+    const [o] = await loadOrders({ code: d.code });
+    if (!o) continue;
+    const names = [...new Set(o.lines.filter((l) => ids.some((x) => x.product_id === l.id)).map((l) => productById(l.id).name))];
+    const what = names.length > 1 ? `${names.slice(0, -1).map(esc).join("، ")} و ${esc(names[names.length - 1])}` : esc(names[0] ?? "");
+    const text = `${k.e("star")} <b>${what} چطور بود؟</b>\n\nچند روز از تحویل سفارش ${o.code} گذشته. اگر یک دقیقه وقت دارید، تجربه‌تان را بنویسید. نظرتان با برچسب «خرید تأییدشده» کنار همین محصول منتشر می‌شود و به خریدار بعدی کمک می‌کند.\n\nاگر مشکلی هست، به‌جای نظر، از صفحه سفارش تیکت بزنید تا همین حالا رسیدگی شود.`;
+    const r = await send(Number(d.chat_id), text, [[k.link("star", "ثبت نظر", `${siteUrl()}/orders/${o.code}#review`)]]).catch(() => null);
+    if (r?.ok) asked++;
+  }
+  return asked;
 }

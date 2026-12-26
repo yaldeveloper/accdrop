@@ -20,6 +20,7 @@ import { ProductWall } from "@/components/product-wall";
 import { Configurator } from "@/components/configurator";
 import { ProductGrid } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
+import { DeliverySample } from "@/components/orders";
 import { Crumbs } from "@/components/ui";
 import { shelfHref } from "@/lib/shelf-pages";
 import { abs, breadcrumbLd, JsonLd, ORG_ID, pageMeta, WEBSITE_ID } from "@/lib/site";
@@ -133,6 +134,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const url = abs(`/${c.slug}`), image = abs(`/og/${c.slug}.png`);
   const options = months.flatMap((m) => types.filter((t) => p.plans[m]?.[t]).map((t) => ({ m, t, price: priceOf({ id: p.id, plan: m, type: t }).price, out: isOut(p, m, t) })));
   const open = options.filter((o) => !o.out), shown = open.length ? open : options;
+  // The delivery sample shows the option the purchase panel opens on.
+  const sample = open.find((o) => o.t === first) ?? open[0] ?? options[0];
   const stock = (out: boolean) => `https://schema.org/${out ? "OutOfStock" : "InStock"}`;
   // Prices are checked against the supplier every day; a month ahead is the longest a listed price is promised.
   const validUntil = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -201,6 +204,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <ol>{stepsFor(p, t).map((x) => <li key={x}>{x}</li>)}</ol>
               </div>
             ))}
+            {sample && <DeliverySample id={p.id} plan={sample.m} type={sample.t} price={sample.price} at={Math.floor(Date.now() / 3_600_000) * 3_600_000} />}
           </section>
 
           <section className="war" aria-labelledby="s-war">

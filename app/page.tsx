@@ -20,6 +20,8 @@ import { ProductLogo } from "@/components/ui";
 import { untimed } from "@/lib/terms";
 import { cardPrice } from "@/lib/versions";
 import { TrackList } from "@/components/track";
+import { RecentReviews } from "@/components/reviews";
+import { recentReviews } from "@/lib/server/reviews";
 import { shelfHref } from "@/lib/shelf-pages";
 
 export const revalidate = 60;
@@ -47,6 +49,7 @@ export default async function Home() {
   });
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
   const gifts = open.filter((p) => kindOf(p) === "gift");
+  const reviews = await recentReviews();
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = [organizationLd(), websiteLd(),
     { "@type": "ItemList", "@id": `${abs("/")}#top`, name: "پیشنهاد اک‌دراپ", itemListElement: top.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productHref(p)), name: contentOf(p).faName ? `${p.name} (${contentOf(p).faName})` : p.name })) }];
@@ -91,6 +94,8 @@ export default async function Home() {
           </ol>
           <p className="trust-l"><Link className="link" href="/guarantee">شرایط گارانتی و بازگشت وجه</Link></p>
         </section>
+
+        {reviews && <RecentReviews data={reviews} />}
 
         <section className="sec faq2" aria-labelledby="f-h">
           <div className="sec-h"><h2 id="f-h">سؤالات متداول</h2><Link className="more" href="/faq">همه سؤالات<Icon id="left" /></Link></div>
