@@ -18,7 +18,7 @@ function Pixels({ seed }: { seed: number }) {
     else if (j < 5 && noise(i, j, seed + 1) > 0.985) cells.push([i, j]);
   }
   return (
-    <svg className="pc-px" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <svg className="bcv-px" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       {cells.map(([i, j]) => <rect key={`${i}-${j}`} x={i} y={j} width="1.02" height="1.02" />)}
     </svg>
   );
@@ -32,13 +32,13 @@ export function PostCover({ p, big = false }: { p: Post; big?: boolean }) {
   // One disc per logo: ChatGPT Go, Plus and Pro share one.
   const logos = p.products.filter((id, i, a) => a.findIndex((x) => (logoOf(productById(x)) ?? x) === (logoOf(productById(id)) ?? id)) === i).slice(0, 3);
   return (
-    <div className={`pc ${big ? "pc-big" : ""} ${isDark(p.cover) ? "pc-dark" : ""}`} style={{ "--c": p.cover } as React.CSSProperties} aria-hidden="true">
+    <div className={`bcv ${big ? "bcv-big" : ""} ${isDark(p.cover) ? "bcv-dark" : ""}`} style={{ "--c": p.cover } as React.CSSProperties} aria-hidden="true">
       <Pixels seed={seedOf(p.slug)} />
-      <span className="pc-logos">
-        {logos.length ? logos.map((id, i) => <span key={id} className="pc-disc" style={{ "--i": i } as React.CSSProperties}><BrandLogo id={id} size={big ? 64 : 44} /></span>)
-          : <span className="pc-disc"><Glyph /></span>}
+      <span className="bcv-logos">
+        {logos.length ? logos.map((id, i) => <span key={id} className="bcv-disc" style={{ "--i": i } as React.CSSProperties}><BrandLogo id={id} size={big ? 64 : 44} /></span>)
+          : <span className="bcv-disc"><Glyph /></span>}
       </span>
-      {p.tags[0] && <span className="pc-tag">{p.tags[0]}</span>}
+      {p.tags[0] && <span className="bcv-tag">{p.tags[0]}</span>}
     </div>
   );
 }
