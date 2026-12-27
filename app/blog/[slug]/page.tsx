@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PRODUCTS, minPrice, soldOut } from "@/lib/catalog";
-import { productHref } from "@/lib/content";
+import { contentOf, productHref } from "@/lib/content";
 import { readMinutes } from "@/lib/blog";
-import { faqsOf, relatedPosts } from "@/lib/blog-seo";
+import { faqsOf, relatedPosts, splitFaq } from "@/lib/blog-seo";
 import { allPosts, getPost } from "@/lib/server/blog";
 import { loadCatalog } from "@/lib/server/catalog";
 import { fa, faDate } from "@/lib/format";
-import { PostCard } from "@/components/post-card";
+import { PostCard, PostCover } from "@/components/post-card";
 import { Crumbs, Price, ProductLogo } from "@/components/ui";
 import { Markdown, slugifyHeading } from "@/components/md";
 import { abs, breadcrumbLd, JsonLd, LOGO, ogPath, ORG_ID, pageMeta, SITE, WEBSITE_ID } from "@/lib/site";
@@ -35,6 +35,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const more = relatedPosts(post, await allPosts(), 3);
   const faqs = faqsOf(post.body);
   const updated = post.updatedAt - post.createdAt > 864e5;
+  const parts = splitFaq(post.body), buy = products.find((p) => !soldOut(p));
   const url = abs(`/blog/${post.slug}`);
   const ld = [
     { "@type": "BlogPosting", "@id": `${url}#post`, headline: post.title, description: post.excerpt, url, mainEntityOfPage: url, image: { "@type": "ImageObject", url: abs(ogPath(`/blog/${post.slug}`)), width: 1200, height: 630 },
@@ -49,10 +50,28 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   return (
     <main className="wrap bp">
       <JsonLd nodes={ld} />
-      <header className="band">
+      <header className="band bp-h">
         <Crumbs items={[["بلاگ", "/blog"], [post.title]]} />
-        <small>{post.tags.join("، ")}</small><h1>{post.title}</h1><p>{post.excerpt}</p><small>{updated ? <>به‌روزرسانی <time dateTime={new Date(post.updatedAt).toISOString()}>{faDate(post.updatedAt, false)}</time></> : <time dateTime={new Date(post.createdAt).toISOString()}>{faDate(post.createdAt, false)}</time>}، {fa(readMinutes(post.body))} دقیقه مطالعه، نوشته تیم اک‌دراپ</small></header>
-      <article className="bp-body"><Markdown text={post.body} /></article>
+        <div className="bp-hg"><div>
+        <span className="bp-tags">{post.tags.map((t) => <Link key={t} href={`/blog?tag=${encodeURIComponent(t)}`}>{t}</Link>)}</span><h1>{post.title}</h1><p>{post.excerpt}</p><small>{updated ? <>به‌روزرسانی <time dateTime={new Date(post.updatedAt).toISOString()}>{faDate(post.updatedAt, false)}</time></> : <time dateTime={new Date(post.createdAt).toISOString()}>{faDate(post.createdAt, false)}</time>}، {fa(readMinutes(post.body))} دقیقه مطالعه، نوشته تیم اک‌دراپ</small>
+        </div><PostCover p={post} big /></div></header>
+      <article className="bp-body">
+        <Markdown text={parts.before} />
+        {parts.title && faqs.length > 0 && (
+          <section className="bp-faq" aria-labelledby={slugifyHeading(parts.title)}>
+            <h2 id={slugifyHeading(parts.title)}>{parts.title}</h2>
+            {faqs.map((f, i) => <details key={f.q} open={i === 0}><summary>{f.q}</summary><div><Markdown text={f.md} /></div></details>)}
+          </section>
+        )}
+        {parts.after && <Markdown text={parts.after} />}
+        {buy && (
+          <aside className="bp-cta">
+            <ProductLogo id={buy.id} size={56} />
+            <div><b>آماده خرید <bdi>{contentOf(buy).faName || buy.name}</bdi> هستید؟</b><p>پرداخت تومانی، تحویل در صفحه سفارش و گارانتی مشخص.</p></div>
+            <Link className="btn btn-main" href={productHref(buy)}>دیدن قیمت و خرید</Link>
+          </aside>
+        )}
+      </article>
       <aside className="bp-side">
         {products.length > 0 && (
           <section className="panel"><h2>سرویس‌های این مطلب</h2>

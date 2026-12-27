@@ -3,7 +3,8 @@
 // the server and scripts/blog-check.mjs all use the same rules.
 import type { Post } from "./blog";
 
-export type Faq = { q: string; a: string };
+/** `a` is plain text (for structured data); `md` is the answer as written, for the page. */
+export type Faq = { q: string; a: string; md: string };
 
 /** Headings that open a post's FAQ section: «## سؤال‌های رایج», «## پرسش‌های متداول»… */
 const FAQ_HEAD = /^##\s+.*(سؤال|سوال|پرسش)/;
@@ -19,11 +20,19 @@ export function faqsOf(body: string): Faq[] {
   let cur: Faq | null = null;
   for (const l of lines.slice(start + 1)) {
     if (l.startsWith("## ")) break;
-    if (l.startsWith("### ")) { if (cur?.a) out.push(cur); cur = { q: plain(l.slice(4)), a: "" }; continue; }
-    if (cur && l.trim()) cur.a = `${cur.a} ${plain(l.replace(/^([-*]|\d+[.)]|>)\s+/, ""))}`.trim();
+    if (l.startsWith("### ")) { if (cur?.a) out.push(cur); cur = { q: plain(l.slice(4)), a: "", md: "" }; continue; }
+    if (cur && l.trim()) { cur.a = `${cur.a} ${plain(l.replace(/^([-*]|\d+[.)]|>)\s+/, ""))}`.trim(); cur.md += `${l}\n`; }
   }
   if (cur?.a) out.push(cur);
   return out;
+}
+
+/** The body cut around its FAQ section, so the page can show the questions as an accordion. */
+export function splitFaq(body: string): { before: string; title: string | null; after: string } {
+  const lines = body.replace(/\r/g, "").split("\n"), start = lines.findIndex((l) => FAQ_HEAD.test(l));
+  if (start < 0) return { before: body, title: null, after: "" };
+  const rest = lines.slice(start + 1), end = rest.findIndex((l) => l.startsWith("## "));
+  return { before: lines.slice(0, start).join("\n"), title: lines[start].slice(3).trim(), after: end < 0 ? "" : rest.slice(end).join("\n") };
 }
 
 /** Internal links in the body: «/chatgpt-plus», «/blog/…». */
