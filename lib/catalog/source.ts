@@ -7,12 +7,13 @@ import { BASE_RATE, planAt } from "./pricing";
 import { KP } from "./products/kp";
 import { KP_MORE } from "./products/kp-more";
 import { DIRECT } from "./products/direct";
+import { IRM_MORE } from "./products/irm-more";
 import type { Product } from "./types";
 
 // The other suppliers' catalogues (products/insight.ts, quickdigi.ts, canboso.ts, cryptorefills.ts) are kept but not listed:
-// for now everything is sold from KP AI. irMarket's catalogue (./products/irmarket.ts) is switched off: add IRMARKET to
-// this list (and set IRMARKET_API_KEY) to sell it again.
-const LISTED: Product[] = [...KP, ...KP_MORE, ...DIRECT];
+// KP AI sells most products; ./products/irm-more.ts adds what irMarket carries and KP doesn't (needs IRMARKET_API_KEY). The
+// older irMarket catalogue (./products/irmarket.ts) stays switched off: several of its irMarket ids no longer exist.
+const LISTED: Product[] = [...KP, ...KP_MORE, ...IRM_MORE, ...DIRECT];
 // Price every USDT option at the build-time rate; the server reprices at the live rate on every catalogue load.
 for (const p of LISTED) for (const [k, v] of Object.entries(p.usdt ?? {})) p.plans[k] = planAt(p.plans[k], v, BASE_RATE);
 
