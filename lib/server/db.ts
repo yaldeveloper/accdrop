@@ -168,6 +168,7 @@ create table if not exists posts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table posts add column if not exists keyword text not null default '';
 alter table orders add column if not exists invoice jsonb;
 alter table orders add column if not exists tax_id text not null default '';
 create table if not exists legal_profiles (

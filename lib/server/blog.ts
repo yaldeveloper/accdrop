@@ -2,7 +2,7 @@ import { SEED_POSTS, type Post } from "@/lib/blog";
 import { db, dbUrl } from "./db";
 
 const fromRow = (r: Record<string, unknown>): Post => ({
-  slug: String(r.slug), title: String(r.title), excerpt: String(r.excerpt), body: String(r.body),
+  slug: String(r.slug), title: String(r.title), keyword: String(r.keyword ?? ""), excerpt: String(r.excerpt), body: String(r.body),
   tags: String(r.tags || "").split(",").map((x) => x.trim()).filter(Boolean),
   products: String(r.products || "").split(",").map((x) => x.trim()).filter(Boolean),
   cover: String(r.cover || "#B9FF63"), published: !!r.published,
@@ -27,9 +27,9 @@ export async function getPost(slug: string, includeDrafts = false) {
 export async function savePost(p: Omit<Post, "createdAt" | "updatedAt"> & { createdAt?: number }) {
   const sql = await db();
   const created = new Date(p.createdAt ?? Date.now());
-  await sql`insert into posts (slug, title, excerpt, body, tags, products, cover, published, created_at)
-    values (${p.slug}, ${p.title}, ${p.excerpt}, ${p.body}, ${p.tags.join(",")}, ${p.products.join(",")}, ${p.cover}, ${p.published}, ${created})
-    on conflict (slug) do update set title = excluded.title, excerpt = excluded.excerpt, body = excluded.body, tags = excluded.tags,
+  await sql`insert into posts (slug, title, keyword, excerpt, body, tags, products, cover, published, created_at)
+    values (${p.slug}, ${p.title}, ${p.keyword ?? ""}, ${p.excerpt}, ${p.body}, ${p.tags.join(",")}, ${p.products.join(",")}, ${p.cover}, ${p.published}, ${created})
+    on conflict (slug) do update set title = excluded.title, keyword = excluded.keyword, excerpt = excluded.excerpt, body = excluded.body, tags = excluded.tags,
       products = excluded.products, cover = excluded.cover, published = excluded.published, updated_at = now()`;
 }
 
