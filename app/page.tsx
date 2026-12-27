@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { abs, JsonLd, organizationLd, pageMeta, websiteLd } from "@/lib/site";
 import { contentOf, productHref } from "@/lib/content";
 import Link from "next/link";
-import { brandOf, familySoldOut, listed, planKeys, type Product } from "@/lib/catalog";
+import { PRODUCTS, brandOf, familySoldOut, listed, planKeys, soldOut, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
@@ -17,6 +17,8 @@ import { BrandDrop } from "@/components/brand-drop";
 import { AiJobs } from "@/components/ai-jobs";
 import { HeroWall } from "@/components/hero-wall";
 import { ProductGrid } from "@/components/product-card";
+import { FlashDeals } from "@/components/flash-deals";
+import { dealItem, type DealItem } from "@/lib/deals";
 import { ProductLogo } from "@/components/ui";
 import { untimed } from "@/lib/terms";
 import { cardPrice } from "@/lib/versions";
@@ -50,6 +52,8 @@ export default async function Home() {
   });
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
   const jobs = aiJobs(open);
+  // Products on a flash deal right now (set in /admin/deals), the one ending first leading.
+  const deals = PRODUCTS.filter((p) => p.deal && !soldOut(p)).map((p) => dealItem(p, productHref(p))).filter((x): x is DealItem => !!x).sort((a, b) => a.ends - b.ends);
   const reviews = await recentReviews();
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = [organizationLd(), websiteLd(),
@@ -59,7 +63,8 @@ export default async function Home() {
       <JsonLd nodes={ld} />
       <HeroWall slides={heroSlides([...new Set([...top, ...titled])])} />
       <div className="wrap">
-        <section className="sec sec-first" aria-labelledby="cat-h">
+        {deals.length > 0 && <FlashDeals items={deals} />}
+        <section className={`sec ${deals.length ? "" : "sec-first"}`} aria-labelledby="cat-h">
           <div className="sec-h"><h2 id="cat-h">دنبال چه سرویسی هستید؟</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
           <ul className={`cats ${cats.length % 2 ? "cats-odd" : ""}`}>{cats.map((c) => (
             <li key={c.key}><Link href={shelfHref(c.key)}>

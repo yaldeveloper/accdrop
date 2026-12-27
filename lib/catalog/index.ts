@@ -89,8 +89,25 @@ export function extrasLabel(sel: Selection) {
 }
 
 export function priceOf(sel: Selection): { price: number; was?: number } {
-  return { price: productById(sel.id).plans[sel.plan]?.[sel.type] ?? 0 };
+  const p = productById(sel.id);
+  return { price: p.plans[sel.plan]?.[sel.type] ?? 0, was: p.deal?.was[sel.plan]?.[sel.type] };
 }
+
+/** Toman price after a flash deal of `off` percent, rounded to 1,000 Toman. */
+export const dealPrice = (price: number, off: number) => Math.round((price * (100 - off)) / 100 / 1000) * 1000;
+/** Whether this option is sold at a flash deal price right now. */
+export const onDeal = (sel: Pick<Selection, "id" | "plan" | "type">) => productById(sel.id).deal?.was[sel.plan]?.[sel.type] !== undefined;
+/** The part of a cart that a discount code or the reseller rate applies to: flash deal lines already carry their discount. */
+export const codeBase = (lines: (Pick<Selection, "id" | "plan" | "type"> & { price: number })[]) =>
+  lines.reduce((s, l) => s + (onDeal(l) ? 0 : l.price), 0);
+/** The product at its regular prices, without its flash deal (for the admin product form, so a deal price is never saved). */
+export const withoutDeal = (p: Product): Product => {
+  if (!p.deal) return p;
+  const { deal, ...rest } = p;
+  const plans = structuredClone(p.plans);
+  for (const [k, o] of Object.entries(deal.was)) for (const [t, v] of Object.entries(o)) if (plans[k]) plans[k][t as DeliveryType] = v;
+  return { ...rest, plans };
+};
 
 /** Title and one-line detail of a delivery method, as this product names it. */
 export const deliveryOf = (p: Product | undefined, t: DeliveryType) => ({ ...DELIVERY[t], ...p?.types?.[t] });

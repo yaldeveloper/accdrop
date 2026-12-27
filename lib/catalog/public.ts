@@ -5,7 +5,7 @@ import type { Product } from "./types";
 
 const PUBLIC_FIELDS = [
   "id", "name", "maker", "category", "kind", "axis", "labels", "monogram", "etaMinutes", "description", "use", "plans", "includes",
-  "hidden", "badge", "bulk", "ip", "color", "family", "tier", "types", "deliver", "howTo", "warranty", "source", "ask", "out",
+  "hidden", "badge", "bulk", "ip", "color", "family", "tier", "types", "deliver", "howTo", "warranty", "source", "ask", "out", "deal",
 ] as const satisfies readonly (keyof Product)[];
 
 /** The finished catalogue for the browser: Toman prices and stock, and the page copy that differs from the code's. */

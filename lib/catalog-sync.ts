@@ -5,7 +5,7 @@
 // Admin edits are three-way merged with the code: a saved edit remembers what the code said when it was saved (`base`).
 // When a later deploy changes that same field in code, the code wins, so new versions, options and prices that ship in
 // code are never hidden by an old edit. Fields the code did not touch keep the admin's value.
-import { ALL_PRODUCTS, PRODUCTS, planAt, type DeliveryType, type Product } from "./catalog";
+import { ALL_PRODUCTS, PRODUCTS, dealPrice, planAt, type DeliveryType, type Product } from "./catalog";
 import { CODE_PRODUCTS } from "./catalog/source";
 import { publicProduct, stubProduct, type PublicCatalog } from "./catalog/public";
 import { CONTENT, type ProductContent } from "./content";
@@ -134,6 +134,33 @@ function merged(cur: Product, code: Product, x: CatalogPatch): Product {
   return next;
 }
 
+/** A flash deal as the admin saved it (table flash_deals). Times are ms since epoch. */
+export type FlashDeal = { id: number; productId: string; plan: string | null; off: number; starts: number; ends: number };
+
+/** The deals running at `now`, at most one per product (the one that ends first). */
+export const runningDeals = (deals: FlashDeal[], now = Date.now()) =>
+  deals.filter((d) => d.starts <= now && now < d.ends).sort((a, b) => a.ends - b.ends)
+    .filter((d, i, all) => all.findIndex((x) => x.productId === d.productId) === i);
+
+/** Puts a running deal's prices on the product. Options out of stock keep their price; a deal on an option the product no
+ *  longer has does nothing. */
+function withDeal(p: Product, d: FlashDeal | undefined): Product {
+  if (!d) return p;
+  const was: NonNullable<Product["deal"]>["was"] = {};
+  const plans = structuredClone(p.plans);
+  for (const [k, o] of Object.entries(plans)) {
+    if (d.plan && d.plan !== k) continue;
+    for (const [t, v] of Object.entries(o ?? {})) {
+      const price = dealPrice(v as number, d.off);
+      if (!(price > 0 && price < (v as number))) continue;
+      (was[k] ??= {})[t as DeliveryType] = v as number;
+      o[t as DeliveryType] = price;
+    }
+  }
+  if (!Object.keys(was).length) return p;
+  return { ...p, plans, deal: { id: d.id, off: d.off, ends: d.ends, ...(d.plan ? { plan: d.plan } : {}), was } };
+}
+
 /** Supplier-state key of an option the admin linked to a supplier product (see Product.links): «plan~type». */
 export const linkKey = (slot: string) => slot.replace("|", "~");
 
@@ -147,8 +174,9 @@ function withStockOut(p: Product, s: SupplyState[string] | undefined): Product {
 
 /** Rebuilds PRODUCTS and CONTENT in place from the code defaults, the supplier sync and admin patches. `rate` (live
  *  Toman per USDT) reprices products that have `usdt` prices; an admin price edit still wins. Cheap to call repeatedly. */
-export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplyState = {}) {
-  const key = JSON.stringify(patches) + "|" + rate + "|" + JSON.stringify(supply);
+export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplyState = {}, deals: FlashDeal[] = []) {
+  const live = runningDeals(deals);
+  const key = JSON.stringify(patches) + "|" + rate + "|" + JSON.stringify(supply) + "|" + JSON.stringify(live);
   if (key === applied) return;
   applied = key;
   last = { rate, supply };
@@ -165,6 +193,8 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
     if (!p.name || !p.plans || !p.category) continue;
     next.push(withStockOut({ maker: "", monogram: p.name.slice(0, 2).toUpperCase(), etaMinutes: 15, description: "", use: "", includes: [], ...p, id: x.id } as Product, supply[x.id]));
   }
+  const dealOf = new Map(live.map((d) => [d.productId, d]));
+  for (const [i, p] of next.entries()) if (!p.hidden) next[i] = withDeal(p, dealOf.get(p.id));
   ALL_PRODUCTS.splice(0, ALL_PRODUCTS.length, ...next);
   PRODUCTS.splice(0, PRODUCTS.length, ...next.filter((p) => !p.hidden));
   for (const k of Object.keys(CONTENT)) if (!BASE_CONTENT[k]) delete CONTENT[k];

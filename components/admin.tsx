@@ -25,6 +25,7 @@ const NAV = [
   ["/admin/resellers", "نماینده‌ها"],
   ["/admin/users", "کاربران"],
   ["/admin/discounts", "کد تخفیف"],
+  ["/admin/deals", "تخفیف لحظه‌ای"],
   ["/admin/referrals", "دعوت دوستان"],
 ] as const;
 

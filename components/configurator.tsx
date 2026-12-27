@@ -12,6 +12,7 @@ import { itemOf, track } from "@/lib/analytics";
 import { Icon } from "./brand";
 import { openChat } from "./chat";
 import { Price } from "./ui";
+import { DealNote } from "./flash-deals";
 import { lineKey, useStore } from "./store";
 
 /** The choice carried to a sibling version's page, so opening it doesn't reset what was picked. */
@@ -156,6 +157,7 @@ export function Configurator({ product }: { product: Product }) {
           </div>
         ) : (
           <div className="cf-buy" ref={cta}>
+            {seats === 1 && <DealNote p={p} plan={sel.plan} type={sel.type} />}
             <div className="cf-p"><span>قیمت نهایی</span><Price value={price} /></div>
             <button type="button" className="btn btn-main btn-block" onClick={buy} data-busy={going} disabled={going}>خرید و ادامه پرداخت</button>
             <button type="button" className="btn btn-line btn-block" onClick={add}>افزودن به سبد خرید</button>

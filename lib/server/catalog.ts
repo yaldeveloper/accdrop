@@ -1,9 +1,9 @@
 import { request } from "node:http";
-import { applyCatalog, type CatalogPatch, type SupplyState } from "@/lib/catalog-sync";
+import { applyCatalog, type CatalogPatch, type FlashDeal, type SupplyState } from "@/lib/catalog-sync";
 import { rateStale, usdtRate } from "./crypto";
 import { db, dbUrl } from "./db";
 
-type Cached = { at: number; data: CatalogPatch[]; supply: SupplyState; lastRun: number };
+type Cached = { at: number; data: CatalogPatch[]; supply: SupplyState; lastRun: number; deals: FlashDeal[] };
 const g = globalThis as unknown as { __acc_cat?: Cached; __acc_sync_kick?: number };
 const TTL = 15_000;
 
@@ -43,20 +43,22 @@ export async function loadCatalog(fresh = false, { live = false }: { live?: bool
   rate = await usdtRate({ network: live }).then((r) => r.rate).catch(() => rate);
   if (!dbUrl()) { applyCatalog([], rate); return []; }
   const c = g.__acc_cat;
-  if (!fresh && c && Date.now() - c.at < TTL) { supply = c.supply; applyCatalog(c.data, rate, supply); return c.data; }
+  // Deals are kept with their times and filtered on every call, so one ends on the second even from the cache.
+  if (!fresh && c && Date.now() - c.at < TTL) { supply = c.supply; applyCatalog(c.data, rate, supply, c.deals); return c.data; }
   try {
     const sql = await db();
     const { supplyState } = await import("./sync");
-    const [rows, s] = await Promise.all([sql`select id, data from products order by updated_at`, supplyState().catch(() => ({ state: c?.supply ?? {}, lastRun: Date.now() }))]);
+    const [rows, s, deals] = await Promise.all([sql`select id, data from products order by updated_at`, supplyState().catch(() => ({ state: c?.supply ?? {}, lastRun: Date.now() })),
+      loadDeals().catch(() => c?.deals ?? [])]);
     const data = rows.map((r) => ({ id: r.id as string, ...(r.data as Omit<CatalogPatch, "id">) }));
-    g.__acc_cat = { at: Date.now(), data, supply: s.state, lastRun: s.lastRun };
+    g.__acc_cat = { at: Date.now(), data, supply: s.state, lastRun: s.lastRun, deals };
     supply = s.state;
-    applyCatalog(data, rate, supply);
+    applyCatalog(data, rate, supply, deals);
     try { kickSync(s.lastRun); } catch (e) { console.error("sync kick", e); }
     return data;
   } catch {
     supply = c?.supply ?? {};
-    applyCatalog(c?.data ?? [], rate, supply);
+    applyCatalog(c?.data ?? [], rate, supply, c?.deals ?? []);
     return c?.data ?? [];
   }
 }
@@ -73,4 +75,12 @@ export async function resetProduct(id: string) {
   const sql = await db();
   await sql`delete from products where id = ${id}`;
   return loadCatalog(true);
+}
+
+/** Flash deals that have not ended yet (running or scheduled), from /admin/deals. */
+export async function loadDeals(): Promise<FlashDeal[]> {
+  const sql = await db();
+  const rows = await sql`select id, product_id, plan, off, starts_at, ends_at from flash_deals where active and ends_at > now() order by ends_at`;
+  return rows.map((r) => ({ id: Number(r.id), productId: r.product_id as string, plan: (r.plan as string | null) || null, off: Number(r.off),
+    starts: new Date(r.starts_at).getTime(), ends: new Date(r.ends_at).getTime() }));
 }

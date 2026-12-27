@@ -29,7 +29,11 @@ and no supplier keys. It needs Playwright, which is not a dependency of the site
   from the catalogue. New products need no extra work here.
 - `lib/server/` — Postgres (`db.ts`, tables created on first request), accounts (`auth.ts`), rate limits (`limit.ts`),
   card-to-card (`card.ts`), crypto + live Tether rate (`crypto.ts`), orders and fulfilment (`orders.ts`), suppliers.
-- `/admin` — orders (card-to-card review first), code stock, products, suppliers, users, discounts. Admins are the mobiles
+- `/admin` — orders (card-to-card review first), code stock, products, suppliers, users, discounts.
+  Flash deals (/admin/deals, table `flash_deals`): a percent off one product or one of its options until an end time. While a
+  deal runs the catalogue itself carries the deal price (`Product.deal`, applied in `lib/catalog-sync.ts`), so the home page
+  countdown, product page, cart, checkout, the bot and the order all charge the same; it ends on the second. Discount codes
+  and the reseller rate apply only to lines that are not on a deal. Admins are the mobiles
   in `ADMIN_MOBILES` and sign in with `ADMIN_PASSWORD_HASH` (`npm run hash-password`).
 
 ## Payments and accounts

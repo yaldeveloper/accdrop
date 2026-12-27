@@ -10,7 +10,7 @@
 //
 // Updates arrive by webhook (app/api/telegram/route.ts). Only private chats are served. The admin alerts and backups go to
 // ALERT_TELEGRAM_CHAT and never pass through here.
-import { DELIVERY, etaText, guaranteeOf, isOut, linePrice, listed, minPrice, optionLabel, ownAsk, planKeys, productById, soldOut, variantsOf, type DeliveryType, type Product } from "@/lib/catalog";
+import { DELIVERY, etaText, onDeal, priceOf, guaranteeOf, isOut, linePrice, listed, minPrice, optionLabel, ownAsk, planKeys, productById, soldOut, variantsOf, type DeliveryType, type Product } from "@/lib/catalog";
 import { RESELLER_RATE, STATUS_TITLE, normalizeMobile, normalizeUsername, validMobile, validUsername, type Order } from "@/lib/account";
 import { money, fa } from "@/lib/format";
 import { SHELVES, SHELF_NOUN, shelfOf, shelves, type Shelf } from "@/lib/shelves";
@@ -196,7 +196,7 @@ async function summary(k: Kit, c: Chat): Promise<Screen> {
   const price = linePrice({ id: s.id, plan: s.plan, type: s.type });
   let rate = c.state.discount ? await discountRate(c.state.discount) : 0;
   if (c.mobile && RESELLER_RATE > rate && await isPartner(c.mobile)) rate = RESELLER_RATE;
-  const off = Math.round((price * rate) / 1000) * 1000;
+  const off = onDeal(s) ? 0 : Math.round((price * rate) / 1000) * 1000; // a flash deal price takes no code on top
   const offer = offersOf(p).find((o) => o.type === s.type);
   return {
     html: [
@@ -208,6 +208,7 @@ async function summary(k: Kit, c: Chat): Promise<Screen> {
       s.username ? `آیدی تلگرام: ${esc(s.username)}` : null,
       "",
       off ? `قیمت: ${toman(price)}\n${k.e("tag")} تخفیف: ${toman(off)}` : null,
+      onDeal(s) ? `${k.e("tag")} تخفیف لحظه‌ای ${fa(p.deal!.off)}٪: <s>${toman(priceOf(s).was!)}</s>` : null,
       `${k.e("card")} مبلغ قابل پرداخت: <b>${toman(price - off)}</b>`,
       c.state.discount && !rate ? `\n${k.e("warn")} کد تخفیف «${esc(c.state.discount)}» معتبر نیست.` : null,
     ].filter((x) => x !== null).join("\n"),

@@ -116,6 +116,16 @@ alter table orders add column if not exists pay_method text not null default 'ca
 alter table order_lines add column if not exists seats int not null default 1;
 alter table order_lines add column if not exists ip text;
 alter table order_lines add column if not exists late_alerted_at timestamptz;
+create table if not exists flash_deals (
+  id serial primary key,
+  product_id text not null,
+  plan text,
+  off int not null check (off between 1 and 90),
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
 create table if not exists products (
   id text primary key,
   data jsonb not null,

@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { DELIVERY, STATIC_IP, maxUnits, linePrice, productById, PRODUCTS, sellable, type DeliveryType, validOwn } from "@/lib/catalog";
+import { DELIVERY, STATIC_IP, codeBase, maxUnits, linePrice, productById, PRODUCTS, sellable, type DeliveryType, validOwn } from "@/lib/catalog";
 import { loadCatalog } from "./catalog";
 import { RESELLER_RATE, cancelable, normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
 import { db } from "./db";
@@ -102,7 +102,8 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
   // An approved reseller pays the partner price; a discount code is used instead only when it takes off more.
   if (RESELLER_RATE > rate && await isPartner(mobile)) { rate = RESELLER_RATE; code = null; }
   const subtotal = priced.lines.reduce((s, l) => s + l.price, 0);
-  const discount = Math.round((subtotal * rate) / 1000) * 1000;
+  // Lines on a flash deal already carry their discount: a code or the partner rate applies to the rest of the cart.
+  const discount = Math.round((codeBase(priced.lines) * rate) / 1000) * 1000;
   const total = subtotal - discount;
   // The price moved between opening checkout and this request: nothing is ordered until the customer sees the new one.
   if (opts.expect !== undefined && opts.expect !== total) return { error: "price_changed", prices: priced.lines.map((l) => l.price), rate };

@@ -76,7 +76,14 @@ export type Product = {
   /** Supplier products the admin linked to options that no supplier fills automatically (delivered by hand or on the
    *  customer's own account), keyed «plan|type». Their stock follows the supplier: out there means «ناموجود» here. */
   links?: Record<string, { src: "kp" | "irm" | "lf"; id: string }>;
+  /** A flash deal running now (set from /admin/deals, never in code): `plans` already hold the deal prices and `was` the
+   *  prices before it, for the options on the deal. Gone from the catalogue once it ends. */
+  deal?: Deal;
 };
+
+/** A time-limited discount on one product: every option, or one option (`plan`). `off` is the percent taken off, `ends` the
+ *  moment it stops (ms since epoch). */
+export type Deal = { id: number; off: number; ends: number; plan?: string; was: Record<string, Partial<Record<DeliveryType, number>>> };
 
 export const CATEGORIES: Record<"all" | Category, string> = {
   all: "همه",

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { STATIC_IP, deliveryOf, extrasLabel, ipPrice, ownAsk, productById, validOwn, type Product, type Selection } from "@/lib/catalog";
+import { STATIC_IP, codeBase, deliveryOf, extrasLabel, ipPrice, ownAsk, productById, validOwn, type Product, type Selection } from "@/lib/catalog";
 import { RESELLER_RATE, emailTypo, normalizeUsername, validEmail, validUsername } from "@/lib/account";
 import { itemOf, track } from "@/lib/analytics";
 import { cleanLegal, type LegalInfo, type PayMethod } from "@/lib/billing";
@@ -112,7 +112,8 @@ export default function CheckoutPage() {
   // Same rule as the server: an approved reseller's partner price, unless the entered code takes off more.
   const partner = reseller?.status === "approved" && RESELLER_RATE > (applied?.rate ?? 0);
   const rate = partner ? RESELLER_RATE : applied?.rate ?? 0;
-  const discount = Math.round((subtotal * rate) / 1000) * 1000;
+  // Flash deal lines already carry their discount (same rule as the server).
+  const discount = Math.round((codeBase(rows.map(({ l }, n) => ({ ...l, price: priceAt(n) }))) * rate) / 1000) * 1000;
   const total = subtotal - discount;
 
   const items = () => rows.map(({ l }, n) => itemOf({ ...l, price: priceAt(n) }));

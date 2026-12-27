@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache";
-import { ALL_PRODUCTS } from "@/lib/catalog";
+import { ALL_PRODUCTS, withoutDeal } from "@/lib/catalog";
 import { CONTENT } from "@/lib/content";
 import { loadCatalog, saveProduct } from "@/lib/server/catalog";
 import { cleanPatch } from "@/lib/server/product-input";
@@ -17,7 +17,7 @@ const supplierList = async () => {
 
 const snapshot = async (fresh = false) => {
   const patches = await loadCatalog(fresh);
-  return { products: ALL_PRODUCTS, content: CONTENT, edited: patches.map((x) => x.id), added: patches.filter((x) => x.isNew).map((x) => x.id),
+  return { products: ALL_PRODUCTS.map(withoutDeal), content: CONTENT, edited: patches.map((x) => x.id), added: patches.filter((x) => x.isNew).map((x) => x.id),
     suppliers: await supplierList().catch(() => []) };
 };
 
