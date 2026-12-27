@@ -71,7 +71,7 @@ const list: Product[] = [
     includes: ["ظرفیت X20 از Gemini Ultra", "Antigravity", "روی ایمیل شما"] },
 
   // ----- AI tools -----
-  { id: "perplexity", name: "Perplexity Pro", maker: "Perplexity", category: "ai", monogram: "PX", etaMinutes: 60, warranty: "گارانتی فعال‌سازی",
+  { id: "perplexity", tier: "Pro ماهانه", name: "Perplexity Pro", maker: "Perplexity", category: "ai", monogram: "PX", etaMinutes: 60, warranty: "گارانتی فعال‌سازی",
     description: "جست‌وجوی هوش مصنوعی با منبع، یک ماه", use: "تحقیق سریع با منبع",
     plans: { "1": { code: 0 } }, usdt: { "1": 12.9 }, kp: { "1": kp(16, 9.1) },
     deliver: "کد فعال‌سازی Perplexity Pro " + WAIT, howTo: "کد را در perplexity.ai روی حساب خود وارد کنید.",
@@ -153,7 +153,7 @@ const GOT: Record<string, [string, string]> = {
   "chatgpt-go": ["کد فعال‌سازی", "کد را روی حساب ChatGPT خود وارد می‌کنید"],
   gemini: ["لینک فعال‌سازی", "لینک را روی حساب گوگل خود فعال می‌کنید"],
   "gemini-pro": ["اکانت آماده", "ایمیل و رمز اکانت Gemini Pro در صفحه سفارش"],
-  perplexity: ["کد فعال‌سازی", "کد را روی حساب Perplexity خود وارد می‌کنید"],
+  perplexity: ["کد یک‌ماهه", "کد را روی حساب Perplexity خود وارد می‌کنید"],
   notion: ["لینک فعال‌سازی", "لینک را با حساب Notion خود باز می‌کنید"],
   gamma: ["اکانت یا کد فعال‌سازی", "اطلاعات ورود یا کد، طبق راهنمای تحویل"],
   capcut: ["اکانت آماده", "ایمیل و رمز یک اکانت CapCut Pro"],

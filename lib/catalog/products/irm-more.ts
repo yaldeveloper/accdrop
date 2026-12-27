@@ -55,7 +55,7 @@ export const IRM_MORE: Product[] = [
     links: { "12|own": { src: "irm", id: "5158" } },
     ask: { label: "ایمیل و رمز اکانت Perplexity", placeholder: "you@gmail.com:رمز", hint: "ایمیل و رمز را با فاصله یا دونقطه بنویسید. بعد از فعال‌سازی رمز را تغییر دهید.",
       pattern: "^[^\\s:|]+@[^\\s:|]+\\.[^\\s:|]+\\s*[\\s:|]\\s*\\S+.*$", short: "ایمیل و رمز", password: true },
-    types: { own: { title: "روی حساب شما", detail: "کد یک‌ساله روی حساب Perplexity شما فعال می‌شود" } },
+    types: { own: { title: "یک‌ساله روی حساب شما", detail: "کد یک‌ساله روی حساب Perplexity شما فعال می‌شود" } },
     deliver: "Perplexity Pro یک‌ساله روی حساب شما فعال می‌شود؛ " + HAND, howTo: "بعد از فعال‌سازی وارد perplexity.ai شوید و رمز را عوض کنید.",
     includes: ["۱۲ ماه Perplexity Pro", "روی حساب خود شما", "ارزان‌تر از ماهانه"] },
 
