@@ -71,7 +71,7 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
           ) : (
             <>
               <h1>اشتراک‌های<br />پرمیوم</h1>
-              <p className="hw-sl">آسان، سریع، مطمئن</p>
+              <p className="hw-sl">بی‌دردسر، بی‌ابهام، به‌صرفه</p>
               <p>از ChatGPT تا اسپاتیفای، با تومان و بدون کارت ارزی</p>
               <Link className="btn" href="/services">انتخاب سرویس<Icon id="left" /></Link>
               <ul className="hw-ok">
