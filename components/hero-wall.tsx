@@ -70,8 +70,9 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
             </>
           ) : (
             <>
-              <h1>اشتراک جهانی،<br />پرداخت ایرانی</h1>
-              <p>از ChatGPT و Gemini تا اسپاتیفای، بدون کارت ارزی</p>
+              <h1>اشتراک‌های<br />پرمیوم</h1>
+              <p className="hw-sl">آسان، سریع، مطمئن</p>
+              <p>از ChatGPT تا اسپاتیفای، با تومان و بدون کارت ارزی</p>
               <Link className="btn" href="/services">انتخاب سرویس<Icon id="left" /></Link>
               <ul className="hw-ok">
                 <li><Icon id="card" />کارت به کارت با هر بانکی</li>
