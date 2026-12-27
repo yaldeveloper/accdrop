@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ALL_PRODUCTS } from "@/lib/catalog";
+import { ALL_PRODUCTS, PRODUCTS } from "@/lib/catalog";
 import type { Post } from "@/lib/blog";
+import { seoChecks, seoScore, sitePaths } from "@/lib/blog-seo";
+import { CONTENT } from "@/lib/content";
+import { SHELF_PAGES } from "@/lib/shelf-pages";
 import { faDate } from "@/lib/format";
 import { api } from "./account";
 import { BrandLogo } from "./brand";
@@ -24,7 +27,7 @@ export function AdminBlog() {
           <Link key={p.slug} href={`/admin/blog/${p.slug}`} className={`ap-row ${p.published ? "" : "adm-off"}`}>
             <span className="ap-logo" style={{ background: p.cover }} />
             <span className="ap-n"><b>{p.title}</b><small className="muted">{p.tags.join(" • ") || "بدون برچسب"}</small></span>
-            <span className="ap-tags">{!p.published && <i className="ap-tag warn">پیش‌نویس</i>}</span>
+            <span className="ap-tags">{!p.published && <i className="ap-tag warn">پیش‌نویس</i>}<ScoreTag p={p} /></span>
             <span className="ap-p">{faDate(p.createdAt, false)}</span>
             <span />
           </Link>
@@ -34,7 +37,29 @@ export function AdminBlog() {
   );
 }
 
-const EMPTY = { slug: "", title: "", excerpt: "", body: "## عنوان بخش\nمتن…", tags: "", products: [] as string[], cover: "#B9FF63", published: false };
+/** The post's SEO score as a small tag in the list. */
+function ScoreTag({ p }: { p: Post }) {
+  const n = seoScore(seoChecks(p));
+  return <i className={`ap-tag ${n >= 80 ? "lime" : n < 60 ? "warn" : ""}`} title="امتیاز سئو">سئو {n.toLocaleString("fa-IR")}</i>;
+}
+
+/** Live SEO checklist beside the editor. */
+function SeoPanel({ d, slugs }: { d: Parameters<typeof seoChecks>[0]; slugs: string[] }) {
+  const site = sitePaths(PRODUCTS.map((p) => CONTENT[p.id]?.slug).filter(Boolean), Object.keys(SHELF_PAGES), slugs);
+  const checks = seoChecks(d, site), score = seoScore(checks);
+  return (
+    <div className="ap-pub ab-seo">
+      <b style={{ fontSize: 14, fontWeight: 500 }}>سئو: {score.toLocaleString("fa-IR")} از ۱۰۰</b>
+      <meter min={0} max={100} low={60} high={80} optimum={100} value={score} style={{ width: "100%" }} />
+      <ul style={{ display: "grid", gap: 6, fontSize: 13 }}>{checks.map((c) => (
+        <li key={c.label} style={{ color: c.ok ? undefined : "#8F5200" }} title={c.hint}>{c.ok ? "✓" : "✗"} {c.label}{!c.ok && c.hint && <small className="muted" style={{ display: "block" }}>{c.hint}</small>}</li>
+      ))}</ul>
+      <small className="muted">راهنمای کامل در docs/seo/content-plan.md</small>
+    </div>
+  );
+}
+
+const EMPTY = { slug: "", title: "", keyword: "", excerpt: "", body: "## عنوان بخش\nمتن…", tags: "", products: [] as string[], cover: "#B9FF63", published: false };
 
 export function AdminPost({ slug }: { slug: string }) {
   const isNew = slug === "new";
@@ -42,11 +67,13 @@ export function AdminPost({ slug }: { slug: string }) {
   const { notify } = useStore();
   const [d, setD] = useState<typeof EMPTY & { createdAt?: number } | null>(isNew ? EMPTY : null);
   const [err, setErr] = useState("");
+  const [slugs, setSlugs] = useState<string[]>([]);
   useEffect(() => {
-    if (isNew) return;
     api<{ posts: Post[] }>("/api/admin/posts").then((r) => {
+      setSlugs((r.posts ?? []).filter((x) => x.published).map((x) => x.slug));
+      if (isNew) return;
       const p = r.posts?.find((x) => x.slug === slug);
-      if (p) setD({ ...p, tags: p.tags.join("، ") });
+      if (p) setD({ ...p, keyword: p.keyword ?? "", tags: p.tags.join("، ") });
     });
   }, [isNew, slug]);
   if (!d) return <p className="muted">…</p>;
@@ -75,8 +102,9 @@ export function AdminPost({ slug }: { slug: string }) {
               <label className="ap-f"><span>آدرس (انگلیسی)</span><input className="adm-in ltr" value={d.slug} disabled={!isNew} placeholder="chatgpt-guide" onChange={(e) => set({ slug: e.target.value })} /></label>
               <label className="ap-f"><span>برچسب‌ها (با ویرگول)</span><input className="adm-in" value={d.tags} onChange={(e) => set({ tags: e.target.value })} /></label>
             </div>
+            <label className="ap-f"><span>کلیدواژه اصلی (عبارتی که در گوگل جست‌وجو می‌شود)</span><input className="adm-in" value={d.keyword} placeholder="خرید اسپاتیفای پرمیوم" onChange={(e) => set({ keyword: e.target.value })} /></label>
             <label className="ap-f"><span>خلاصه (زیر عنوان و در گوگل)</span><textarea rows={2} value={d.excerpt} onChange={(e) => set({ excerpt: e.target.value })} /></label>
-            <label className="ap-f"><span>متن: «## » برای تیتر، «- » برای فهرست، «{">"} » برای نکته، **پررنگ** و [متن](/لینک)</span><textarea rows={22} value={d.body} onChange={(e) => set({ body: e.target.value })} className="ab-body" /></label>
+            <label className="ap-f"><span>متن: «## » برای تیتر، «### » برای زیرتیتر و سؤال‌های بخش «## سؤال‌های رایج»، «- » برای فهرست، «{">"} » برای نکته، **پررنگ** و [متن](/لینک)</span><textarea rows={22} value={d.body} onChange={(e) => set({ body: e.target.value })} className="ab-body" /></label>
           </section>
         </div>
         <aside className="ap-side">
@@ -87,6 +115,7 @@ export function AdminPost({ slug }: { slug: string }) {
             <button className="btn btn-paper btn-block" onClick={save}>ذخیره</button>
             {!isNew && <button className="link adm-danger" onClick={remove}>حذف</button>}
           </div>
+          <SeoPanel d={{ ...d, tags: d.tags.split(/[،,]/).map((x) => x.trim()).filter(Boolean) }} slugs={[...slugs, d.slug]} />
           <div className="ap-pub">
             <b style={{ fontSize: 14, fontWeight: 500 }}>سرویس‌های مرتبط</b>
             <div className="ab-prods">{ALL_PRODUCTS.map((p) => (

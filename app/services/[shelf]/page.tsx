@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { brandOf, familySoldOut, listed, minPrice, soldOut } from "@/lib/catalog";
+import { ALL_PRODUCTS, brandOf, familySoldOut, listed, minPrice, soldOut } from "@/lib/catalog";
 import { contentOf, productHref } from "@/lib/content";
 import { fa, money } from "@/lib/format";
 import { SHELF_PAGES } from "@/lib/shelf-pages";
@@ -10,6 +10,8 @@ import { shelfOf, shelves, SHELVES, type Shelf } from "@/lib/shelves";
 import { abs, breadcrumbLd, JsonLd, ORG_ID, pageMeta, WEBSITE_ID } from "@/lib/site";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
+import { allPosts } from "@/lib/server/blog";
+import { PostCard } from "@/components/post-card";
 import { ServiceBrowser, ServiceBrowserShell } from "@/components/browser";
 import { Crumbs } from "@/components/ui";
 
@@ -52,6 +54,8 @@ export default async function ShelfPage({ params }: { params: Promise<{ shelf: s
   if (!x) notFound();
   const popular = await popularIds();
   const items = itemsOf(x.shelf), path = `/services/${x.shelf}`;
+  // Buying guides about this category's products: the category page links down to them, and they link back up.
+  const guides = (await allPosts()).filter((g) => g.products.some((id) => { const p = ALL_PRODUCTS.find((x) => x.id === id); return !!p && shelfOf(p) === x.shelf; })).slice(0, 3);
   const others = shelves().filter((s) => s.key !== x.shelf && SHELF_PAGES[s.key]);
   return (
     <main className="wrap cat-pg">
@@ -66,6 +70,12 @@ export default async function ShelfPage({ params }: { params: Promise<{ shelf: s
         <p>{x.page.intro}</p>
       </header>
       <Suspense fallback={<ServiceBrowserShell popular={popular} shelf={x.shelf} />}><ServiceBrowser popular={popular} shelf={x.shelf} /></Suspense>
+      {guides.length > 0 && (
+        <section className="sec" aria-labelledby="s-guides">
+          <div className="sec-h"><h2 id="s-guides">راهنمای خرید</h2><Link className="more" href="/blog">همه مطالب</Link></div>
+          <ul className="bl-g">{guides.map((g) => <li key={g.slug}><PostCard p={g} /></li>)}</ul>
+        </section>
+      )}
       {others.length > 0 && (
         <nav className="sec" aria-labelledby="s-oth">
           <div className="sec-h"><h2 id="s-oth">دسته‌بندی‌های دیگر</h2></div>

@@ -14,7 +14,7 @@ export const POST = route(async (req: Request) => withAdmin(async () => {
   if (!title) return fail("bad_title");
   const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 12) : []);
   await savePost({
-    slug, title, excerpt: String(b.excerpt ?? "").slice(0, 400), body: String(b.body ?? "").slice(0, 60000),
+    slug, title, keyword: String(b.keyword ?? "").trim().slice(0, 120), excerpt: String(b.excerpt ?? "").slice(0, 400), body: String(b.body ?? "").slice(0, 60000),
     tags: list(b.tags), products: list(b.products), cover: /^#[0-9a-fA-F]{6}$/.test(String(b.cover)) ? String(b.cover) : "#B9FF63",
     published: !!b.published, createdAt: Number(b.createdAt) || undefined,
   });
