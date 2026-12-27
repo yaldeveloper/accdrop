@@ -6,7 +6,7 @@ import { fa, money } from "@/lib/format";
 import { api } from "./account";
 import { useStore } from "./store";
 
-type Opt = { key: string; label: string; prices: { type: DeliveryType; price: number; out: boolean }[] };
+type Opt = { key: string; label: string; prices: { type: DeliveryType; price: number; out: boolean; cost: number | null }[] };
 type Deal = { id: number; productId: string; name: string; plan: string | null; planLabel: string | null; off: number; starts: number; ends: number; active: boolean };
 type Data = { now: number; deals: Deal[]; products: { id: string; name: string; plans: Opt[] }[] };
 
@@ -14,6 +14,7 @@ const HOURS = [1, 3, 6, 12, 24, 48, 72, 168];
 const ERR: Record<string, string> = {
   bad_product: "محصول یا گزینه را انتخاب کنید.",
   bad_percent: "درصد باید بین ۱ تا ۹۰ باشد و قیمت را واقعاً کم کند.",
+  below_cost: "قیمت تخفیف یک یا چند گزینه زیر قیمت تأمین‌کننده می‌رود. درصد را کمتر کنید یا فقط گزینه‌ای را انتخاب کنید که جا دارد.",
   bad_time: "زمان شروع نباید گذشته باشد و تخفیف حداکثر ۱۴ روز طول می‌کشد.",
 };
 const when = (t: number) => new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(t);
@@ -69,17 +70,20 @@ export function AdminDeals() {
         <div className="fld"><label htmlFor="fd-s">شروع (خالی یعنی همین حالا)</label><input id="fd-s" type="datetime-local" className="ltr" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></div>
         {preview.length > 0 && off >= 1 && off <= 90 && (
           <div className="rs-table" role="table" aria-label="پیش‌نمایش قیمت">
-            <div className="rs-tr rs-th" role="row"><span>گزینه</span><span>قیمت فعلی</span><span>قیمت تخفیف</span><span /></div>
+            <div className="rs-tr rs-th" role="row"><span>گزینه</span><span>قیمت فعلی</span><span>قیمت تخفیف</span><span>سود بعد از تخفیف</span></div>
             {preview.flatMap((o) => o.prices.map((x) => (
               <div className={`rs-tr ${x.out ? "adm-off" : ""}`} role="row" key={`${o.key}|${x.type}`}>
                 <span>{o.label} · {DELIVERY[x.type].title}{x.out ? " (ناموجود)" : ""}</span>
-                <span className="num">{money(x.price)}</span><span className="num">{money(dealPrice(x.price, off))}</span><span className="num">−{money(x.price - dealPrice(x.price, off))}</span>
+                <span className="num">{money(x.price)}</span><span className="num">{money(dealPrice(x.price, off))}</span>
+                <span className="num" style={x.cost !== null && dealPrice(x.price, off) < x.cost ? { color: "var(--bad)", fontWeight: 700 } : undefined}>
+                  {x.cost === null ? "هزینه نامشخص" : dealPrice(x.price, off) < x.cost ? `زیر هزینه (${money(dealPrice(x.price, off) - x.cost)})` : money(dealPrice(x.price, off) - x.cost)}
+                  {x.cost !== null && <small className="muted"> · حداکثر ٪{fa(Math.max(0, Math.floor(((x.price - x.cost) / x.price) * 100)))}</small>}</span>
               </div>
             )))}
           </div>
         )}
         <button className="btn btn-paper" disabled={busy || !f.productId}>ثبت تخفیف</button>
-        <p className="muted">هر محصول فقط یک تخفیف فعال دارد؛ تخفیف تازه، قبلی را جایگزین می‌کند. قیمت تأمین‌کننده را قبل از ثبت چک کنید.</p>
+        <p className="muted">هر محصول فقط یک تخفیف فعال دارد؛ تخفیف تازه، قبلی را جایگزین می‌کند. تخفیفی که قیمت را زیر هزینه تأمین‌کننده ببرد ثبت نمی‌شود. گزینه‌هایی که دستی تحویل می‌دهید هزینه ثبت‌شده ندارند؛ آن‌ها را خودتان چک کنید.</p>
       </form>
 
       <div className="rs-table" role="table">
