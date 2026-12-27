@@ -31,6 +31,16 @@ export function AdminDeals() {
   const product = d?.products.find((p) => p.id === f.productId);
   const off = digits(f.percent);
   const preview = useMemo(() => (product?.plans ?? []).filter((o) => !f.plan || o.key === f.plan), [product, f.plan]);
+  // «Half the profit»: the largest percent that leaves every chosen option with at least half of its profit over the supplier cost.
+  // One percent per deal, so the option with the thinnest margin decides. Options without a recorded cost don't count.
+  const halfOff = useMemo(() => {
+    const known = preview.flatMap((o) => o.prices).filter((x) => x.cost !== null && !x.out && x.price > x.cost!);
+    if (!known.length) return 0;
+    let pct = Math.floor(Math.min(...known.map((x) => ((x.price - x.cost!) / x.price) * 50)));
+    while (pct > 0 && known.some((x) => x.price - dealPrice(x.price, pct) > (x.price - x.cost!) / 2)) pct--;
+    return pct;
+  }, [preview]);
+  const noCost = preview.some((o) => o.prices.some((x) => x.cost === null));
 
   const send = async (b: object, ok: string) => {
     setBusy(true);
@@ -62,7 +72,10 @@ export function AdminDeals() {
             <option value="">همه گزینه‌ها</option>
             {product.plans.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select></div>}
-        <div className="fld"><label htmlFor="fd-pc">درصد تخفیف</label><input id="fd-pc" className="ltr" inputMode="numeric" value={f.percent} onChange={(e) => setF({ ...f, percent: e.target.value })} /></div>
+        <div className="fld"><label htmlFor="fd-pc">درصد تخفیف</label><input id="fd-pc" className="ltr" inputMode="numeric" value={f.percent} onChange={(e) => setF({ ...f, percent: e.target.value })} />
+          {product && (halfOff > 0
+            ? <p className="muted"><button type="button" className="link" onClick={() => setF({ ...f, percent: String(halfOff) })}>نصف سود: ٪{fa(halfOff)}</button>{noCost ? " (گزینه‌های بدون هزینه ثبت‌شده حساب نشدند)" : ""}</p>
+            : <p className="muted">هزینه تأمین‌کننده این {f.plan ? "گزینه" : "محصول"} ثبت نشده؛ نصف سود را نمی‌شود حساب کرد.</p>)}</div>
         <div className="fld"><label htmlFor="fd-h">مدت</label>
           <select id="fd-h" className="adm-in" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })}>
             {HOURS.map((h) => <option key={h} value={h}>{h < 24 ? `${fa(h)} ساعت` : `${fa(h / 24)} روز`}</option>)}
