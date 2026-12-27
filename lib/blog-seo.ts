@@ -43,6 +43,9 @@ export function relatedPosts(post: Post, all: Post[], n = 3): Post[] {
     .slice(0, n).map((x) => x.p);
 }
 
+/** Persian digits for the checklist labels. */
+const n = (x: number) => x.toLocaleString("fa-IR", { useGrouping: false });
+
 export type Check = { ok: boolean; label: string; hint?: string; weight: number };
 
 /**
@@ -59,14 +62,14 @@ export function seoChecks(p: Pick<Post, "slug" | "title" | "excerpt" | "body" | 
     { weight: 3, ok: !!kw, label: "کلیدواژه اصلی مشخص شده", hint: "عبارتی که مردم در گوگل جست‌وجو می‌کنند، مثلاً «خرید اسپاتیفای پرمیوم»" },
     { weight: 3, ok: contains(p.title, kw), label: "کلیدواژه در عنوان آمده" },
     { weight: 2, ok: contains(firstPara(p.body), kw) || contains(p.excerpt, kw), label: "کلیدواژه در خلاصه یا پاراگراف اول آمده" },
-    { weight: 2, ok: p.title.length >= 25 && p.title.length <= 65, label: `طول عنوان مناسب است (${p.title.length} از ۲۵ تا ۶۵ حرف)`, hint: "عنوان بلندتر در نتایج گوگل بریده می‌شود" },
-    { weight: 2, ok: p.excerpt.length >= 70 && p.excerpt.length <= 165, label: `طول خلاصه مناسب است (${p.excerpt.length} از ۷۰ تا ۱۶۵ حرف)`, hint: "خلاصه همان متنی است که زیر عنوان در گوگل دیده می‌شود" },
-    { weight: 3, ok: words >= 450, label: `متن کافی است (${words} کلمه، حداقل ۴۵۰)`, hint: "راهنماهای اصلی (ستون هر دسته) بهتر است بالای ۱۰۰۰ کلمه باشند" },
-    { weight: 1, ok: heads >= 3, label: `حداقل سه تیتر «## » دارد (${heads})` },
-    { weight: 3, ok: links.length >= 3, label: `حداقل سه لینک داخلی دارد (${links.length})`, hint: "به صفحه محصول، دسته‌بندی یا مطلب دیگر لینک بدهید: [متن](/spotify-premium)" },
+    { weight: 2, ok: p.title.length >= 25 && p.title.length <= 65, label: `طول عنوان مناسب است (${n(p.title.length)} از ۲۵ تا ۶۵ حرف)`, hint: "عنوان بلندتر در نتایج گوگل بریده می‌شود" },
+    { weight: 2, ok: p.excerpt.length >= 70 && p.excerpt.length <= 165, label: `طول خلاصه مناسب است (${n(p.excerpt.length)} از ۷۰ تا ۱۶۵ حرف)`, hint: "خلاصه همان متنی است که زیر عنوان در گوگل دیده می‌شود" },
+    { weight: 3, ok: words >= 450, label: `متن کافی است (${n(words)} کلمه، حداقل ۴۵۰)`, hint: "راهنماهای اصلی (ستون هر دسته) بهتر است بالای ۱۰۰۰ کلمه باشند" },
+    { weight: 1, ok: heads >= 3, label: `حداقل سه تیتر «## » دارد (${n(heads)})` },
+    { weight: 3, ok: links.length >= 3, label: `حداقل سه لینک داخلی دارد (${n(links.length)})`, hint: "به صفحه محصول، دسته‌بندی یا مطلب دیگر لینک بدهید: [متن](/spotify-premium)" },
     { weight: 2, ok: productLinks.length >= 1, label: "در متن به صفحه محصول لینک داده" },
     { weight: 2, ok: p.products.length >= 1, label: "سرویس مرتبط انتخاب شده", hint: "مطلب زیر صفحه همان محصول هم نمایش داده می‌شود" },
-    { weight: 2, ok: faqs.length >= 3, label: `بخش سؤال‌های رایج با حداقل ۳ سؤال (${faqs.length})`, hint: "«## سؤال‌های رایج» و زیر آن هر سؤال با «### »" },
+    { weight: 2, ok: faqs.length >= 3, label: `بخش سؤال‌های رایج با حداقل ۳ سؤال (${n(faqs.length)})`, hint: "«## سؤال‌های رایج» و زیر آن هر سؤال با «### »" },
     { weight: 1, ok: p.tags.length >= 1 && p.tags.length <= 4, label: "یک تا چهار برچسب دارد" },
     { weight: 1, ok: p.slug.length <= 60 && !/--/.test(p.slug), label: "آدرس کوتاه و تمیز است" },
     ...(site ? [{ weight: 3, ok: !broken.length, label: broken.length ? `لینک خراب: ${broken.join("، ")}` : "لینک خراب ندارد" }] : []),

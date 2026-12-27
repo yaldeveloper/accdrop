@@ -40,7 +40,7 @@ export function AdminBlog() {
 /** The post's SEO score as a small tag in the list. */
 function ScoreTag({ p }: { p: Post }) {
   const n = seoScore(seoChecks(p));
-  return <i className={`ap-tag ${n >= 80 ? "lime" : n < 60 ? "warn" : ""}`} title="امتیاز سئو">سئو {n}</i>;
+  return <i className={`ap-tag ${n >= 80 ? "lime" : n < 60 ? "warn" : ""}`} title="امتیاز سئو">سئو {n.toLocaleString("fa-IR")}</i>;
 }
 
 /** Live SEO checklist beside the editor. */
@@ -49,7 +49,7 @@ function SeoPanel({ d, slugs }: { d: Parameters<typeof seoChecks>[0]; slugs: str
   const checks = seoChecks(d, site), score = seoScore(checks);
   return (
     <div className="ap-pub ab-seo">
-      <b style={{ fontSize: 14, fontWeight: 500 }}>سئو: {score} از ۱۰۰</b>
+      <b style={{ fontSize: 14, fontWeight: 500 }}>سئو: {score.toLocaleString("fa-IR")} از ۱۰۰</b>
       <meter min={0} max={100} low={60} high={80} optimum={100} value={score} style={{ width: "100%" }} />
       <ul style={{ display: "grid", gap: 6, fontSize: 13 }}>{checks.map((c) => (
         <li key={c.label} style={{ color: c.ok ? undefined : "#8F5200" }} title={c.hint}>{c.ok ? "✓" : "✗"} {c.label}{!c.ok && c.hint && <small className="muted" style={{ display: "block" }}>{c.hint}</small>}</li>
