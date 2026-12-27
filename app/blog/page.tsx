@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { allPosts } from "@/lib/server/blog";
-import { PostCard } from "@/components/post-card";
+import { FeaturedPost, PostCard } from "@/components/post-card";
 import { Crumbs, EmptyState } from "@/components/ui";
+import { fa } from "@/lib/format";
 import { abs, breadcrumbLd, JsonLd, ORG_ID, pageMeta, WEBSITE_ID } from "@/lib/site";
 
 export const revalidate = 60;
@@ -12,7 +13,9 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const { tag } = await searchParams;
   const posts = await allPosts();
   const tags = [...new Set(posts.flatMap((p) => p.tags))];
-  const list = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
+  const shown = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
+  // The newest post leads the unfiltered blog, wide; the rest follow in the grid.
+  const lead = !tag && shown.length > 2 ? shown[0] : null, list = lead ? shown.slice(1) : shown;
   return (
     <main className="wrap bl">
       <JsonLd nodes={[
@@ -22,10 +25,12 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
       ]} />
       <header className="band">
         <Crumbs items={[["بلاگ"]]} />
-        <h1>راهنمای خرید و مقایسه</h1><p>مطالبی برای انتخاب آگاهانه سرویس‌های هوش مصنوعی و ابزارهای دیجیتال.</p></header>
+        <h1>راهنمای خرید و مقایسه</h1><p>قبل از خرید هر اشتراک خارجی بخوانید: چه چیزی می‌گیرید، کدام نسخه به کارتان می‌آید و چطور بی‌دردسر فعالش کنید.</p>
+        <small className="bl-count">{fa(posts.length)} راهنما، {fa(tags.length)} موضوع</small></header>
+      {lead && <FeaturedPost p={lead} />}
       {tags.length > 1 && <nav className="chips" aria-label="موضوع‌ها"><Link href="/blog" className={!tag ? "on" : ""} aria-current={!tag ? "page" : undefined}>همه</Link>
         {tags.map((t) => <Link key={t} href={`/blog?tag=${encodeURIComponent(t)}`} className={tag === t ? "on" : ""} aria-current={tag === t ? "page" : undefined}>{t}</Link>)}</nav>}
-      {!list.length ? <EmptyState icon="book" title="مطلبی در این موضوع نیست"><Link className="btn btn-line" href="/blog">همه مطالب</Link></EmptyState>
+      {!shown.length ? <EmptyState icon="book" title="مطلبی در این موضوع نیست"><Link className="btn btn-line" href="/blog">همه مطالب</Link></EmptyState>
         : <ul className="bl-g">{list.map((p) => <li key={p.slug}><PostCard p={p} /></li>)}</ul>}
     </main>
   );
