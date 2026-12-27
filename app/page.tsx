@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import { abs, JsonLd, organizationLd, pageMeta, websiteLd } from "@/lib/site";
 import { contentOf, productHref } from "@/lib/content";
 import Link from "next/link";
-import { brandOf, familySoldOut, kindOf, listed, planKeys, type Product } from "@/lib/catalog";
+import { brandOf, familySoldOut, listed, planKeys, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
 import { heroSlides } from "@/lib/hero";
+import { aiJobs } from "@/lib/ai-jobs";
 import { logoOf } from "@/lib/logos";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { popularIds } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
 import { BrandDrop } from "@/components/brand-drop";
-import { GiftPicker } from "@/components/gift-picker";
+import { AiJobs } from "@/components/ai-jobs";
 import { HeroWall } from "@/components/hero-wall";
 import { ProductGrid } from "@/components/product-card";
 import { ProductLogo } from "@/components/ui";
@@ -48,7 +49,7 @@ export default async function Home() {
     return { ...c, from: items.length ? Math.min(...items.map((p) => cardPrice(p).price)) : null, marks: items.filter((p, i) => logoOf(p) && items.findIndex((x) => logoOf(x) === logoOf(p)) === i).slice(0, 3) };
   });
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
-  const gifts = open.filter((p) => kindOf(p) === "gift");
+  const jobs = aiJobs(open);
   const reviews = await recentReviews();
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = [organizationLd(), websiteLd(),
@@ -78,7 +79,7 @@ export default async function Home() {
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
         </section>
 
-        {gifts.length > 0 && <GiftPicker ids={gifts.map((p) => p.id)} />}
+        {jobs.length > 0 && <AiJobs jobs={jobs} />}
 
       </div>
 
