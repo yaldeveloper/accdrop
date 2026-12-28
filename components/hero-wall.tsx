@@ -31,10 +31,14 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
   useEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches, c = cv.current!;
     const w = wall.current = pixelWall(c, still, () => foot.current?.offsetHeight ?? 0);
-    let width = 0;
-    const ro = new ResizeObserver(() => { if (c.clientWidth !== width) { width = c.clientWidth; w.resize(); } });
+    let width = 0, height = 0;
+    // The text keeps clear of the strip at the bottom, whatever its height; the wall redraws when the hero changes size.
+    const ro = new ResizeObserver(() => {
+      box.current!.style.setProperty("--hw-f", `${foot.current!.offsetHeight}px`);
+      if (c.clientWidth !== width || c.clientHeight !== height) { width = c.clientWidth; height = c.clientHeight; w.resize(); }
+    });
     const io = new IntersectionObserver(([e]) => { w.run(e.isIntersecting); setRest(e.intersectionRatio < 0.4); }, { threshold: [0, 0.4] });
-    ro.observe(c); io.observe(box.current!);
+    ro.observe(c); ro.observe(foot.current!); io.observe(box.current!);
     setAuto(!still);
     return () => { ro.disconnect(); io.disconnect(); w.run(false); };
   }, []);
