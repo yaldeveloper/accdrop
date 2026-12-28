@@ -11,7 +11,7 @@ import { loadCatalog } from "@/lib/server/catalog";
 import { getPost } from "@/lib/server/blog";
 
 const PAGES: Record<string, OgCard> = {
-  home: { kicker: "خرید اشتراک سرویس‌های جهانی با تومان", title: "ChatGPT، Gemini، اسپاتیفای، CapCut و گیفت کارت", sub: "بدون کارت ارزی، با گارانتی" },
+  home: { kicker: "ChatGPT، Gemini، اسپاتیفای، CapCut و گیفت کارت", title: "اشتراک‌های پرمیوم", sub: "بی‌دردسر، بی‌ابهام، به‌صرفه" },
   services: { kicker: "همه سرویس‌ها", title: "خرید اشتراک، اکانت و گیفت کارت با تومان" },
   about: { kicker: "درباره ما", title: "اک‌دراپ، اشتراک سرویس‌های خارجی با پرداخت تومانی" },
   faq: { kicker: "راهنما", title: "سؤالات متداول خرید، پرداخت و تحویل" },
