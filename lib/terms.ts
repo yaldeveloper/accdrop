@@ -23,7 +23,8 @@ export function daysOf(p: Product, plan: string): number | null {
 export function termOf(p: Product, plan: string): string {
   if (untimed(p, plan)) return "";
   const label = p.labels?.[plan];
-  if (label && /روز|دائمی|مادام/.test(label)) return label;
+  // A label that names days, or an amount with no length («اعتبار ۱۰۰ دلاری سرویس»), is the option's own name: its key is not a month count.
+  if (label && (/روز|دائمی|مادام/.test(label) || (/[0-9۰-۹]/.test(label) && !/ماه|سال/.test(label)))) return label;
   return isSub(p) && Number(plan) > 0 ? duration(plan) : optionLabel(p, plan);
 }
 

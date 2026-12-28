@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { familySoldOut } from "@/lib/catalog";
 import { productHref } from "@/lib/content";
-import { searchProducts } from "@/lib/search";
+import { namesVersion, searchProducts } from "@/lib/search";
 import { shelves, SHELF_ICON } from "@/lib/shelves";
 import { cardPrice } from "@/lib/versions";
 import { track } from "@/lib/analytics";
@@ -75,7 +75,7 @@ export function SearchDialog() {
                 const out = familySoldOut(p), c = cardPrice(p);
                 return (
                   <li key={p.id} id={`sr-${p.id}`} role="option" aria-selected={i === act}>
-                    <Link href={p.family ? productHref(p) : cardHref(p)} tabIndex={-1} className={i === act ? "on" : ""} onClick={() => { track("select_item", { item_list_name: "search", item_id: p.id }); close(); }}>
+                    <Link href={p.family || namesVersion(p, q) ? productHref(p) : cardHref(p)} tabIndex={-1} className={i === act ? "on" : ""} onClick={() => { track("select_item", { item_list_name: "search", item_id: p.id }); close(); }}>
                       <ProductLogo id={p.id} size={44} />
                       <span className="tx"><b><bdi>{nameOf(p)}</bdi></b><small>{useOf(p)}</small></span>
                       {out ? <span className="bdg">ناموجود</span> : <Price value={c.price} from={c.from} />}

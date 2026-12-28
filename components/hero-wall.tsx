@@ -34,7 +34,9 @@ export function HeroWall({ slides }: { slides: HeroSlide[] }) {
     let width = 0, height = 0;
     // The text keeps clear of the strip at the bottom, whatever its height; the wall redraws when the hero changes size.
     const ro = new ResizeObserver(() => {
-      box.current!.style.setProperty("--hw-f", `${foot.current!.offsetHeight}px`);
+      // It can still fire once after the page has moved on, when the refs are gone.
+      if (!box.current || !foot.current) return;
+      box.current.style.setProperty("--hw-f", `${foot.current.offsetHeight}px`);
       if (c.clientWidth !== width || c.clientHeight !== height) { width = c.clientWidth; height = c.clientHeight; w.resize(); }
     });
     const io = new IntersectionObserver(([e]) => { w.run(e.isIntersecting); setRest(e.intersectionRatio < 0.4); }, { threshold: [0, 0.4] });

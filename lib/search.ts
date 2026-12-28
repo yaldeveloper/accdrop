@@ -15,10 +15,13 @@ export function norm(s: string) {
 /** Other names people type. The product name, maker and category are always searched too. */
 const ALIASES: Record<string, string[]> = {
   chatgpt: ["چت جی پی تی", "چت‌جی‌پی‌تی", "جی پی تی", "gpt", "openai", "اپن ای آی", "chat gpt", "پلاس"],
-  gemini: ["جمینای", "جمنای", "gemini", "گوگل وان", "google one", "بارد"],
+  gemini: ["جمینای", "جمنای", "جیمنای", "جیمینای", "gemini", "گوگل وان", "google one", "بارد"],
   perplexity: ["پرپلکسیتی", "پرپلکسی"],
   grok: ["گراک", "گروک", "ایکس", "x ai", "twitter"],
   cursor: ["کرسر", "کِرسر", "ide"],
+  "cursor-api": ["کرسر", "کِرسر", "cursor"],
+  kling: ["کلینگ", "کلینگ ای آی"],
+  tgstars: ["استارز", "استار", "ستاره تلگرام"],
   copilot: ["کوپایلوت", "گیت هاب", "github"],
   adobe: ["ادوبی", "فتوشاپ", "photoshop", "ایلوستریتور", "illustrator", "پریمیر", "premiere", "افترافکت", "aftereffects", "لایت روم", "lightroom"],
   canva: ["کنوا", "کانوا"],
@@ -38,9 +41,9 @@ const ALIASES: Record<string, string[]> = {
   gamma: ["گاما", "اسلاید", "پاورپوینت", "ارائه"],
   tidal: ["تایدال", "تیدال"],
   tgpremium: ["تلگرام", "تلگرام پریمیوم", "پریمیوم تلگرام"],
-  "itunes-us": ["آیتیونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
-  "itunes-uk": ["آیتیونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
-  "itunes-tr": ["آیتیونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
+  "itunes-us": ["آیتیونز", "آیتونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
+  "itunes-uk": ["آیتیونز", "آیتونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
+  "itunes-tr": ["آیتیونز", "آیتونز", "ایتونز", "گیفت کارت اپل", "اپل", "اپ استور"],
 };
 
 type Ix = { key: string; name: string; alias: string[]; text: string };
@@ -60,6 +63,19 @@ function ixOf(p: Product): Ix {
   return ix;
 }
 
+/** Words people mix in either script: «جمنای پرو», «apple gift card», «لایسنس ویندوز». Each finds the others. */
+const SAME: string[][] = [
+  ["plus", "پلاس"], ["pro", "پرو"], ["premium", "پرمیوم", "پریمیوم"], ["go", "گو"], ["business", "بیزینس", "بیزنس"],
+  ["ultra", "اولترا"], ["family", "فمیلی", "فامیلی"], ["stars", "استارز", "استار"], ["telegram", "تلگرام"],
+  ["claude", "کلاد", "کلود", "کلاود"], ["google", "گوگل"], ["play", "پلی"], ["apple", "اپل", "itunes", "آیتونز", "آیتیونز"],
+  ["gift", "گیفت", "هدیه"], ["card", "کارت"], ["key", "کلید", "لایسنس", "license"], ["office", "آفیس"],
+];
+const SYN = new Map<string, string[]>();
+for (const group of SAME) { const g = group.map(norm); for (const w of g) SYN.set(w, g); }
+/** Words that say nothing about which service: «خرید اکانت جمنای» is a search for «جمنای». */
+const NOISE = new Set(["خرید", "buy", "اکانت", "account", "اشتراک", "قیمت"].map(norm));
+const wordsOf = (query: string) => query.split(/[\s‌،,]+/).map(norm).filter((w) => w && !NOISE.has(w));
+
 /** Scores a product for a query: name or alias beats a word in its description. 0 = no match. */
 export function score(p: Product, query: string) {
   const q = norm(query);
@@ -68,7 +84,21 @@ export function score(p: Product, query: string) {
   if (ix.name.startsWith(q) || ix.alias.some((a) => a.startsWith(q))) return 100;
   if (ix.name.includes(q) || ix.alias.some((a) => a.includes(q))) return 60;
   if (ix.text.includes(q)) return 20;
-  return 0;
+  // Word by word, in any order and either script: «چت gpt», «آفیس ۳۶۵», «گیفت کارت گوگل پلی». A long query may miss one word.
+  const words = wordsOf(query);
+  if (!words.length) return 0;
+  const named = (w: string) => (SYN.get(w) ?? [w]).some((v) => ix.name.includes(v) || ix.alias.some((a) => a.includes(v)));
+  const said = (w: string) => named(w) || (SYN.get(w) ?? [w]).some((v) => ix.text.includes(v));
+  const missed = words.filter((w) => !said(w)).length;
+  if (missed > (words.length >= 3 ? 1 : 0)) return 0;
+  return words.every(named) ? 50 : missed ? 10 : 15;
+}
+
+/** True when the query names this version itself and not the whole family: «chatgpt plus» opens Plus, «chatgpt» the cheapest. */
+export function namesVersion(p: Product, query: string) {
+  const own = (v: Product, w: string) => (SYN.get(w) ?? [w]).some((x) => ixOf(v).name.includes(x));
+  const all = variantsOf(p);
+  return all.length > 1 && wordsOf(query).some((w) => own(p, w) && !all.every((v) => own(v, w)));
 }
 
 /** Edits between two short words, stopping early: enough to forgive one or two mistyped letters. */
