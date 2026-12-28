@@ -63,3 +63,31 @@ export function FeaturedPost({ p }: { p: Post }) {
     </Link>
   );
 }
+
+/** A compact line: a small cover beside the title. */
+export function PostRow({ p }: { p: Post }) {
+  return (
+    <Link href={`/blog/${p.slug}`} className="hb-row">
+      <PostCover p={p} />
+      <span className="bl-t"><h3>{p.title}</h3><p>{p.excerpt}</p><Meta p={p} /></span>
+    </Link>
+  );
+}
+
+/** The home page's window on the blog: the newest guide large, the next three as compact lines. */
+export function HomeBlog({ posts }: { posts: Post[] }) {
+  const [lead, ...rest] = posts;
+  if (!lead) return null;
+  return (
+    <section className="sec hb" aria-labelledby="hb-h">
+      <div className="sec-h"><div><h2 id="hb-h">راهنمای خرید و مقایسه</h2><p>قبل از خرید بخوانید: کدام نسخه، کدام روش تحویل، چه نکته‌ای</p></div><Link className="more" href="/blog">همه راهنماها</Link></div>
+      <div className="hb-g">
+        <Link href={`/blog/${lead.slug}`} className="hb-lead">
+          <PostCover p={lead} big />
+          <span className="bl-t"><small className="bl-new">تازه‌ترین</small><h3>{lead.title}</h3><p>{lead.excerpt}</p><Meta p={lead} /></span>
+        </Link>
+        <ul className="hb-list">{rest.slice(0, 3).map((p) => <li key={p.slug}><PostRow p={p} /></li>)}</ul>
+      </div>
+    </section>
+  );
+}
