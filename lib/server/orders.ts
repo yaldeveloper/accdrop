@@ -201,11 +201,8 @@ export async function submitTransfer(code: string, mobile: string, t: Partial<Tr
     else await tx`delete from order_receipts where order_code = ${code}`;
     return { ok: true as const, total: Number(r[0].total) };
   });
-  if ("ok" in res) orderAlert("💳 اک‌دراپ: رسید کارت‌به‌کارت برای بررسی", code, [
-    `مبلغ: ${Number(res.total ?? 0).toLocaleString("en-US")} تومان`,
-    ref ? `شماره پیگیری: ${ref}` : "", receipt ? "تصویر رسید پیوست شده" : "",
-    "واریز را در حساب بانکی چک کن و در پنل تأیید یا رد کن.",
-  ].filter(Boolean));
+  // The admin's alert, with approve/reject buttons on Telegram when the bot can take them (loaded lazily: it imports this file).
+  if ("ok" in res) void import("./bot/review").then((m) => m.sendReceiptAlert({ code, total: Number(res.total ?? 0), ref: ref || undefined, photo: receipt ?? undefined })).catch(() => {});
   if ("ok" in res) notify(code);
   return res;
 }

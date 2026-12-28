@@ -259,16 +259,18 @@ await Promise.all([
   journey("whole order: buy, pay by card, receipt, refused receipt, delivery, secret, renewal, ticket", PHONE, async (page, shot, ctx) => {
     await page.goto(BASE + READY); await page.locator(".cf-buy .btn-main").click(); await page.waitForURL(/checkout/); await page.locator(".co2").waitFor();
     await page.check("#co-agree"); await order(page); await register(page, mobile(), "سارا آزمایشی");
-    await page.waitForURL(/\/pay$/); await page.locator(".pay2").waitFor(); await shot("pay-m", true);
+    await page.waitForURL(/\/pay$/); await page.locator(".gw-box .gw-timer").waitFor(); await shot("pay-m", true);
     const code = page.url().match(/AD-\d+/)[0], api = `${BASE}/api/admin/orders/${code}`;
     await page.locator(".rcpt button.btn-main").click(); await page.locator(".rcpt .note.bad").waitFor();
     await page.setInputFiles("input[type=file]", { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") }); await page.getByText("فقط فایل تصویر").waitFor();
     await page.setInputFiles("input[type=file]", { name: "r.png", mimeType: "image/png", buffer: PNG }); await page.locator(".rcpt-p img").waitFor();
-    await page.locator(".rcpt button.btn-main").click(); await page.waitForURL(new RegExp(`${code}$`)); await page.locator(".od-h .bdg", { hasText: "در انتظار تأیید پرداخت" }).waitFor(); await shot("order-review-m", true);
+    await page.locator(".rcpt button.btn-main").click(); await page.locator(".gw-wait").waitFor(); await shot("pay-wait-m", true);
+    await page.goto(`${BASE}/orders/${code}`); await page.locator(".od-h .bdg", { hasText: "در انتظار تأیید پرداخت" }).waitFor(); await shot("order-review-m", true);
     const adm = await admin();
     assert.ok((await adm.request.patch(api, { data: { transfer: { ok: false, reason: "مبلغ واریز کمتر است" } } })).ok());
     await page.reload(); await page.locator(".od-h .bdg", { hasText: "نیازمند بررسی" }).waitFor(); await page.locator(".od-pay .btn").click(); await page.waitForURL(/\/pay$/);
-    await page.fill("#pay-ref", "۱۲۳۴۵۶"); await page.locator(".rcpt button.btn-main").click(); await page.waitForURL(new RegExp(`${code}$`));
+    await page.fill("#pay-ref", "۱۲۳۴۵۶"); await page.locator(".rcpt button.btn-main").click(); await page.locator(".gw-wait").waitFor();
+    await page.goto(`${BASE}/orders/${code}`);
     await page.locator(".od-h .bdg", { hasText: "در انتظار تأیید پرداخت" }).waitFor(); // else the approval may already be in this page's first load
     assert.ok((await adm.request.patch(api, { data: { transfer: { ok: true } } })).ok());
     await page.reload(); await page.locator(".od-h .bdg", { hasText: "در حال آماده‌سازی" }).waitFor(); await page.waitForFunction(() => window.dataLayer?.some((e) => e.event === "purchase"));
@@ -292,9 +294,9 @@ await Promise.all([
     await page.goto(BASE + READY); await page.locator(".cf-buy .btn-main").click(); await page.waitForURL(/checkout/); await page.locator(".co2").waitFor(); await shot("checkout-d", true);
     await page.check("#co-agree"); await register(page, mobile()); await page.locator(".co-me").waitFor();
     const req = page.waitForRequest((r) => r.url().endsWith("/api/orders") && r.method() === "POST"); await order(page); const body = (await req).postDataJSON();
-    await page.waitForURL(/\/pay$/); const code = page.url().match(/AD-\d+/)[0]; await page.locator(".pay2").waitFor(); await shot("pay-d");
+    await page.waitForURL(/\/pay$/); const code = page.url().match(/AD-\d+/)[0]; await page.locator(".gw-box").waitFor(); await shot("pay-d");
     assert.equal((await (await ctx.request.post(`${BASE}/api/orders`, { data: body })).json()).code, code);
-    await page.fill("#pay-ref", "99887766"); await page.locator(".rcpt button.btn-main").click(); await page.waitForURL(new RegExp(`${code}$`));
+    await page.fill("#pay-ref", "99887766"); await page.locator(".rcpt button.btn-main").click(); await page.locator(".gw-wait").waitFor(); await page.goto(`${BASE}/orders/${code}`);
     await page.locator(".od-cancel").click(); await page.locator(".od-cx .btn-dark").click(); await page.locator(".od-h .bdg", { hasText: "نیازمند بررسی" }).waitFor();
   }),
   journey("crypto is not offered while it isn't configured, and unknown pages offer a way on", PHONE, async (page) => {
