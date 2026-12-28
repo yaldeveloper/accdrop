@@ -29,13 +29,21 @@ export function ReadingProgress({ target }: { target: string }) {
 export function Toc({ items }: { items: { id: string; label: string }[] }) {
   const [on, setOn] = useState(items[0]?.id);
   useEffect(() => {
+    // The section being read is the last heading that has passed the top third of the screen. Checked on scroll, so a jump
+    // (a link, the keyboard, a fast fling) still lands on the right one.
     const els = items.map((x) => document.getElementById(x.id)).filter((e): e is HTMLElement => !!e);
-    const io = new IntersectionObserver((es) => {
-      const seen = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (seen) setOn(seen.target.id);
-    }, { rootMargin: "-20% 0px -70% 0px" });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    let raf = 0;
+    const pick = () => {
+      raf = 0;
+      const line = innerHeight * 0.3;
+      let cur = els[0];
+      for (const e of els) if (e.getBoundingClientRect().top <= line) cur = e;
+      if (cur) setOn(cur.id);
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(pick); };
+    pick();
+    addEventListener("scroll", on, { passive: true }); addEventListener("resize", on);
+    return () => { removeEventListener("scroll", on); removeEventListener("resize", on); cancelAnimationFrame(raf); };
   }, [items]);
   return <>{items.map((x, i) => <a key={x.id} href={`#${x.id}`} className={on === x.id ? "on" : ""} aria-current={on === x.id ? "location" : undefined}><span className="num">{(i + 1).toLocaleString("fa-IR")}</span>{x.label}</a>)}</>;
 }
