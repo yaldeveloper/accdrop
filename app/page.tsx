@@ -101,10 +101,19 @@ export default async function Home() {
 
         {reviews && <RecentReviews data={reviews} />}
 
-        <section className="sec seo-t" aria-labelledby="g-h">
-          <h2 id="g-h">{HOME_GUIDE.h2}</h2>
-          {HOME_GUIDE.intro.map((t) => <p key={t}>{t}</p>)}
-          {HOME_GUIDE.parts.map((g) => <div key={g.h3}><h3><Link href={g.href}>{g.h3}</Link></h3><Rich text={g.p} /></div>)}
+        <section className="sec hg" aria-labelledby="g-h">
+          <div className="hg-h">
+            <h2 id="g-h">{HOME_GUIDE.h2}</h2>
+            <div>{HOME_GUIDE.intro.map((t) => <p key={t}>{t}</p>)}</div>
+          </div>
+          <ul className="hg-g">{HOME_GUIDE.parts.map((g) => (
+            <li key={g.h3}>
+              <span className="hg-i" aria-hidden="true"><Icon id={SHELF_ICON[g.shelf]} /></span>
+              <h3><Link href={shelfHref(g.shelf)}>{g.h3}</Link></h3>
+              <Rich text={g.p} />
+              <Link className="hg-m" href={shelfHref(g.shelf)}>مقایسه قیمت‌ها<Icon id="left" /></Link>
+            </li>
+          ))}</ul>
         </section>
 
         <section className="sec faq2" aria-labelledby="f-h">
