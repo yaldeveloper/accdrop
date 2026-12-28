@@ -124,7 +124,7 @@ await Promise.all([
     await page.goto(BASE);
     await page.locator(".bnav button", { hasText: "جستجو" }).click();
     const box = page.locator("dialog[open] input");
-    for (const [q, want] of [["چت جی پی تی", "ChatGPT"], ["spotify", "Spotify"], ["chatgtp", "ChatGPT"], ["اسپاتیفای", "Spotify"]]) {
+    for (const [q, want] of [["چت جی پی تی", "ChatGPT"], ["spotify", "Spotify"], ["chatgtp", "ChatGPT"], ["اسپاتیفای", "Spotify"], ["آفیس ۳۶۵", "Microsoft"], ["گیفت کارت گوگل پلی", "Google Play"], ["لینکدین پرمیوم", "LinkedIn"]]) {
       await box.fill(q); await page.locator(".sr-list a", { hasText: want }).first().waitFor();
     }
     await shot("search-m");
