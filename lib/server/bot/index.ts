@@ -27,6 +27,7 @@ import { PAY_HOURS, createOrder, discountRate, forCustomer, isPartner, loadOrder
 import { SLOTS, emojiKit, saveEmoji, type Kit, type Slot } from "./emoji";
 import { buildLogos } from "./logos";
 import { ensureMenuButton, webAppOn, webAppUrl } from "./webapp";
+import { isAdmin, onReview } from "./review";
 import { answer, call, download, edit, esc, send, type Keyboard } from "./telegram";
 
 // ----- Telegram update shapes (only the fields used here) -----
@@ -77,8 +78,6 @@ const en = (v: string) => v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷�
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 const optName = (p: Product, plan: string) => termOf(p, plan) || optionLabel(p, plan);
 const visible = (id: string) => { const p = productById(id); return p.hidden ? null : p; };
-const isAdmin = (userId: number) => [process.env.ALERT_TELEGRAM_CHAT, ...(process.env.BOT_ADMIN_IDS ?? "").split(/[,\s]+/)]
-  .filter(Boolean).includes(String(userId));
 /** «ChatGPT» for a family of several versions, whose own name is one of them («ChatGPT Plus»). */
 const familyName = (p: Product) => (variantsOf(p).length > 1 ? p.name.replace(versionOf(p), "").replace(/\s+/g, " ").trim() || p.name : p.name);
 /** Callback data is limited to 64 bytes; ids in the catalogue are short, plans go by their position. */
@@ -470,6 +469,8 @@ async function emojiCommand(k: Kit, c: Chat, m: TgMessage) {
 export async function handleUpdate(u: Update) {
   const m = u.message ?? u.callback_query?.message;
   const from = u.message?.from ?? u.callback_query?.from;
+  // Receipt alerts' buttons (review.ts), pressed by an admin in their own chat or in the admins' group.
+  if (u.callback_query?.data?.startsWith("rv:")) return onReview(u.callback_query);
   if (!m || !from || m.chat.type !== "private") { if (u.callback_query) await answer(u.callback_query.id); return; }
   const limited = await hit(`bot:${from.id}`, 40, 60);
   if (!limited.ok) { if (u.callback_query) await answer(u.callback_query.id, "کمی صبر کنید…"); return; }
