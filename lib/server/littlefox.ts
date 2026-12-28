@@ -1,5 +1,6 @@
 // LittleFox API (https://littlefox-api.ru/docs): a second supplier for products KP doesn't sell (Grok + Cursor, Suno, Veo3,
 // Claude/Codex API tokens...). For now only its catalogue and stock are read; orders are placed by hand in LittleFox's bot.
+// Only the products in lib/catalog/products/littlefox.ts (and options linked in the admin panel) are sold; nothing is auto-published.
 //
 // Environment (set on the server, never in code):
 //   LITTLEFOX_API_KEY   The key («lf_live_…», sent as a Bearer token). Create it in the bot: Profile → API key.

@@ -44,7 +44,8 @@ export function durationLabel(raw: string): string | undefined {
 }
 
 /** `src` is the supplier ("kp" or "lf"). KP: only what appears after its first read (the shop was built from that list).
- *  LittleFox: everything in stock the first time too, since the shop sold nothing from it yet. */
+ *  LittleFox: everything in stock the first time too. The sync no longer calls this for LittleFox (its products are chosen
+ *  by hand in lib/catalog/products/littlefox.ts); the "lf" branch stays for rows an earlier import already saved. */
 /** The store does not sell VPNs: never imported, whatever the supplier lists. */
 export const isVpn = (name: string) => /vpn|surfshark|windscribe|express\s?vpn|\bhma\b|nord|proton|\bwarp\b|proxy|فیلترشکن|وی\s?پی\s?ان/i.test(name);
 
