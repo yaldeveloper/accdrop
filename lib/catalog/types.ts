@@ -68,6 +68,11 @@ export type Product = {
   ask?: { label: string; placeholder: string; hint: string; pattern: string; short: string; /** The activation needs the account password too. */ password?: boolean };
   /** Selling price in USDT per option (every delivery type of that option, or per type). When set, the Toman price follows the live Tether rate. */
   usdt?: Record<string, number | Partial<Record<DeliveryType, number>>>;
+  /** Never «ناموجود» because of a supplier: the sync still follows the supplier's cost, but an option it is out of (or short
+   *  of wallet for) stays on sale, and a paid line the supplier can't fill waits for the admin to deliver by hand. For the
+   *  ones activated on the customer's own account (ChatGPT Plus on your account, ChatGPT Go), which the admin can always
+   *  source elsewhere. Their price never goes below cost + MIN_PROFIT_USD (lib/catalog-sync.ts). */
+  alwaysOn?: boolean;
   /** Options the supplier can't deliver right now, as «plan|type» (set by the automatic supplier sync, never in code). */
   out?: string[];
   /** Options the admin marked out of stock by hand, as «plan|type» (set from the product panel). For options nobody syncs:

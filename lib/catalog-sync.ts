@@ -29,6 +29,8 @@ export type SupplyState = Record<string, Record<string, { c?: number; o?: 1; w?:
 /** A supplier price move beyond these limits is not followed automatically: a big rise stops the option (no selling at
  *  a loss), a big drop keeps our price. Both show up in the admin panel. */
 export const MAX_RISE = 1.6, MAX_DROP = 0.5;
+/** Least profit (USD) on an option that stays on sale whatever the supplier says (Product.alwaysOn). */
+export const MIN_PROFIT_USD = 1.5;
 
 /** Cost ratio of a supplier option vs the cost its selling price was set for (1 = unchanged or unknown). */
 export function costRatio(code: Product, plan: string, x: SupplyState[string][string]): number {
@@ -67,7 +69,7 @@ export function planSig(p: Product): Record<string, number> {
 function supplied(p: Product, s: SupplyState[string] | undefined, ran = false): Product {
   // Once the sync has run at all, an auto-bought option it has no row for yet (just added to the catalogue) is closed until
   // its first sync confirms stock, so it is never shown as available by default.
-  const unsynced = !ran ? [] : Object.keys(p.plans).filter((k) => "code" in (p.plans[k] ?? {}) && !p.cr?.[k] && (p.kp?.[k] || p.irm?.[k] || p.qd?.[k] || p.cb?.[k]) && !s?.[k]);
+  const unsynced = !ran || p.alwaysOn ? [] : Object.keys(p.plans).filter((k) => "code" in (p.plans[k] ?? {}) && !p.cr?.[k] && (p.kp?.[k] || p.irm?.[k] || p.qd?.[k] || p.cb?.[k]) && !s?.[k]);
   if (!s && !unsynced.length) return p;
   const c = structuredClone(p);
   const out: string[] = unsynced.map((k) => `${k}|code`);
@@ -75,21 +77,42 @@ function supplied(p: Product, s: SupplyState[string] | undefined, ran = false): 
   for (const [k, x] of Object.entries(s)) {
     if (k.includes("~") || c.plans[k]?.code === undefined) continue; // «plan~type»: an admin link, see withStockOut
     const r = costRatio(p, k, x);
+    // An always-on option stays on sale when the supplier is out or our wallet is short (the admin delivers by hand). A
+    // price jump beyond MAX_RISE keeps the code price and is held for the admin, as with every option.
+    if (p.alwaysOn) { if (r !== 1 && r >= MAX_DROP && r <= MAX_RISE) follow(c, k, r, x.c!); floor(c, k, x.c); continue; }
     if (x.o || x.w || r > MAX_RISE) { out.push(`${k}|code`); continue; }
     // A cost jump that looks like a broken feed (or none at all): keep the last price.
     if (r === 1 || r < MAX_DROP) continue;
-    if (c.qd?.[k]) c.qd[k].cost = x.c!;
-    if (c.cb?.[k]) c.cb[k].cost = x.c!;
-    // The auto-buy refuses a supplier price far above this cost, so it follows the supplier too.
-    if (c.kp?.[k]) c.kp[k].cost = x.c!;
-    if (c.irm?.[k]) c.irm[k].cost = x.c!;
-    const u = c.usdt?.[k];
-    if (typeof u === "number") c.usdt![k] = Object.keys(c.plans[k]).length > 1 ? { ...Object.fromEntries(Object.keys(c.plans[k]).map((t) => [t, u])), code: round1(u * r) } : round1(u * r);
-    else if (u?.code) c.usdt![k] = { ...u, code: round1(u.code * r) };
-    else c.plans[k].code = Math.ceil((c.plans[k].code! * r) / 10_000) * 10_000;
+    follow(c, k, r, x.c!);
   }
   if (out.length) c.out = out;
   return c;
+}
+/** Moves an option's cost and «code» selling price by the supplier's cost ratio `r` (the margin over cost stays the same). */
+function follow(c: Product, k: string, r: number, cost: number) {
+  if (c.qd?.[k]) c.qd[k].cost = cost;
+  if (c.cb?.[k]) c.cb[k].cost = cost;
+  // The auto-buy refuses a supplier price far above this cost, so it follows the supplier too.
+  if (c.kp?.[k]) c.kp[k].cost = cost;
+  if (c.irm?.[k]) c.irm[k].cost = cost;
+  const u = c.usdt?.[k];
+  if (typeof u === "number") c.usdt![k] = Object.keys(c.plans[k]).length > 1 ? { ...Object.fromEntries(Object.keys(c.plans[k]).map((t) => [t, u])), code: round1(u * r) } : round1(u * r);
+  else if (u?.code) c.usdt![k] = { ...u, code: round1(u.code * r) };
+  else c.plans[k].code = Math.ceil((c.plans[k].code! * r) / 10_000) * 10_000;
+}
+/** Keeps an always-on option's USDT price at least MIN_PROFIT_USD over the supplier's cost: the current one when it is
+ *  known and plausible (under MAX_RISE times the cost in code), else the cost in code. A missing supplier price never
+ *  moves it below the code price. */
+function floor(c: Product, k: string, now?: number) {
+  const base = c.kp?.[k]?.cost ?? c.irm?.[k]?.cost;
+  const u = c.usdt?.[k];
+  const price = typeof u === "number" ? u : u?.code;
+  if (!base || price === undefined) return;
+  const cost = Math.max(base, now && now <= base * MAX_RISE ? now : 0);
+  const min = round1(cost + MIN_PROFIT_USD);
+  if (price >= min) return;
+  if (typeof u === "number") c.usdt![k] = min;
+  else c.usdt![k] = { ...u, code: min };
 }
 /** Up to the next 0.1 USDT, so a price never drops below the new cost ratio. */
 const round1 = (n: number) => Math.ceil(n * 10 - 1e-9) / 10;
@@ -140,7 +163,7 @@ export const linkKey = (slot: string) => slot.replace("|", "~");
 /** Adds to the options the supplier sync marked out: the ones the admin switched off by hand, and the linked ones whose
  *  supplier product is out of stock. */
 function withStockOut(p: Product, s: SupplyState[string] | undefined): Product {
-  const linked = Object.keys(p.links ?? {}).filter((slot) => s?.[linkKey(slot)]?.o);
+  const linked = p.alwaysOn ? [] : Object.keys(p.links ?? {}).filter((slot) => s?.[linkKey(slot)]?.o);
   const own = [...(p.stockOut ?? []), ...linked].filter((x) => { const [k, t] = x.split("|"); return p.plans[k]?.[t as DeliveryType] !== undefined; });
   return own.length ? { ...p, out: [...new Set([...(p.out ?? []), ...own])] } : p;
 }

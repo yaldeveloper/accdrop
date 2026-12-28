@@ -44,6 +44,9 @@ and no supplier keys. It needs Playwright, which is not a dependency of the site
 - **Supplier stock**: an option the supplier no longer has (out of stock, removed from its list, or a price jump held for
   review) shows «ناموجود» and can't be bought, unless the admin has own codes for it in stock. Options that run on the
   customer's own email are not synced and stay on sale. A supplier that can't be reached keeps its last known state.
+  ChatGPT Plus on the customer's account and ChatGPT Go (`alwaysOn` in `lib/catalog/products/kp.ts`) never go «ناموجود»: their price
+  still follows KP's cost, never below cost + 1.5 USD and never moved by a missing or implausible KP price; when KP is out of them,
+  a paid order waits for the admin to deliver by hand (alerted on Telegram at once).
 
 ## Before going live
 Set every value in `.env.example`'s "Required" and "Admin" sections. There is no demo mode: without `AUTH_SECRET` the

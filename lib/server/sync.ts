@@ -143,7 +143,8 @@ function alertLines(changes: SyncChange[], all: Slot[], now: SyncWallet[], befor
   const src = (c: SyncChange) => SRC_NAME[all.find((s) => s.productId === c.productId && s.plan === c.plan)?.src ?? "kp"];
   const lines: string[] = [];
   for (const c of changes) {
-    if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت «ناموجود» شد تا دوباره موجود شود.`);
+    if (c.kind === "out" && codeProduct(c.productId)?.alwaysOn) lines.push(`🟠 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت فروش ادامه دارد؛ سفارش‌های تازه‌اش منتظر تحویل دستی تو می‌مانند.`);
+    else if (c.kind === "out") lines.push(`🔴 ناموجود شد نزد ${src(c)}: ${optName(c.productId, c.plan)}. در سایت «ناموجود» شد تا دوباره موجود شود.`);
     else if (c.kind === "back") lines.push(`🟢 دوباره موجود شد: ${optName(c.productId, c.plan)}`);
     else if (c.kind === "jump") lines.push(`🚨 تغییر قیمت بزرگ نزد ${src(c)}: ${optName(c.productId, c.plan)} ${usd(c.from)} ← ${usd(c.to)}. خودکار اعمال نشد؛ قیمت را در پنل محصول بررسی کن.`);
     else if (c.from && c.to && Math.abs(c.to / c.from - 1) >= 0.2) lines.push(`📈 قیمت ${optName(c.productId, c.plan)} نزد ${src(c)} ${usd(c.from)} ← ${usd(c.to)} شد؛ قیمت فروش با همان درصد سود به‌روز شد.`);
@@ -221,7 +222,8 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
       const out = !available && !ownLeft;
       const wallet = summary.wallets?.find((x) => x.src === s.src);
       const need = cost ?? (s.src === "kp" ? code?.kp?.[s.plan]?.cost : s.src === "irm" ? code?.irm?.[s.plan]?.cost : undefined);
-      const short = walletGuard() && (s.src === "kp" || s.src === "irm") && !s.linked && !out && !ownLeft && !!wallet && wallet.balance !== null && !!need && wallet.balance < need;
+      // An always-on option (Product.alwaysOn) stays on sale with an empty wallet: its orders wait for a top-up or the admin.
+      const short = walletGuard() && !code?.alwaysOn && (s.src === "kp" || s.src === "irm") && !s.linked && !out && !ownLeft && !!wallet && wallet.balance !== null && !!need && wallet.balance < need;
       const old = prev.get(key);
       const same = old && old.src === s.src && old.ext_id === s.extId;
       const oldState = (same ? old.state : null) as SupplyState[string][string] | null;
@@ -238,7 +240,7 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
         state.p = price;
       }
       summary.checked++;
-      if (out || short) summary.out++;
+      if ((out || short) && !code?.alwaysOn) summary.out++;
       const r = s.linked || !code ? 1 : costRatio(code, s.plan, state);
       const oldCost = same && old.cost !== null ? Number(old.cost) : null;
       if (same && Boolean(old.available) !== available) changes.push({ productId: s.productId, plan: s.plan, kind: available ? "back" : "out" });
@@ -329,7 +331,7 @@ export async function syncReport() {
       return {
         productId: r.product_id as string, plan: r.plan as string, name: code?.name ?? r.product_id, src: r.src as Src, extId: r.ext_id as string,
         cost: r.cost === null ? null : Number(r.cost), available: !!r.available, stock: r.stock === null ? null : Number(r.stock), note: r.note as string | null,
-        out: !!state.o || !!state.w || ratio > MAX_RISE, walletShort: !!state.w, ratio, held: ratio > MAX_RISE || ratio < MAX_DROP, changedAt: r.changed_at,
+        out: !code?.alwaysOn && (!!state.o || !!state.w || ratio > MAX_RISE), walletShort: !!state.w, ratio, held: ratio > MAX_RISE || ratio < MAX_DROP, changedAt: r.changed_at,
       };
     }),
     fresh,

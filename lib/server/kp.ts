@@ -81,6 +81,8 @@ export async function kpSupplyLine(lineId: number, p: Product, plan: string, qua
       if (!(price > 0) || price * quantity > opt.cost * quantity * 1.15 + 0.3 || price * quantity > maxOrder()) return fail(`${opt.id} price ${price} USD, expected ~${opt.cost}`);
     } catch (e) {
       console.error(e);
+      // Product gone from KP: an always-on option (Product.alwaysOn) waits for the admin to deliver it by hand.
+      if (p.alwaysOn && (e as Err).status === 404) return fail(`${opt.id} is gone from KP: deliver by hand`);
       return release(); // KP unreachable or product gone: nothing was ordered, try again on the next check.
     }
     try {
@@ -93,6 +95,8 @@ export async function kpSupplyLine(lineId: number, p: Product, plan: string, qua
     } catch (e) {
       console.error(e);
       const code = (e as Err).code, status = (e as Err).status;
+      // An always-on option KP is out of: it was sold anyway, so the admin sources it and delivers by hand.
+      if (p.alwaysOn && code === "out_of_stock") return fail(`${opt.id} out of stock at KP: deliver by hand`);
       // Nothing was ordered: keep the line waiting and retry once the balance is topped up or the product is back.
       if (code === "insufficient_balance" || code === "out_of_stock" || code === "rate_limited" || status === 429) return release();
       // A timeout or 5xx may have been accepted; the idempotency key makes retrying safe.
