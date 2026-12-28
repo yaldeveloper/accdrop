@@ -540,6 +540,13 @@ small.w-period,dd.w-period{color:var(--ok)!important}small.w-none,small.w-short,
   .pdp-b{grid-column:1;margin-top:20px;gap:64px}.buybar2{display:none}
 }
 .cat-oth{line-height:2.1;color:var(--text-2)}
+.cmp-w{overflow-x:auto;border:var(--rule);background:var(--card)}
+.cmp{width:100%;min-width:620px;border-collapse:collapse;font-size:16px;line-height:1.7}
+.cmp th,.cmp td{padding:12px 16px;text-align:start;vertical-align:top}.cmp tr+tr>*,.cmp tbody tr>*{border-top:var(--rule)}
+.cmp thead th{font-size:var(--f-s);font-weight:700;color:var(--text-2);background:var(--sunk)}
+.cmp tbody th{font-weight:900}.cmp tbody th small{display:block;font-weight:400;color:var(--text-2);font-size:var(--f-s)}
+@media (max-width:639px){.cmp{min-width:0}.cmp thead{display:none}.cmp tr{display:grid;padding:12px 16px;gap:4px}.cmp tbody tr+tr{border-top:var(--rule)}.cmp tbody tr>*{border-top:0;padding:0}.cmp td[data-h]::before{content:attr(data-h) ": ";color:var(--text-2);font-weight:400}.cmp tbody th{margin-bottom:4px}}.cmp .num{white-space:nowrap;font-weight:900}.cmp .num small{font-weight:400}.cmp td{color:#2C3038}
+.seo-t{display:grid;gap:14px;max-width:80ch}.seo-t h3{margin-top:10px}.seo-t p{color:#2C3038;line-height:2}
 
 /* Home: newest reviews from verified buyers (components/reviews.tsx › RecentReviews) */
 .rvh-l{display:grid;grid-template-columns:minmax(0,1fr);border-top:var(--rule)}
