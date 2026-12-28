@@ -26,6 +26,8 @@ import { recentReviews } from "@/lib/server/reviews";
 import { shelfHref } from "@/lib/shelf-pages";
 import { HOME_GUIDE } from "@/lib/shelf-guides";
 import { Rich } from "@/components/rich";
+import { allPosts } from "@/lib/server/blog";
+import { HomeBlog } from "@/components/post-card";
 
 export const revalidate = 60;
 export const metadata: Metadata = pageMeta({
@@ -53,6 +55,7 @@ export default async function Home() {
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
   const jobs = aiJobs(open);
   const reviews = await recentReviews();
+  const guides = (await allPosts()).slice(0, 4);
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = [organizationLd(), websiteLd(),
     { "@type": "ItemList", "@id": `${abs("/")}#top`, name: "پیشنهاد اک‌دراپ", itemListElement: top.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productHref(p)), name: contentOf(p).faName ? `${p.name} (${contentOf(p).faName})` : p.name })) },
@@ -100,6 +103,8 @@ export default async function Home() {
         </section>
 
         {reviews && <RecentReviews data={reviews} />}
+
+        <HomeBlog posts={guides} />
 
         <section className="sec hg" aria-labelledby="g-h">
           <div className="hg-h">

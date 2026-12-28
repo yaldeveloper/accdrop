@@ -9,6 +9,7 @@ import { allPosts, getPost } from "@/lib/server/blog";
 import { loadCatalog } from "@/lib/server/catalog";
 import { fa, faDate } from "@/lib/format";
 import { PostCard, PostCover } from "@/components/post-card";
+import { ReadingProgress, ShareBar, Toc } from "@/components/blog-tools";
 import { Crumbs, Price, ProductLogo } from "@/components/ui";
 import { Markdown, slugifyHeading } from "@/components/md";
 import { abs, breadcrumbLd, JsonLd, LOGO, ogPath, ORG_ID, pageMeta, SITE, WEBSITE_ID } from "@/lib/site";
@@ -32,7 +33,9 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   if (!post) notFound();
   const products = post.products.map((id) => PRODUCTS.find((p) => p.id === id)).filter((p) => !!p);
   const heads = post.body.split("\n").filter((l) => l.startsWith("## ")).map((l) => l.slice(3));
-  const more = relatedPosts(post, await allPosts(), 3);
+  const all = await allPosts(), more = relatedPosts(post, all, 3);
+  const at = all.findIndex((p) => p.slug === post.slug), newer = all[at - 1], older = all[at + 1];
+  const toc = heads.map((h) => ({ id: slugifyHeading(h), label: h }));
   const faqs = faqsOf(post.body);
   const updated = post.updatedAt - post.createdAt > 864e5;
   const parts = splitFaq(post.body), buy = products.find((p) => !soldOut(p));
@@ -50,12 +53,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   return (
     <main className="wrap bp">
       <JsonLd nodes={ld} />
+      <ReadingProgress target=".bp-body" />
       <header className="band bp-h">
         <Crumbs items={[["بلاگ", "/blog"], [post.title]]} />
         <div className="bp-hg"><div>
         <span className="bp-tags">{post.tags.map((t) => <Link key={t} href={`/blog?tag=${encodeURIComponent(t)}`}>{t}</Link>)}</span><h1>{post.title}</h1><p>{post.excerpt}</p><small>{updated ? <>به‌روزرسانی <time dateTime={new Date(post.updatedAt).toISOString()}>{faDate(post.updatedAt, false)}</time></> : <time dateTime={new Date(post.createdAt).toISOString()}>{faDate(post.createdAt, false)}</time>}، {fa(readMinutes(post.body))} دقیقه مطالعه، نوشته تیم اک‌دراپ</small>
+        <ShareBar url={url} title={post.title} />
         </div><PostCover p={post} big /></div></header>
       <article className="bp-body">
+        {toc.length > 1 && <details className="bp-toc-m"><summary>در این مطلب ({fa(toc.length)} بخش)</summary><nav aria-label="فهرست مطلب"><Toc items={toc} /></nav></details>}
         <Markdown text={parts.before} />
         {parts.title && faqs.length > 0 && (
           <section className="bp-faq" aria-labelledby={slugifyHeading(parts.title)}>
@@ -71,6 +77,17 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             <Link className="btn btn-main" href={productHref(buy)}>دیدن قیمت و خرید</Link>
           </aside>
         )}
+        <aside className="bp-author">
+          <span className="bp-av" aria-hidden="true">اک</span>
+          <div><b>تیم اک‌دراپ</b><p>این راهنما را تیمی نوشته که هر روز اشتراک‌های خارجی را برای خریداران ایرانی فعال می‌کند و به سؤال‌هایشان جواب می‌دهد. اگر سؤالی ماند، <Link href="/contact">از پشتیبانی بپرسید</Link>.</p></div>
+        </aside>
+        <ShareBar url={url} title={post.title} />
+        {(newer || older) && (
+          <nav className="bp-pn" aria-label="مطلب قبلی و بعدی">
+            {older ? <Link href={`/blog/${older.slug}`} rel="prev"><small>مطلب قبلی</small><b>{older.title}</b></Link> : <span />}
+            {newer ? <Link href={`/blog/${newer.slug}`} rel="next"><small>مطلب بعدی</small><b>{newer.title}</b></Link> : <span />}
+          </nav>
+        )}
       </article>
       <aside className="bp-side">
         {products.length > 0 && (
@@ -78,7 +95,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             {products.map((p) => <Link key={p.id} className="bp-p" href={productHref(p)}><ProductLogo id={p.id} size={44} /><span><b><bdi>{p.name}</bdi></b>{soldOut(p) ? <small className="muted">ناموجود</small> : <Price value={minPrice(p)} from />}</span></Link>)}
           </section>
         )}
-        {heads.length > 1 && <nav className="panel bp-toc" aria-label="فهرست مطلب"><h2>در این مطلب</h2>{heads.map((h) => <a key={h} href={`#${slugifyHeading(h)}`}>{h}</a>)}</nav>}
+        {toc.length > 1 && <nav className="panel bp-toc" aria-label="فهرست مطلب"><h2>در این مطلب</h2><Toc items={toc} /></nav>}
       </aside>
       {more.length > 0 && <section className="bp-more"><div className="sec-h"><h2>مطالب مرتبط</h2></div><ul className="bl-g">{more.map((p) => <li key={p.slug}><PostCard p={p} /></li>)}</ul></section>}
     </main>
