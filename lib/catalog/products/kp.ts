@@ -19,7 +19,7 @@ const list: Product[] = [
   // ----- ChatGPT -----
   { id: "chatgpt", tier: "Plus اقتصادی", name: "ChatGPT Plus", maker: "OpenAI", category: "ai", monogram: "GPT", badge: "پرفروش", etaMinutes: 60, warranty: "گارانتی فعال‌سازی",
     description: "ChatGPT Plus یک‌ماهه، اکانت آماده با قیمت اقتصادی", use: "برای نوشتن، فکر کردن و ساخت",
-    plans: { "1": { code: 0 } }, usdt: { "1": 10.9 }, kp: { "1": kp(678, 7.8) },
+    plans: { "1": { code: 0 } }, usdt: { "1": 13.2 }, kp: { "1": kp(678, 10.12) },
     deliver: "اطلاعات ورود یک اکانت Plus " + WAIT, howTo: "با اطلاعات تحویلی وارد شوید، رمز را تغییر دهید و ورود دومرحله‌ای (2FA) را فعال کنید.",
     includes: ["مدل‌های Plus با سقف بالاتر", "اکانت آماده، تحویل خودکار", "ارزان‌ترین راه داشتن Plus"] },
   { id: "chatgpt-plus-full", family: "chatgpt", tier: "Plus گارانتی کامل", name: "ChatGPT Plus گارانتی کامل", maker: "OpenAI", category: "ai", monogram: "GPT", etaMinutes: 120, warranty: "گارانتی کامل یک ماه",
