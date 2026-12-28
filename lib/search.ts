@@ -20,6 +20,7 @@ const ALIASES: Record<string, string[]> = {
   grok: ["گراک", "گروک", "ایکس", "x ai", "twitter"],
   cursor: ["کرسر", "کِرسر", "ide"],
   "cursor-api": ["کرسر", "کِرسر", "cursor"],
+  "grok-plus-cursor": ["گراک", "گروک", "کرسر", "کِرسر", "grok", "cursor", "x ai"],
   kling: ["کلینگ", "کلینگ ای آی"],
   tgstars: ["استارز", "استار", "ستاره تلگرام"],
   copilot: ["کوپایلوت", "گیت هاب", "github"],
