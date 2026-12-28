@@ -5,7 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { loadCatalog } from "@/lib/server/catalog";
 import { PRICES_UPDATED, PRODUCTS, brandOf, variantsOf, deliveryOf, deliveryTypes, familySoldOut, isOut, isSub, listed, minPrice, optionLabel, planKeys, priceOf, soldOut, type DeliveryType, type Product } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
-import { buyingOf } from "@/lib/buying";
+import { buyingOf, chooseOf } from "@/lib/buying";
 import { allPosts } from "@/lib/server/blog";
 import { CONTENT, contentOf, productByOldSlug, productBySlug, productHref, searchPageOf } from "@/lib/content";
 import { money } from "@/lib/format";
@@ -22,7 +22,7 @@ import { ProductGrid } from "@/components/product-card";
 import { Reviews } from "@/components/reviews";
 import { DeliverySample } from "@/components/orders";
 import { Crumbs } from "@/components/ui";
-import { shelfHref } from "@/lib/shelf-pages";
+import { SHELF_PAGES, shelfHref } from "@/lib/shelf-pages";
 import { abs, breadcrumbLd, JsonLd, ORG_ID, pageMeta, WEBSITE_ID } from "@/lib/site";
 import { reviewSnippet } from "@/lib/server/reviews";
 
@@ -86,11 +86,11 @@ function faqFor(p: Product): [string, string][] {
   const fa = contentOf(p).faName || p.name;
   return [
     ...(soldOut(p) ? [] : [[`قیمت ${fa} چقدر است؟`, `${months.length > 1 || deliveryTypes(p).length > 1 ? "از " : ""}${money(minPrice(p))} تومان. قیمت‌ها با نرخ روز ارز به‌روز می‌شوند و همان مبلغی که در صفحه می‌بینید، مبلغ نهایی است.`] as [string, string]]),
-    [`تحویل ${p.name} چقدر زمان می‌برد؟`, `${whenOf(p, t)}، پس از تأیید پرداخت. رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و وضعیت سفارش در حساب کاربری شما نمایش داده می‌شود.`],
-    ["اگر محصول تحویل‌شده کار نکند چه می‌شود؟", `عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم. گارانتی این محصول: ${w.label}. ${w.note}`],
+    [`تحویل ${fa} چقدر زمان می‌برد؟`, `${whenOf(p, t)}، پس از تأیید پرداخت. رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و وضعیت سفارش در حساب کاربری شما نمایش داده می‌شود.`],
+    [`گارانتی ${fa} چیست و اگر کار نکند چه می‌شود؟`, `عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم. گارانتی این محصول: ${w.label}. ${w.note}`],
     ...(blocked(p) ? [[`برای استفاده از ${p.name} در ایران چه لازم است؟`, `${p.maker || p.name} اینترنت ایران را محدود کرده است، پس موقع استفاده به اینترنت بدون محدودیت نیاز دارید. برای اینکه حساب سالم بماند، همیشه با لوکیشن یک کشور ثابت وارد شوید و مدام کشور عوض نکنید.`] as [string, string]] : []),
-    ...(isSub(p) && daysOf(p, months[0]) !== null ? [["چگونه تمدید کنم؟", `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
-    ["پرداخت چگونه انجام می‌شود؟", "با همان کارت بانکی خودتان، کارت به کارت: مبلغ را به کارت اک‌دراپ واریز و شماره پیگیری را ثبت می‌کنید. کارت ارزی، پی‌پال یا حساب خارجی لازم نیست."],
+    ...(isSub(p) && daysOf(p, months[0]) !== null ? [[`چگونه ${fa} را تمدید کنم؟`, `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
+    [`چطور ${fa} را با تومان و بدون کارت ارزی بخرم؟`, "با همان کارت بانکی خودتان، کارت به کارت: گزینه را انتخاب می‌کنید، مبلغ را به کارت اک‌دراپ واریز و شماره پیگیری را ثبت می‌کنید. کارت ارزی، پی‌پال یا حساب خارجی لازم نیست."],
   ];
 }
 
@@ -127,7 +127,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const asked = new Set<string>();
   const faq = [...(buying?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
-  const needs = needsFor(p, buying?.needs, !!buying);
+  const needs = needsFor(p, buying?.needs, !!buying), choose = chooseOf(p.id);
   const dir = /[آ-ی]/.test(title) ? "rtl" : undefined; // «iTunes ترکیه» reads from the right
   const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
@@ -192,7 +192,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               return <li key={r.key} className={`${r.here && rows.some((x) => !x.here) ? "on" : ""} ${r.out ? "off" : ""}`}>{r.here ? <a href={`${r.href}#buy`}>{tx}</a> : <Link href={r.href}>{tx}</Link>}</li>;
             })}</ul>
             {guides.map((g) => <Link key={g.slug} className="link" href={`/blog/${g.slug}`}>{g.title}</Link>)}
+            {SHELF_PAGES[shelf] && <Link className="link" href={shelfHref(shelf)}>مقایسه قیمت {SHELF_PAGES[shelf]!.h1.replace(/^خرید /, "")}</Link>}
           </section>
+
+          {choose && (
+            <section aria-labelledby="s-pick">
+              <h2 id="s-pick">کدام {titleFa} را بخرم؟</h2>
+              {choose.map((x) => <p key={x}>{x}</p>)}
+            </section>
+          )}
 
           <section aria-labelledby="s-how">
             <h2 id="s-how">چطور {fa} بخریم؟</h2>

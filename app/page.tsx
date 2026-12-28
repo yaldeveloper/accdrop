@@ -24,6 +24,8 @@ import { TrackList } from "@/components/track";
 import { RecentReviews } from "@/components/reviews";
 import { recentReviews } from "@/lib/server/reviews";
 import { shelfHref } from "@/lib/shelf-pages";
+import { HOME_GUIDE } from "@/lib/shelf-guides";
+import { Rich } from "@/components/rich";
 
 export const revalidate = 60;
 export const metadata: Metadata = pageMeta({
@@ -53,7 +55,8 @@ export default async function Home() {
   const reviews = await recentReviews();
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
   const ld = [organizationLd(), websiteLd(),
-    { "@type": "ItemList", "@id": `${abs("/")}#top`, name: "پیشنهاد اک‌دراپ", itemListElement: top.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productHref(p)), name: contentOf(p).faName ? `${p.name} (${contentOf(p).faName})` : p.name })) }];
+    { "@type": "ItemList", "@id": `${abs("/")}#top`, name: "پیشنهاد اک‌دراپ", itemListElement: top.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: abs(productHref(p)), name: contentOf(p).faName ? `${p.name} (${contentOf(p).faName})` : p.name })) },
+    { "@type": "FAQPage", "@id": `${abs("/")}#faq`, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }];
   return (
     <main className="home">
       <JsonLd nodes={ld} />
@@ -97,6 +100,12 @@ export default async function Home() {
         </section>
 
         {reviews && <RecentReviews data={reviews} />}
+
+        <section className="sec seo-t" aria-labelledby="g-h">
+          <h2 id="g-h">{HOME_GUIDE.h2}</h2>
+          {HOME_GUIDE.intro.map((t) => <p key={t}>{t}</p>)}
+          {HOME_GUIDE.parts.map((g) => <div key={g.h3}><h3><Link href={g.href}>{g.h3}</Link></h3><Rich text={g.p} /></div>)}
+        </section>
 
         <section className="sec faq2" aria-labelledby="f-h">
           <div className="sec-h"><h2 id="f-h">سؤالات متداول</h2><Link className="more" href="/faq">همه سؤالات<Icon id="left" /></Link></div>
