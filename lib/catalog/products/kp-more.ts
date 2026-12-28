@@ -97,7 +97,7 @@ export const KP_MORE: Product[] = [
     includes: ["کد رسمی اپل", "اپل‌آیدی باید هم‌کشور کارت باشد", "تحویل پس از پرداخت"] },
   { id: "tgpremium", name: "Telegram Premium", maker: "Telegram", category: "work", monogram: "TG", badge: "پرطرفدار", etaMinutes: 30, warranty: "گارانتی تا پایان اشتراک",
     description: "تلگرام پرمیوم روی آیدی شما؛ بدون ورود به اکانت و بدون رمز", use: "تلگرام بدون محدودیت",
-    plans: { "3": { username: 0 }, "6": { username: 0 }, "12": { username: 0 } }, usdt: { "3": 18.0, "6": 23.8, "12": 41.3 },
+    plans: { "3": { username: 0 }, "6": { username: 0 }, "12": { username: 0 } }, usdt: { "3": 15.3, "6": 19.7, "12": 35.4 },
     links: { "3|username": { src: "kp", id: "35" }, "6|username": { src: "kp", id: "36" }, "12|username": { src: "kp", id: "37" } },
     deliver: "پرمیوم به‌صورت هدیه روی آیدی تلگرامت فعال می‌شود؛ معمولاً کمتر از ۳۰ دقیقه در ساعت کاری. پیام فعال‌سازی را خود تلگرام می‌فرستد.",
     howTo: "بعد از فعال‌سازی، پیام هدیه Premium در تلگرامت می‌آید و نشان ستاره کنار اسمت ظاهر می‌شود.",
