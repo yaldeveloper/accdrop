@@ -234,7 +234,8 @@
 .bp-body>p:first-child{font-size:1.08em}
 .bp-body blockquote{padding:14px 18px;background:var(--brand-soft);border:var(--rule);border-inline-start-width:8px;font-weight:500}
 .bp-body li::marker{color:var(--text)}
-.bp-body table{display:block;overflow-x:auto;border-collapse:collapse;font-size:var(--f-s)}.bp-body th,.bp-body td{padding:10px 14px;border:var(--rule);text-align:start;background:var(--card);min-width:120px}
+.md-table{overflow-x:auto;border:var(--rule)}.bp-body table{width:100%;border-collapse:collapse;font-size:var(--f-s);line-height:1.8}.bp-body th,.bp-body td{padding:10px 14px;border:1px solid var(--line-2);text-align:start;vertical-align:top;min-width:120px}.bp-body thead th{background:var(--text);color:#fff;border-color:var(--text)}.bp-body tbody th{background:var(--brand-soft);font-weight:700}.bp-body tbody tr:nth-child(even) td{background:var(--sunk)}
+@media (max-width:640px){.bp-body th,.bp-body td{min-width:104px;padding:8px 10px;line-height:1.65}}
 .bp-faq{display:grid;gap:10px}.bp-faq h2{margin-bottom:6px}
 .bp-faq details{border:var(--rule);background:var(--card)}.bp-faq details[open]{background:var(--brand-soft)}
 .bp-faq summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;font-weight:700;cursor:pointer;list-style:none}.bp-faq summary::-webkit-details-marker{display:none}
