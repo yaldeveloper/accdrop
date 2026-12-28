@@ -247,7 +247,7 @@
 .bp-side{display:grid;gap:16px;align-content:start}
 .bp-toc a{display:block;padding-block:8px;color:var(--text-2);font-size:var(--f-s)}.bp-toc a:hover{color:var(--text)}
 .bp-p{display:flex;align-items:center;gap:12px;padding-block:10px;border-top:var(--rule)}.bp-p:first-of-type{border:0}.bp-p b,.bp-p .price{display:flex}
-@media (min-width:1024px){.bp{grid-template-columns:minmax(0,1fr) 320px;gap:40px 64px}.bp>header,.bp-more{grid-column:1/-1}.bp-side{position:sticky;top:calc(var(--hd-h) + 24px);align-self:start}}
+@media (min-width:1024px){.bp{grid-template-columns:minmax(0,1fr) 320px;gap:40px 64px}.bp>header,.bp-more{grid-column:1/-1}.bp-side{align-self:stretch}.bp-toc{position:sticky;top:calc(var(--hd-h) + 24px);max-height:calc(100vh - var(--hd-h) - 48px);overflow-y:auto;overscroll-behavior:contain}}
 
 /* Blog search and topic counts */
 .bl-s{display:flex;align-items:center;gap:8px;max-width:620px;margin-top:18px;padding-inline-start:14px;background:#fff;border:var(--rule)}
