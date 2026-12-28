@@ -129,18 +129,18 @@ export const SHELF_GUIDES: Partial<Record<Shelf, ShelfGuide>> = {
 };
 
 /** The home page's text section, under the products: what the shop sells, in the words buyers search with. */
-export const HOME_GUIDE: { h2: string; intro: string[]; parts: { h3: string; href: string; p: string }[] } = {
+export const HOME_GUIDE: { h2: string; intro: string[]; parts: { h3: string; shelf: Shelf; p: string }[] } = {
   h2: "خرید اکانت پرمیوم و اشتراک سرویس‌های خارجی با تومان",
   intro: [
     "بیشتر سرویس‌های جهانی، از ChatGPT و Gemini تا اسپاتیفای و اپ‌استور، فقط کارت ارزی قبول می‌کنند. اک‌دراپ این فاصله را برمی‌دارد: قیمت را به تومان می‌بینید، با کارت بانکی خودتان کارت به کارت می‌کنید و اکانت، کد یا فعال‌سازی را در صفحه سفارش تحویل می‌گیرید.",
     "پیش از پرداخت، روش تحویل، زمان تحویل و گارانتی هر گزینه کنار قیمتش نوشته شده است؛ اگر چیزی که تحویل گرفتید کار نکند، عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم.",
   ],
   parts: [
-    { h3: "خرید اکانت هوش مصنوعی", href: "/services/ai", p: "[خرید اکانت ChatGPT Plus](#chatgpt) و ChatGPT Go، [خرید اکانت جمنای (Gemini)](#gemini)، [Claude Pro](#claude-pro-renew)، [Perplexity Pro](#perplexity) و اعتبار API برای برنامه‌نویس‌ها؛ با اکانت آماده یا فعال‌سازی روی ایمیل خودتان." },
-    { h3: "ابزارهای طراحی و تولید محتوا", href: "/services/design", p: "[خرید اکانت Canva Pro](#canva-pro) برای پست و استوری، [CapCut Pro](#capcut) برای تدوین ریلز و [Gamma](#gamma) برای ساخت ارائه با هوش مصنوعی." },
-    { h3: "اشتراک موسیقی", href: "/services/music", p: "[خرید اسپاتیفای پرمیوم](#spotify) روی اکانت خودتان، بدون از دست رفتن پلی‌لیست‌ها، و [TIDAL](#tidal) با کیفیت لاسلس." },
-    { h3: "تلگرام پرمیوم و شبکه‌های اجتماعی", href: "/services/social", p: "[خرید تلگرام پرمیوم](#tgpremium) و [استارز تلگرام](#tgstars) فقط با آیدی و بدون رمز، و [لینکدین پرمیوم](#linkedin) برای کاریابی و مهاجرت." },
-    { h3: "نرم‌افزار و آموزش", href: "/services/soft", p: "[لایسنس ویندوز ۱۰ و ۱۱ پرو](#windows-pro)، [Microsoft 365](#microsoft-365)، [سوپر دولینگو](#duolingo) و [Coursera Plus](#coursera) با پرداخت تومانی." },
-    { h3: "گیفت کارت اپل و گوگل پلی", href: "/services/gift", p: "[گیفت کارت اپل آمریکا](#itunes-us)، [انگلیس](#itunes-uk)، [ترکیه](#itunes-tr) و [گیفت کارت گوگل پلی](#google-play-us)، با تحویل کد در صفحه سفارش." },
+    { h3: "خرید اکانت هوش مصنوعی", shelf: "ai", p: "[خرید اکانت ChatGPT Plus](#chatgpt) و ChatGPT Go، [خرید اکانت جمنای (Gemini)](#gemini)، [Claude Pro](#claude-pro-renew)، [Perplexity Pro](#perplexity) و اعتبار API برای برنامه‌نویس‌ها؛ با اکانت آماده یا فعال‌سازی روی ایمیل خودتان." },
+    { h3: "ابزارهای طراحی و تولید محتوا", shelf: "design", p: "[خرید اکانت Canva Pro](#canva-pro) برای پست و استوری، [CapCut Pro](#capcut) برای تدوین ریلز و [Gamma](#gamma) برای ساخت ارائه با هوش مصنوعی." },
+    { h3: "اشتراک موسیقی", shelf: "music", p: "[خرید اسپاتیفای پرمیوم](#spotify) روی اکانت خودتان، بدون از دست رفتن پلی‌لیست‌ها، و [TIDAL](#tidal) با کیفیت لاسلس." },
+    { h3: "تلگرام پرمیوم و شبکه‌های اجتماعی", shelf: "social", p: "[خرید تلگرام پرمیوم](#tgpremium) و [استارز تلگرام](#tgstars) فقط با آیدی و بدون رمز، و [لینکدین پرمیوم](#linkedin) برای کاریابی و مهاجرت." },
+    { h3: "نرم‌افزار و آموزش", shelf: "soft", p: "[لایسنس ویندوز ۱۰ و ۱۱ پرو](#windows-pro)، [Microsoft 365](#microsoft-365)، [سوپر دولینگو](#duolingo) و [Coursera Plus](#coursera) با پرداخت تومانی." },
+    { h3: "گیفت کارت اپل و گوگل پلی", shelf: "gift", p: "[گیفت کارت اپل آمریکا](#itunes-us)، [انگلیس](#itunes-uk)، [ترکیه](#itunes-tr) و [گیفت کارت گوگل پلی](#google-play-us)، با تحویل کد در صفحه سفارش." },
   ],
 };

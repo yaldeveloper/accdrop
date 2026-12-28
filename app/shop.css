@@ -345,6 +345,16 @@ dialog.dlg-menu[open]{transform:none;opacity:1}
 @media (hover:hover){.cats a:hover{background:var(--brand)}.cats li:first-child a:hover{background:var(--dark);color:#fff}.cats li:first-child a:hover :is(small,.price b){color:#fff}.cats a:hover small{color:var(--text)}.cats a:hover .plogo:nth-child(1){transform:translateY(-5px)}.cats a:hover .plogo:nth-child(2){transform:translateY(-5px);transition-delay:40ms}.cats a:hover .plogo:nth-child(3){transform:translateY(-5px);transition-delay:80ms}}
 .cats li:first-child a:hover .plogo img{background:#fff;padding:3px}
 @media (min-width:768px){.cats{grid-template-columns:repeat(4,1fr)}.cats a{min-height:210px;padding:20px}.cat-m{gap:14px}.cat-m .plogo{--s:46px!important}.cats a>b{font-size:23px}.cats small{font-size:var(--f-s)}.cats small .price b{font-size:18px}.cats-odd li:first-child a>b{font-size:44px}.cats-odd li:first-child .plogo{--s:64px!important}}
+.hg{display:grid;gap:24px}
+.hg-h{display:grid;gap:12px}.hg-h p{color:#2C3038;line-height:2;max-width:68ch}.hg-h p+p{margin-top:8px}
+.hg-g{display:grid;grid-template-columns:1fr;padding:0 0 2px 2px}.hg-g>li{margin:0 0 -2px -2px;display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;padding:20px 18px;background:var(--card);border:var(--rule);transition:background-color .15s}
+.hg-i{display:grid;place-items:center;width:48px;height:48px;background:var(--brand);border:var(--rule)}.hg-i svg.i{width:26px;height:26px}
+.hg-g h3{font-size:20px;font-weight:900;line-height:1.5}.hg-g p{color:#2C3038;font-size:15px;line-height:2}
+.hg-m{display:inline-flex;align-items:center;gap:6px;justify-self:start;font-weight:700;border-bottom:var(--rule);min-height:32px}
+.hg-g>li:first-child{background:var(--dark);color:#fff}.hg-g>li:first-child p{color:var(--on-dark-2)}.hg-g>li:first-child :is(.link,.hg-m){color:var(--brand);border-color:var(--brand)}.hg-g>li:first-child :focus-visible{outline-color:var(--brand)}
+@media (hover:hover){.hg-g>li:not(:first-child):hover{background:var(--brand-soft)}}
+@media (min-width:640px){.hg-g{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1024px){.hg-h{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:start}.hg-g{grid-template-columns:repeat(3,1fr)}.hg-g>li{padding:26px 24px}}
 .trust h2{margin-bottom:20px}
 .trust ol{display:grid;gap:18px;counter-reset:s}
 .trust{background:var(--dark);color:#fff;box-shadow:0 0 0 100vmax var(--dark);clip-path:inset(0 -100vmax);padding-block:36px}
