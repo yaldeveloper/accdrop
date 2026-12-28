@@ -176,6 +176,9 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["برنامه‌نویس‌ها", "آزمایش ارزان", "پروژه‌های شخصی"] },
   "codex-api": { slug: "codex-api", faName: "API کدکس و GPT", keyword: "خرید API کدکس (واسطه)", intro: "توکن API برای مدل‌های GPT و Codex از سرویس واسطه TeamSoclo؛ کلید رسمی OpenAI نیست.",
     forWho: ["برنامه‌نویس‌ها", "کار با Codex", "پروژه‌های کوتاه"] },
+  // LittleFox products (lib/catalog/products/littlefox.ts): each intro states the real, short warranty.
+  "grok-plus-cursor": { slug: "grok-plus-cursor", faName: "گراک پلاس و کرسر", keyword: "خرید اکانت Grok و Cursor", intro: "اکانت آماده با یک اشتراک Plus مشترک برای Grok و Cursor، ۲۹ تا ۳۰ روز. گارانتی فقط ۱ روز است و دسترسی به Cursor تضمین نمی‌شود.",
+    forWho: ["برنامه‌نویس‌ها", "کاربرهای Grok", "آزمایش ارزان Cursor"] },
   "cursor-api": { slug: "cursor-api-credits", faName: "کردیت API کرسر", keyword: "خرید کردیت Cursor", intro: "کلید ۶۵۰۰ کردیت Cursor Pro برای یک ماه؛ اکانت نیست و از یک سرویس واسطه می‌آید.",
     forWho: ["کاربران Cursor", "کدنویسی سنگین", "یک ماه"] },
   "tgpremium": { slug: "telegram-premium", faName: "تلگرام پرمیوم", keyword: "خرید تلگرام پرمیوم", intro: "تلگرام پرمیوم روی آیدی خودتان، فقط با نام کاربری؛ نه کد ورود لازم است، نه رمز. آپلود فایل تا ۴ گیگ، دانلود سریع‌تر، تبدیل ویس به متن، استیکر و ری‌اکشن‌های ویژه و تلگرام بدون تبلیغ.",

@@ -37,8 +37,8 @@ export function splitFaq(body: string): { before: string; title: string | null; 
 
 /** Internal links in the body: «/chatgpt-plus», «/blog/…». */
 export const internalLinks = (body: string) => [...body.matchAll(/\]\((\/[^)\s]*)\)/g)].map((m) => m[1].split("#")[0]);
-export const wordCount = (body: string) => plain(body).split(/\s+/).filter(Boolean).length;
-const firstPara = (body: string) => body.split("\n").find((l) => l.trim() && !/^(#|>|[-*] |\d+[.)] )/.test(l)) ?? "";
+export const wordCount = (body: string) => plain(body).replace(/\|/g, " ").replace(/:?-{3,}:?/g, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+const firstPara = (body: string) => body.split("\n").find((l) => l.trim() && !/^(#|>|[-*] |\d+[.)] |\|)/.test(l)) ?? "";
 /** Persian text compared without half-spaces, kashida or Arabic letter variants. */
 const norm = (s: string) => s.replace(/[\u200c\u0640]/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").toLowerCase().trim();
 const contains = (hay: string, needle: string) => !!needle.trim() && norm(hay).includes(norm(needle));
@@ -73,7 +73,8 @@ export function seoChecks(p: Pick<Post, "slug" | "title" | "excerpt" | "body" | 
     { weight: 2, ok: contains(firstPara(p.body), kw) || contains(p.excerpt, kw), label: "کلیدواژه در خلاصه یا پاراگراف اول آمده" },
     { weight: 2, ok: p.title.length >= 25 && p.title.length <= 65, label: `طول عنوان مناسب است (${n(p.title.length)} از ۲۵ تا ۶۵ حرف)`, hint: "عنوان بلندتر در نتایج گوگل بریده می‌شود" },
     { weight: 2, ok: p.excerpt.length >= 70 && p.excerpt.length <= 165, label: `طول خلاصه مناسب است (${n(p.excerpt.length)} از ۷۰ تا ۱۶۵ حرف)`, hint: "خلاصه همان متنی است که زیر عنوان در گوگل دیده می‌شود" },
-    { weight: 3, ok: words >= 450, label: `متن کافی است (${n(words)} کلمه، حداقل ۴۵۰)`, hint: "راهنماهای اصلی (ستون هر دسته) بهتر است بالای ۱۰۰۰ کلمه باشند" },
+    { weight: 3, ok: words >= 900, label: `مطلب جامع است (${n(words)} کلمه، حداقل ۹۰۰)`, hint: "قدم‌به‌قدم، مشکلات رایج و راه‌حل، جدول مقایسه و سؤال‌های واقعی خریداران را پوشش دهید" },
+    { weight: 1, ok: /^\|/m.test(p.body) || /^\d+[.)] /m.test(p.body), label: "جدول مقایسه یا راهنمای قدم‌به‌قدم دارد" },
     { weight: 1, ok: heads >= 3, label: `حداقل سه تیتر «## » دارد (${n(heads)})` },
     { weight: 3, ok: links.length >= 3, label: `حداقل سه لینک داخلی دارد (${n(links.length)})`, hint: "به صفحه محصول، دسته‌بندی یا مطلب دیگر لینک بدهید: [متن](/spotify-premium)" },
     { weight: 2, ok: productLinks.length >= 1, label: "در متن به صفحه محصول لینک داده" },

@@ -22,7 +22,7 @@ function inline(s: string, key = 0): ReactNode[] {
 
 export const slugifyHeading = (t: string) => t.trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase();
 
-/** Renders the small markdown dialect used by blog posts. */
+/** Renders the small markdown dialect used by blog posts: headings, lists, notes, tables, **bold** and links. */
 export function Markdown({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   const lines = text.replace(/\r/g, "").split("\n");
@@ -33,6 +33,20 @@ export function Markdown({ text }: { text: string }) {
     if (l.startsWith("### ")) { blocks.push(<h3 key={k++}>{inline(l.slice(4))}</h3>); i++; continue; }
     if (l.startsWith("## ")) { const t = l.slice(3); blocks.push(<h2 key={k++} id={slugifyHeading(t)}>{inline(t)}</h2>); i++; continue; }
     if (l.startsWith("> ")) { blocks.push(<blockquote key={k++}>{inline(l.slice(2))}</blockquote>); i++; continue; }
+    // A table: a header row, a |---| row, then body rows.
+    if (/^\|.*\|\s*$/.test(l) && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? "")) {
+      const cells = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const head = cells(l), rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+      blocks.push(
+        <div key={k++} className="md-table"><table>
+          <thead><tr>{head.map((c, j) => <th key={j} scope="col">{inline(c)}</th>)}</tr></thead>
+          <tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, n) => n === 0 ? <th key={n} scope="row">{inline(c)}</th> : <td key={n}>{inline(c)}</td>)}</tr>)}</tbody>
+        </table></div>,
+      );
+      continue;
+    }
     if (/^[-*] /.test(l)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*] /.test(lines[i])) items.push(lines[i++].slice(2));
@@ -46,7 +60,7 @@ export function Markdown({ text }: { text: string }) {
       continue;
     }
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() && !/^(#{2,3} |> |[-*] |\d+[.)] )/.test(lines[i])) para.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^(#{2,3} |> |[-*] |\d+[.)] |\|)/.test(lines[i])) para.push(lines[i++]);
     blocks.push(<p key={k++}>{inline(para.join(" "))}</p>);
   }
   return <>{blocks}</>;

@@ -199,7 +199,9 @@ export async function runSync(trigger: string, minGap = syncEvery()): Promise<Sy
     }
 
     // New KP products (not seen on the first read, not on the site) are published straight away with generic text.
-    for (const src of ["kp", "lf"] as const) {
+    // LittleFox is not: its products are chosen by hand in lib/catalog/products/littlefox.ts (or linked from the admin panel),
+    // since many carry warranties of an hour or a day that generic text would not state.
+    for (const src of ["kp"] as const) {
       const l = ext[src];
       if (!l) continue;
       const added = await importNewProducts(sql, src, l, all).catch((e) => { errors.push(`import ${src}: ${String((e as Error).message).slice(0, 120)}`); return []; });
