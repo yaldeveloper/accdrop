@@ -17,6 +17,9 @@ export const PUT = route(async (req: Request, { params }: Ctx) => withAdmin(asyn
   const isNew = !!prev?.isNew;
   const full = cleanPatch(id, isNew, await body(req));
   if ("error" in full) return fail(full.error);
+  const fam = full.product.family;
+  if (fam && ALL_PRODUCTS.some((p) => p.family === id)) return fail("has_versions");
+  if (fam && ALL_PRODUCTS.some((p) => p.id === fam && p.family)) return fail("bad_family");
   const slug = full.content?.slug;
   if (slug && Object.entries(CONTENT).some(([k, c]) => c.slug === slug && k !== id)) return fail("slug_taken");
   const patch = minimalPatch(full);

@@ -188,6 +188,13 @@ export function applyCatalog(patches: CatalogPatch[], rate = 0, supply: SupplySt
     if (!p.name || !p.plans || !p.category) continue;
     next.push(withStockOut({ maker: "", monogram: p.name.slice(0, 2).toUpperCase(), etaMinutes: 15, description: "", use: "", includes: [], ...p, id: x.id } as Product, supply[x.id]));
   }
+  // A product that other products name as their main product can't itself be a version of something else: one wrong pick in
+  // the panel («ChatGPT Plus» set as a version of «ChatGPT Codex Verify Phone») would hide Go, Plus and Business from every
+  // listing and split the family page in two. Such a link is ignored.
+  const roots = new Set(next.map((p) => p.family).filter(Boolean));
+  for (const [i, p] of next.entries()) if (p.family && roots.has(p.id)) next[i] = { ...p, family: undefined };
+  // A version whose main product is itself a version stands alone (listings would otherwise drop it).
+  for (const [i, p] of next.entries()) if (p.family && next.some((x) => x.id === p.family && x.family)) next[i] = { ...p, family: undefined };
   ALL_PRODUCTS.splice(0, ALL_PRODUCTS.length, ...next);
   PRODUCTS.splice(0, PRODUCTS.length, ...next.filter((p) => !p.hidden));
   for (const k of Object.keys(CONTENT)) if (!BASE_CONTENT[k]) delete CONTENT[k];
