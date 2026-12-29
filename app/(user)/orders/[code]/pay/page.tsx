@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, useAccount } from "@/components/account";
 import { Icon, Wordmark } from "@/components/brand";
-import { CopyButton, Crumbs, EmptyState } from "@/components/ui";
+import { CopyButton, EmptyState } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import { fa, faDate, money } from "@/lib/format";
 import type { OrderStatus, Transfer } from "@/lib/account";
@@ -151,60 +151,72 @@ export default function TransferPage() {
   const left = deadline ? deadline - now : 0;
 
   return (
-    <div className="wrap narrow gw">
-      <Crumbs items={[["سفارش‌ها", "/account/orders"], [code, `/orders/${code}`], ["پرداخت"]]} />
+    <div className="gw">
       <section className="gw-box" aria-labelledby="gw-h">
-        <header className="gw-top on-dark">
+        <aside className="gw-side on-dark" aria-label="خلاصه سفارش">
           <div className="gw-brand"><Wordmark /><span id="gw-h">پرداخت کارت به کارت</span></div>
+          <dl className="gw-sum">
+            <div><dt>پذیرنده</dt><dd>اک‌دراپ <bdi className="en">accdrop.ir</bdi></dd></div>
+            <div><dt>شماره سفارش</dt><dd><bdi className="en">{code}</bdi></dd></div>
+            <div className="gw-total"><dt>مبلغ قابل پرداخت</dt><dd><b className="num">{money(d.total)}</b> تومان</dd></div>
+          </dl>
           {d.status === "pending" && deadline > 0 && (
             <div className={`gw-timer ${left < 3_600_000 ? "low" : ""}`} role="timer" aria-label={`مهلت پرداخت تا ${faDate(deadline)}`}>
-              <small>مهلت پرداخت</small><b className="num" aria-hidden="true">{clock(left)}</b>
+              <Icon id="clock" /><small>زمان باقی‌مانده</small><b className="num" aria-hidden="true">{clock(left)}</b>
             </div>
           )}
-        </header>
+        </aside>
 
-        {paid ? <Confirmed status={d.status} code={code} />
-          : d.status === "review" ? <Waiting d={d} now={now} onCheck={() => load(true)} code={code} />
-            : (
-              <div className="gw-body">
-                {d.transfer?.rejected && <p className="note bad" role="alert"><Icon id="alert" /><span><b>رسید قبلی تأیید نشد:</b> {d.transfer.rejected}. رسید درست را دوباره بفرستید.</span></p>}
-                <div className="gw-pay">
-                  <div className="gw-row gw-amt">
-                    <div><small>مبلغ واریز</small><p><b className="num">{money(d.total)}</b> تومان</p><small className="num">{money(d.total * 10)} ریال</small></div>
-                    <CopyButton value={String(d.total * 10)} label="کپی مبلغ" className="btn btn-dark btn-sm" />
-                  </div>
-                  <div className="gw-row gw-crd">
-                    <div><small>به کارت{d.card.holder ? <> به نام <b>{d.card.holder}</b></> : null}</small><p><b className="en card-n" dir="ltr">{groups(d.card.number)}</b></p></div>
-                    <CopyButton value={d.card.number} label="کپی کارت" className="btn btn-main btn-sm" />
-                  </div>
-                </div>
-                <p className="gw-hint"><Icon id="info" /><span>دقیقاً همین مبلغ را در یک تراکنش واریز کنید.{d.card.holder ? <> همراه‌بانک باید نام «{d.card.holder}» را نشان دهد.</> : null}</span></p>
-
-                <form className="rcpt gw-rcpt" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-                  <h2>رسید واریز</h2>
-                  <input ref={file} type="file" accept="image/*" className="sr" tabIndex={-1} aria-hidden="true" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-                  {img ? (
-                    <div className="rcpt-p">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img} alt="پیش‌نمایش رسید انتخاب‌شده" />
-                      <div><b>رسید آماده ثبت است</b>
-                        <div className="acts"><button type="button" className="btn btn-sm btn-line" onClick={() => file.current?.click()}>تغییر</button><button type="button" className="btn btn-sm btn-text" onClick={() => setImg("")}>حذف</button></div></div>
+        <div className="gw-main">
+          {paid ? <Confirmed status={d.status} code={code} />
+            : d.status === "review" ? <Waiting d={d} now={now} onCheck={() => load(true)} code={code} />
+              : (
+                <div className="gw-body">
+                  <h1 className="gw-h">اطلاعات واریز</h1>
+                  {d.transfer?.rejected && <p className="note bad" role="alert"><Icon id="alert" /><span><b>رسید قبلی تأیید نشد:</b> {d.transfer.rejected}. رسید درست را دوباره بفرستید.</span></p>}
+                  <div className="gw-pay">
+                    <div className="gw-row gw-crd">
+                      <div><small>شماره کارت مقصد{d.card.holder ? <> · به نام <b>{d.card.holder}</b></> : null}</small><p><b className="en card-n" dir="ltr">{groups(d.card.number)}</b></p></div>
+                      <CopyButton value={d.card.number} label="کپی کارت" className="btn btn-line btn-sm" />
                     </div>
-                  ) : (
-                    <button type="button" className="rcpt-d" onClick={() => file.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
-                      <Icon id="image" /><b>انتخاب اسکرین‌شات رسید</b>
-                    </button>
-                  )}
-                  <div className="fld"><label htmlFor="pay-ref">یا شماره پیگیری</label>
-                    <input id="pay-ref" className="ltr" inputMode="numeric" autoComplete="off" maxLength={40} value={ref} aria-invalid={!!err && !img && !!ref} onChange={(e) => { setRef(e.target.value); setErr(""); }} /></div>
-                  {err && <p className="note bad" role="alert"><Icon id="alert" /><span>{err}</span></p>}
-                  <button className="btn btn-main btn-block gw-go" disabled={busy} data-busy={busy}>{busy ? "در حال ثبت" : "ثبت رسید"}</button>
-                  <small className="muted">رسید را بررسی و سفارش را تأیید می‌کنیم. اگر تحویل نشد، <Link className="link" href="/guarantee">پولتان برمی‌گردد</Link>.</small>
-                </form>
-              </div>
-            )}
+                    <div className="gw-row gw-amt">
+                      <div><small>مبلغ واریز</small><p><b className="num">{money(d.total * 10)}</b> ریال</p></div>
+                      <CopyButton value={String(d.total * 10)} label="کپی مبلغ" className="btn btn-line btn-sm" />
+                    </div>
+                  </div>
+                  <p className="gw-hint"><Icon id="info" /><span>دقیقاً همین مبلغ را با همراه‌بانک خودتان واریز کنید.{d.card.holder ? <> نام مقصد باید «{d.card.holder}» باشد.</> : null}</span></p>
+
+                  <form className="rcpt gw-rcpt" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+                    <h2>رسید واریز</h2>
+                    <input ref={file} type="file" accept="image/*" className="sr" tabIndex={-1} aria-hidden="true" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+                    {img ? (
+                      <div className="rcpt-p">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={img} alt="پیش‌نمایش رسید انتخاب‌شده" />
+                        <div><b>رسید آماده ثبت است</b>
+                          <div className="acts"><button type="button" className="btn btn-sm btn-line" onClick={() => file.current?.click()}>تغییر</button><button type="button" className="btn btn-sm btn-text" onClick={() => setImg("")}>حذف</button></div></div>
+                      </div>
+                    ) : (
+                      <button type="button" className="rcpt-d" onClick={() => file.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files?.[0]); }}>
+                        <Icon id="image" /><b>انتخاب اسکرین‌شات رسید</b>
+                      </button>
+                    )}
+                    <div className="fld"><label htmlFor="pay-ref">یا شماره پیگیری</label>
+                      <input id="pay-ref" className="ltr" inputMode="numeric" autoComplete="off" maxLength={40} value={ref} aria-invalid={!!err && !img && !!ref} onChange={(e) => { setRef(e.target.value); setErr(""); }} /></div>
+                    {err && <p className="note bad" role="alert"><Icon id="alert" /><span>{err}</span></p>}
+                    <div className="gw-btns">
+                      <button className="btn btn-main gw-go" disabled={busy} data-busy={busy}>{busy ? "در حال ثبت" : "ثبت رسید"}</button>
+                      <Link className="btn btn-text" href={`/orders/${code}`}>انصراف</Link>
+                    </div>
+                  </form>
+                </div>
+              )}
+          <footer className="gw-foot">
+            <span>سفارش پس از دیدن واریز در حساب، توسط اک‌دراپ تأیید می‌شود. اگر تحویل نشد، <Link className="link" href="/guarantee">پولتان برمی‌گردد</Link>.</span>
+            <Link className="link" href={`/account/tickets/new?topic=payment&order=${code}`}>پشتیبانی</Link>
+          </footer>
+        </div>
       </section>
-      <p className="co-safe"><Icon id="chat" /><span>مشکلی دارید؟ <Link className="link" href={`/account/tickets/new?topic=payment&order=${code}`}>پیام به پشتیبانی</Link></span></p>
     </div>
   );
 }
@@ -223,8 +235,8 @@ function Waiting({ d, now, onCheck, code }: { d: Data; now: number; onCheck: () 
         </div>
       </div>
       <p className="gw-live"><span className="gw-dot" aria-hidden="true" /><span>این صفحه خودکار به‌روز می‌شود ({ago(now - at)} از ثبت رسید).</span><button type="button" className="link" onClick={onCheck}>بررسی دوباره</button></p>
-      <div className="gw-acts">
-        <Link className="btn btn-line" href={`/orders/${code}`}>جزئیات سفارش</Link>
+      <div className="gw-btns">
+        <Link className="btn btn-main" href={`/orders/${code}`}>جزئیات سفارش</Link>
       </div>
     </div>
   );
