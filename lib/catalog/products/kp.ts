@@ -54,7 +54,8 @@ const list: Product[] = [
     plans: { "6": { code: 0 }, "18": { code: 0 } }, usdt: { "6": 7.9, "18": 8.9 }, kp: { "6": kp(688, 5.5), "18": kp(42, 6) },
     deliver: "اطلاعات ورود اکانت Gemini Pro (در هجده‌ماهه همراه Antigravity) " + WAIT, howTo: "با اطلاعات تحویلی وارد شوید، رمز را تغییر دهید و ورود دومرحله‌ای (2FA) را فعال کنید.",
     includes: ["Gemini Pro و Deep Research", "اکانت آماده، تحویل خودکار", "شش یا هجده ماه"] },
-  { id: "gemini-family", family: "gemini", tier: "Family", name: "Gemini Pro فمیلی", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
+  // Replaced by «gemini-family-invite» (direct.ts): invite on the customer's email, 500,000 Toman, full warranty. Kept for old orders.
+  { id: "gemini-family", family: "gemini", tier: "Family", hidden: true, name: "Gemini Pro فمیلی", maker: "Google", category: "ai", monogram: "GE", etaMinutes: 120, warranty: "گارانتی تا پایان اشتراک",
     description: "Gemini Pro یک‌ماهه از طریق Family روی حساب گوگل شما", use: "Gemini Pro ارزان روی حساب شما",
     plans: { "1": { own: 0 } }, usdt: { "1": 2.4 }, ask: askPassword("گوگل"), types: { own: { title: "روی اکانت گوگل شخصی", detail: "ایمیل و رمز حساب خود را می‌دهید" } },
     deliver: "Gemini Pro روی حساب گوگل شما فعال می‌شود؛ " + HAND, howTo: "بعد از فعال‌سازی رمز حساب را تغییر دهید و از Gemini استفاده کنید.",
