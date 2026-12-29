@@ -91,7 +91,7 @@ dialog.dlg-menu[open]{transform:none;opacity:1}
   .bnav .on::before{inset-inline:0;margin-inline:auto}
   .ft2 .ft-end{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
   /* one fixed bar at a time: pages with a purchase bar replace the navigation */
-  body:has(.pdp,.co2,.pay2) .bnav{display:none}
+  body:has(.pdp,.co2,.gw) .bnav{display:none}
   :root:has(.pdp,.co2,.pay2){--nav-h:0px}
   :root:has(.buybar2,.co-bar2){--nav-h:76px}
 }
