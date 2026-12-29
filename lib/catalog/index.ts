@@ -93,7 +93,20 @@ export function priceOf(sel: Selection): { price: number; was?: number } {
 }
 
 /** Title and one-line detail of a delivery method, as this product names it. */
-export const deliveryOf = (p: Product | undefined, t: DeliveryType) => ({ ...DELIVERY[t], ...p?.types?.[t] });
+export const deliveryOf = (p: Product | undefined, t: DeliveryType) => {
+  const d = { ...DELIVERY[t], ...p?.types?.[t] };
+  return { ...d, title: plainWay(d.title) };
+};
+
+/** Delivery names in words every buyer knows: «کد فعال‌سازی» or «کد تمدید روی حساب شما» says what happens, not the mechanism.
+ *  Gift cards, Windows keys and API keys stay codes: there the buyer really gets a code to enter. */
+export function plainWay(title: string): string {
+  if (/API|کارت هدیه|گیفت|کلید/.test(title)) return title;
+  if (/^(کد|لینک)( فعال‌سازی| تمدید| رسمی)?( روی (حساب|اکانت) (شما|خودتان))?$|^کد یا لینک فعال‌سازی$/.test(title)) return "فعال‌سازی روی اکانت خودتان";
+  if (/^روی ایمیل (شخصی|شما)$/.test(title)) return "ما روی اکانت شما فعال می‌کنیم";
+  if (title === "اکانت آماده اشتراکی") return "اکانت مشترک با چند نفر";
+  return title;
+}
 
 /** What each delivery method means, in plain words, for this product. */
 export function deliveryExplain(p: Product, t: DeliveryType) {

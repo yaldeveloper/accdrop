@@ -92,9 +92,9 @@ export const CATEGORIES: Record<"all" | Category, string> = {
 
 /** `input` = what we ask the customer for at checkout. */
 export const DELIVERY: Record<DeliveryType, { title: string; detail: string; input: "email" | "username" | null }> = {
-  own: { title: "روی ایمیل شخصی", detail: "روی حساب شخصی شما فعال می‌شود", input: "email" },
+  own: { title: "ما روی اکانت شما فعال می‌کنیم", detail: "ایمیل اکانتتان را می‌دهید و ما فعالش می‌کنیم", input: "email" },
   ready: { title: "اکانت آماده", detail: "یک اکانت تازه، فقط برای شما", input: null },
-  shared: { title: "اکانت آماده اشتراکی", detail: "اکانت مشترک با چند نفر؛ ارزان‌تر", input: null },
+  shared: { title: "اکانت مشترک با چند نفر", detail: "اکانت مشترک با چند نفر؛ ارزان‌تر", input: null },
   username: { title: "روی آیدی تلگرام", detail: "فقط نام کاربری لازم است؛ ورود و رمز نمی‌خواهیم", input: "username" },
   code: { title: "تحویل خودکار", detail: "بعد از تأیید پرداخت، در صفحه سفارش", input: null },
 };
