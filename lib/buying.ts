@@ -2,7 +2,7 @@
 // is or does belongs to its maker. Products without an entry get the general questions of the product page.
 export type Buying = {
   faq: [question: string, answer: string][];
-  /** What to have ready, only when it is not obvious; an empty list hides the block. Replaces the generic line (lib/facts.ts, needOf). */
+  /** What to have ready, only when it is not obvious; an empty list hides the block. What the checkout steps already ask for is left out. */
   needs?: string[];
 };
 
@@ -101,9 +101,6 @@ const BUYING: Record<string, Buying> = {
       ["رمز حسابم را می‌خواهید؟", "نه. فقط ایمیل ChatGPT را می‌گیریم و دعوت‌نامه به همان ایمیل می‌آید."],
       ["گفتگوهای قبلی‌ام کجا می‌روند؟", "در فضای شخصی همان حساب می‌مانند. از منوی حساب بین فضای شخصی و Business جابه‌جا می‌شوید."],
     ],
-    needs: [
-      "ایمیل حساب ChatGPT شما. رمز لازم نیست.",
-    ],
   },
   "gemini-pro": {
     faq: [
@@ -165,9 +162,6 @@ const BUYING: Record<string, Buying> = {
       ["رمز Canva را می‌خواهید؟", "نه. فقط ایمیل حساب کافی است و دعوت‌نامه به همان ایمیل می‌آید."],
       ["بعد از یک ماه طرح‌هایم چه می‌شود؟", "بعد از پایان دوره، امکانات Pro بسته می‌شود. طرح‌های مهم را پیش از آن دانلود کنید یا به فضای شخصی ببرید."],
     ],
-    needs: [
-      "ایمیل حساب Canva شما. رمز لازم نیست.",
-    ],
   },
   "zoom-pro": {
     faq: [
@@ -179,9 +173,6 @@ const BUYING: Record<string, Buying> = {
     faq: [
       ["بقیه اعضا فایل‌های من را می‌بینند؟", "نه. OneDrive و فایل‌های هر عضو جداست، مگر اینکه خودتان فایلی را به اشتراک بگذارید."],
       ["Copilot هم دارد؟", "امکانات هوش مصنوعی Microsoft 365 Family برای مدیر گروه است، نه اعضا. اگر Copilot برایتان مهم است، پیش از خرید از پشتیبانی بپرسید."],
-    ],
-    needs: [
-      "ایمیل حساب Microsoft شما. رمز لازم نیست.",
     ],
   },
   coursera: {
@@ -220,9 +211,6 @@ const BUYING: Record<string, Buying> = {
       ["آیدی ندارم، چه کنم؟", "در تلگرام از Settings › Username یک آیدی بسازید و همان را هنگام خرید وارد کنید."],
       ["برای دوستم هم می‌توانم بخرم؟", "بله. آیدی دوستتان را وارد کنید؛ پرمیوم به‌صورت هدیه برای او فعال می‌شود."],
       ["حسابم به خطر می‌افتد؟", "نه. هیچ‌وقت شماره، رمز یا کد ورود نمی‌خواهیم. اگر کسی به نام ما کد ورود خواست، ندهید."],
-    ],
-    needs: [
-      "آیدی تلگرام (@username) حسابی که می‌خواهید پرمیوم شود. رمز و کد ورود لازم نیست.",
     ],
   },
   "microsoft-365-owner": {
@@ -278,9 +266,6 @@ const BUYING: Record<string, Buying> = {
       ["استارز را کجا ببینم؟", "در تنظیمات تلگرام، بخش My Stars. بعد از تحویل، موجودی همان‌جا اضافه می‌شود."],
       ["برای دوستم هم می‌توانم استارز بخرم؟", "بله. آیدی او را وارد کنید تا استارز به حساب او فرستاده شود."],
       ["رمز یا کد ورود لازم است؟", "نه. فقط آیدی تلگرام (@username) را می‌خواهیم."],
-    ],
-    needs: [
-      "آیدی تلگرام (@username) حسابی که استارز را می‌گیرد. رمز و کد ورود لازم نیست.",
     ],
   },
   "google-play-us": {

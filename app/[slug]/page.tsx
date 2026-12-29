@@ -13,7 +13,7 @@ import { SHELVES, shelfOf } from "@/lib/shelves";
 import { daysOf, termOf } from "@/lib/terms";
 import { familyTitle } from "@/lib/cards";
 import { versionsOf } from "@/lib/versions";
-import { needOf, receiveOf, warrantyOf, whenOf } from "@/lib/facts";
+import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { logoOf } from "@/lib/logos";
 import { Icon, ProductMark } from "@/components/brand";
 import { ProductWall } from "@/components/product-wall";
@@ -65,11 +65,6 @@ function stepsFor(p: Product, t: DeliveryType): string[] {
   }
 }
 
-/** What to have ready before paying, only when it is not obvious (an account that never had Premium, a region, 2FA on…).
- * A bank card, unfiltered internet or «an account to activate it on» go without saying. */
-function needsFor(p: Product, extra: string[] | undefined): string[] {
-  return extra ?? deliveryTypes(p).filter((t) => t === "own" || t === "username").map((t) => needOf(p, t));
-}
 
 /** «Go از ۱٬۴۱۰٬۰۰۰، Plus از ۳٬۵۷۰٬۰۰۰ تومان»: the lowest price of each version (or duration) still on sale. */
 function priceLine(rows: { name: string; price: number; out: boolean }[]): string | undefined {
@@ -123,9 +118,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const prices = priceLine(rows);
   const faq = [...(buying?.faq ?? []), ...faqFor(p, titleFa, prices)].filter(([q]) => !asked.has(q) && asked.add(q));
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
-  const needs = needsFor(p, buying?.needs), choose = chooseOf(p.id);
+  // Only what is not obvious and not already in the steps (an account that never had Premium, a region, 2FA on…).
+  const needs = buying?.needs ?? [], choose = chooseOf(p.id);
   // Jump links to the sections below; search engines also show them under the result.
-  const toc: [string, string][] = [["s-price", "قیمت"], ...(c.intro ? [["s-about", "درباره"] as [string, string]] : []), ...(choose ? [["s-pick", "کدام را بخرم"] as [string, string]] : []), ["s-how", "مراحل خرید"], ["s-war", "گارانتی"], ["s-faq", "سؤال‌ها"], ...(guides.length ? [["s-guide", "راهنما"] as [string, string]] : [])];
+  // A family page explains each version in its own words: «ChatGPT Go», «ChatGPT Plus», «ChatGPT Business».
+  const kinds = versions.length > 1 ? versions.map((v) => {
+    const o = v.offers.find((x) => !x.out) ?? v.offers[0];
+    return { name: `${title} ${v.name}`, intro: contentOf(o.p).intro, price: v.price, out: v.out, href: productHref(o.p) };
+  }) : [];
+  const toc: [string, string][] = [["s-price", "قیمت"], ...(c.intro || kinds.length > 1 ? [["s-about", "درباره"] as [string, string]] : []), ...(choose ? [["s-pick", "کدام را بخرم"] as [string, string]] : []), ["s-how", "مراحل خرید"], ["s-war", "گارانتی"], ["s-faq", "سؤال‌ها"], ...(guides.length ? [["s-guide", "راهنما"] as [string, string]] : [])];
   const dir = /[آ-ی]/.test(title) ? "rtl" : undefined; // «iTunes ترکیه» reads from the right
   const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
@@ -195,10 +196,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {SHELF_PAGES[shelf] && <Link className="link" href={shelfHref(shelf)}>مقایسه قیمت {SHELF_PAGES[shelf]!.h1.replace(/^خرید /, "")}</Link>}
           </section>
 
-          {c.intro && (
+          {(c.intro || kinds.length > 1) && (
             <section aria-labelledby="s-about">
               <h2 id="s-about">درباره {titleFa}</h2>
-              {c.intro && <p>{c.intro}</p>}
+              {kinds.length > 1
+                ? <ul className="pdp-vs">{kinds.map((k) => (
+                    <li key={k.name} className={k.out ? "off" : ""}>
+                      <h3><bdi>{k.name}</bdi></h3>
+                      {k.intro && <p>{k.intro}</p>}
+                      <Link href={k.href}><span>{k.out ? "ناموجود" : <>از <b className="num">{money(k.price)}</b> تومان</>}</span><Icon id="left" /></Link>
+                    </li>))}</ul>
+                : <p>{c.intro}</p>}
               {c.forWho?.length ? <><h3>مناسب برای</h3><ul className="pdp-for">{c.forWho.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
             </section>
           )}
