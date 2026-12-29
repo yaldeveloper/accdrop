@@ -52,7 +52,7 @@ export const CONTENT: Record<string, ProductContent> = {
     intro: "کد رسمی LinkedIn Premium Career روی حساب شما: پیام مستقیم به استخدام‌کننده‌ها و دیدن بازدیدکننده‌های پروفایل. فقط برای اکانت‌هایی که تا حالا Premium نداشته‌اند.",
     forWho: ["کارجوها و مهاجرت کاری", "فریلنسرها", "فروش و توسعه بازار"] },
   duolingo: { slug: "super-duolingo", faName: "سوپر دولینگو", prefix: "خرید", keyword: "خرید سوپر دولینگو",
-    intro: "Super Duolingo یک‌ساله روی حساب شما، با لینک فعال‌سازی و بدون کارت بانکی: بدون تبلیغ، قلب نامحدود و تمرین شخصی‌سازی‌شده.",
+    intro: "Super Duolingo یک‌ساله روی حساب شما با لینک فعال‌سازی: بدون تبلیغ، قلب نامحدود و تمرین شخصی‌سازی‌شده.",
     forWho: ["زبان‌آموزها", "آماده‌شدن برای مهاجرت", "دانش‌آموزها و دانشجوها"] },
   "chatgpt-go": { slug: "chatgpt-go", faName: "چت جی پی تی گو",
     intro: "ChatGPT Go نسخه اقتصادی ChatGPT است: سقف پیام، تصویر و آپلود فایل خیلی بیشتر از نسخه رایگان، با کمتر از نصف قیمت Plus.",
@@ -65,7 +65,7 @@ export const CONTENT: Record<string, ProductContent> = {
     forWho: ["تولیدکننده‌های ویدئو", "پژوهشگرها", "تیم‌هایی که فضای ابری زیاد لازم دارند"] },
   // ----- Real catalogue (Insight Store) -----
   "google-ai-pro": { slug: "gemini-pro-6-month", faName: "جمنای پرو شش ماهه", keyword: "خرید جمنای پرو (Google AI Pro) شش ماهه",
-    intro: "Google AI Pro شش‌ماهه روی حساب گوگل شما: Gemini Pro، Deep Research و ۲ ترابایت فضای Google One، با کد فعال‌سازی و بدون کارت بانکی.",
+    intro: "Google AI Pro شش‌ماهه روی حساب گوگل شما: Gemini Pro، Deep Research و ۲ ترابایت فضای Google One، با کد فعال‌سازی.",
     forWho: ["دانشجوها و پژوهشگرها", "کاربرهای Gmail و Google Docs", "هر کسی که فضای ابری بیشتر می‌خواهد"] },
   "grok-cursor": { slug: "cursor", faName: "کرسر پرو", keyword: "خرید اکانت Cursor Pro",
     intro: "اکانت آماده Cursor پریمیوم برای یک ماه، به‌همراه Grok پریمیوم؛ کدنویسی با Agent و تکمیل کد هوشمند، و چت و تحقیق با Grok. ۲۸ روز گارانتی.",
