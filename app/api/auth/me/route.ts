@@ -11,7 +11,7 @@ import { referralOn } from "@/lib/referral";
 export const GET = route(async () => {
   const user = await currentUser();
   const [credit, config] = await Promise.all([user ? creditBalance(user.mobile) : 0, referralConfig()]);
-  return json({ user, pay: { card: !!cardInfo(), crypto: cryptoConfigured() }, credit, invite: referralOn(config) });
+  return json({ user, pay: { card: !!(await cardInfo()), crypto: cryptoConfigured() }, credit, invite: referralOn(config) });
 });
 
 export const PATCH = route(async (req: Request) => withUser(async (u) => {
