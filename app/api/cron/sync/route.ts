@@ -7,6 +7,7 @@ import { runSync, syncEvery } from "@/lib/server/sync";
 import { retryWaitingLines } from "@/lib/server/orders";
 import { purgeEvents } from "@/lib/server/stats";
 import { askForReviews } from "@/lib/server/bot/notify";
+import { dailyPricing } from "@/lib/server/pricing";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -32,5 +33,7 @@ export async function GET(req: Request) {
   if (!visit) await purgeEvents().catch((e) => console.error("purge events", e));
   // Buyers whose order was delivered a few days ago are asked once, on Telegram, for a review.
   const asked = visit ? 0 : await askForReviews().catch((e) => { console.error("ask for reviews", e); return 0; });
-  return NextResponse.json({ ok: true, ran: !!summary, summary, late, asked }, { headers: { "cache-control": "no-store" } });
+  // Rival prices for smart pricing, once a day, and a Telegram alert when new price suggestions are waiting.
+  const pricing = visit ? null : await dailyPricing().catch((e) => { console.error("pricing", e); return null; });
+  return NextResponse.json({ ok: true, ran: !!summary, summary, late, asked, pricing }, { headers: { "cache-control": "no-store" } });
 }
