@@ -9,7 +9,7 @@
 // A suggestion is made only when the target differs from today's price by more than NOISE, so the list stays short.
 
 /** Default minimum profit: this share of the cost… */
-export const DEFAULT_MARGIN = 0.15;
+export const DEFAULT_MARGIN = 0.1;
 /** …and at least this many Toman. */
 export const DEFAULT_MIN = 30_000;
 /** How far under the cheapest rival we go. */
