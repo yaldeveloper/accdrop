@@ -16,6 +16,7 @@ const NAV = [
   ["/admin/traffic", "آمار بازدید"],
   ["/admin/orders", "سفارش‌ها"],
   ["/admin/products", "محصولات"],
+  ["/admin/pricing", "قیمت‌گذاری"],
   ["/admin/supplier", "تأمین‌کننده"],
   ["/admin/chat", "چت آنلاین"],
   ["/admin/reviews", "نظرات"],
