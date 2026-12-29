@@ -7,23 +7,23 @@ export type Receive = { title: string; detail: string };
 
 const has = (s: string | undefined, ...w: string[]) => !!s && w.some((x) => s.includes(x));
 
-/** What the customer actually gets for one delivery method: «اکانت آماده», «کد فعال‌سازی», «کلید API»… */
+/** What the customer actually gets for one delivery method, in plain words: «اکانت آماده», «فعال‌سازی روی اکانت خودتان», «کلید API»… */
 export function receiveOf(p: Product, t: DeliveryType): Receive {
   const d = p.deliver;
   switch (t) {
-    case "own": return { title: "فعال‌سازی روی حساب شما", detail: p.ask?.password ? `ایمیل و رمز اکانت ${p.maker} را می‌دهید؛ بعد از فعال‌سازی رمز را تغییر دهید` : `${p.ask?.short ?? "ایمیل"} اکانت ${p.maker} را می‌دهید؛ رمز لازم نیست` };
-    case "shared": return { title: "اکانت آماده اشتراکی", detail: "ایمیل و رمز یک اکانت مشترک با چند نفر؛ ارزان‌تر" };
+    case "own": return { title: "ما روی اکانت شما فعال می‌کنیم", detail: p.ask?.password ? `ایمیل و رمز اکانت ${p.maker} را می‌دهید؛ بعد از فعال‌سازی رمز را تغییر دهید` : `${p.ask?.short ?? "ایمیل"} اکانت ${p.maker} را می‌دهید؛ رمز لازم نیست` };
+    case "shared": return { title: "اکانت مشترک با چند نفر", detail: "ایمیل و رمز یک اکانت مشترک با چند نفر؛ ارزان‌تر" };
     case "ready": return kindOf(p) === "account" && p.types?.ready
       ? { title: p.types.ready.title, detail: p.types.ready.detail }
       : { title: "اکانت آماده اختصاصی", detail: "ایمیل و رمز یک اکانت تازه که فقط متعلق به شماست" };
     case "username": return { title: "فعال‌سازی روی آیدی تلگرام", detail: "فقط نام کاربری؛ کد ورود و رمز نمی‌خواهیم" };
     case "code": {
-      if (kindOf(p) === "gift") return { title: "کد گیفت‌کارت", detail: "کد رسمی که روی حساب خود وارد می‌کنید" };
+      if (kindOf(p) === "gift") return { title: "کد گیفت‌کارت", detail: "کدی که روی اکانت خودتان وارد می‌کنید" };
       if (/-api$/.test(p.id) || p.family === "claude-api") return { title: has(d, "کلید") ? "کلید API" : "کد اعتبار API", detail: "برای استفاده در کد یا ابزارهای برنامه‌نویسی" };
-      if (has(d, "لینک فعال‌سازی")) return { title: "لینک فعال‌سازی", detail: "با یک کلیک روی حساب شما فعال می‌شود" };
-      if (has(d, "کد بازخرید", "کد اعتبار", "کد فعال‌سازی")) return { title: "کد فعال‌سازی", detail: `روی حساب ${p.maker} خود وارد می‌کنید` };
+      if (has(d, "لینک فعال‌سازی")) return { title: "فعال‌سازی روی اکانت خودتان", detail: "یک لینک می‌گیرید و با یک کلیک روی اکانت خودتان فعال می‌شود" };
+      if (has(d, "کد بازخرید", "کد اعتبار", "کد فعال‌سازی")) return { title: "فعال‌سازی روی اکانت خودتان", detail: `یک کد می‌گیرید و خودتان روی اکانت ${p.maker} واردش می‌کنید` };
       if (has(d, "رمز", "اطلاعات ورود", "اطلاعات اکانت", "Gmail")) return { title: "اکانت آماده", detail: "ایمیل و رمز ورود، فقط برای شما" };
-      return { title: "کد رسمی", detail: `روی حساب ${p.maker} خود فعال می‌کنید` };
+      return { title: "فعال‌سازی روی اکانت خودتان", detail: `خودتان روی اکانت ${p.maker} فعالش می‌کنید` };
     }
   }
 }

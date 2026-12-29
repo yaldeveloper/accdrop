@@ -42,9 +42,9 @@ export function termRange(p: Product): string {
 /** How the customer gets it, reduced to the three ways that matter when choosing. */
 export type Way = "own" | "ready" | "code";
 export const WAYS: Record<Way, { title: string; text: string }> = {
-  own: { title: "فعال‌سازی روی حساب شخصی", text: "روی همان حسابی که دارید فعال می‌شود؛ تاریخچه و تنظیماتتان سر جایش می‌ماند." },
+  own: { title: "فعال‌سازی توسط ما", text: "روی همان حسابی که دارید فعال می‌شود؛ تاریخچه و تنظیماتتان سر جایش می‌ماند." },
   ready: { title: "اکانت آماده", text: "یک حساب تازه با اشتراک فعال؛ ایمیل و رمزش را بعد از تأیید پرداخت می‌گیرید." },
-  code: { title: "کد یا لینک فعال‌سازی", text: "کد یا لینک را در صفحه سفارش می‌گیرید و با چند کلیک روی حساب خودتان فعالش می‌کنید." },
+  code: { title: "فعال‌سازی روی اکانت خودتان", text: "در صفحه سفارش یک کد یا لینک می‌گیرید و با چند کلیک روی اکانت خودتان فعالش می‌کنید." },
 };
 export function wayOf(p: Product, t: DeliveryType): Way {
   if (t === "own" || t === "username") return "own";
