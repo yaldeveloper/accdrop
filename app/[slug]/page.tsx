@@ -71,10 +71,19 @@ function needsFor(p: Product, extra: string[] | undefined): string[] {
   return extra ?? deliveryTypes(p).filter((t) => t === "own" || t === "username").map((t) => needOf(p, t));
 }
 
-function faqFor(p: Product): [string, string][] {
+/** «Go از ۱٬۴۱۰٬۰۰۰، Plus از ۳٬۵۷۰٬۰۰۰ تومان»: the lowest price of each version (or duration) still on sale. */
+function priceLine(rows: { name: string; price: number; out: boolean }[]): string | undefined {
+  const min = new Map<string, number>();
+  for (const r of rows) if (!r.out) min.set(r.name, Math.min(r.price, min.get(r.name) ?? Infinity));
+  if (!min.size) return undefined;
+  const all = [...min].slice(0, 5).map(([n, v]) => `${n} از ${money(v)}`);
+  return `${all.length > 1 ? `${all.slice(0, -1).join("، ")} و ${all.at(-1)}` : all[0]} تومان`;
+}
+
+function faqFor(p: Product, fa: string, prices: string | undefined): [string, string][] {
   const t = deliveryTypes(p)[0], months = planKeys(p);
-  const fa = contentOf(p).faName || p.name;
   return [
+    ...(prices ? [[`قیمت ${fa} چقدر است؟`, `${prices}. قیمت‌ها با نرخ روز دلار به‌روز می‌شوند (آخرین به‌روزرسانی: ${PRICES_UPDATED.fa}) و همان مبلغ صفحه، مبلغ نهایی است.`] as [string, string]] : []),
     [`تحویل ${fa} چقدر زمان می‌برد؟`, `${whenOf(p, t)}، پس از تأیید پرداخت. رسیدها هر روز از ۹ صبح تا ۱۲ شب بررسی می‌شوند و وضعیت سفارش در حساب کاربری شما نمایش داده می‌شود.`],
     ...(isSub(p) && daysOf(p, months[0]) !== null ? [[`چگونه ${fa} را تمدید کنم؟`, `در پایان دوره، از بخش «اشتراک‌های من» در حساب کاربری روی «تمدید» بزنید${months.length > 1 ? "؛ می‌توانید مدت دیگری هم انتخاب کنید" : ""}. تمدید خودکار وجود ندارد و بدون سفارش شما مبلغی کسر نمی‌شود.`] as [string, string]] : []),
   ];
@@ -111,9 +120,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const first = types.find((t) => months.some((m) => p.plans[m]?.[t] && !isOut(p, m, t))) ?? types[0];
   const terms = [`تحویل ${whenOf(p, first)}`, warrantyOf(p).label, "پرداخت کارت به کارت"];
   const asked = new Set<string>();
-  const faq = [...(buying?.faq ?? []), ...faqFor(p)].filter(([q]) => !asked.has(q) && asked.add(q));
+  const prices = priceLine(rows);
+  const faq = [...(buying?.faq ?? []), ...faqFor(p, titleFa, prices)].filter(([q]) => !asked.has(q) && asked.add(q));
   const others = listed().filter((x) => brandOf(x) !== brandOf(p) && !familySoldOut(x));
   const needs = needsFor(p, buying?.needs), choose = chooseOf(p.id);
+  // Jump links to the sections below; search engines also show them under the result.
+  const toc: [string, string][] = [["s-price", "قیمت"], ...(c.intro ? [["s-about", "درباره"] as [string, string]] : []), ...(choose ? [["s-pick", "کدام را بخرم"] as [string, string]] : []), ["s-how", "مراحل خرید"], ["s-war", "گارانتی"], ["s-faq", "سؤال‌ها"], ...(guides.length ? [["s-guide", "راهنما"] as [string, string]] : [])];
   const dir = /[آ-ی]/.test(title) ? "rtl" : undefined; // «iTunes ترکیه» reads from the right
   const related = [...others.filter((x) => shelfOf(x) === shelf), ...others.filter((x) => shelfOf(x) !== shelf)].slice(0, 4);
 
@@ -170,16 +182,26 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <Configurator key={p.id} product={publicProduct(p)} />
 
         <div className="pdp-b">
+          <nav className="pdp-toc" aria-label="در این صفحه"><ul>{toc.map(([id, t]) => <li key={id}><a href={`#${id}`}>{t}</a></li>)}</ul></nav>
+
           <section aria-labelledby="s-price">
             <h2 id="s-price">قیمت {titleFa}</h2>
+            <p className="pl-up">به تومان، به‌روزشده در <time dateTime={PRICES_UPDATED.iso}>{PRICES_UPDATED.fa}</time></p>
             <ul className="pl">{rows.map((r) => {
               const tx = <><span><b><bdi>{r.name}</bdi></b><small>{r.info}</small></span><span className="num">{r.out ? "ناموجود" : <>{money(r.price)} <small>تومان</small></>}</span></>;
               // An option of this very page is opened afresh, so the purchase panel starts from it.
               return <li key={r.key} className={`${r.here && rows.some((x) => !x.here) ? "on" : ""} ${r.out ? "off" : ""}`}>{r.here ? <a href={`${r.href}#buy`}>{tx}</a> : <Link href={r.href}>{tx}</Link>}</li>;
             })}</ul>
-            {guides.map((g) => <Link key={g.slug} className="link" href={`/blog/${g.slug}`}>{g.title}</Link>)}
             {SHELF_PAGES[shelf] && <Link className="link" href={shelfHref(shelf)}>مقایسه قیمت {SHELF_PAGES[shelf]!.h1.replace(/^خرید /, "")}</Link>}
           </section>
+
+          {c.intro && (
+            <section aria-labelledby="s-about">
+              <h2 id="s-about">درباره {titleFa}</h2>
+              {c.intro && <p>{c.intro}</p>}
+              {c.forWho?.length ? <><h3>مناسب برای</h3><ul className="pdp-for">{c.forWho.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
+            </section>
+          )}
 
           {choose && (
             <section aria-labelledby="s-pick">
@@ -189,7 +211,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           )}
 
           <section aria-labelledby="s-how">
-            <h2 id="s-how">چطور {fa} بخریم؟</h2>
+            <h2 id="s-how">چطور {titleFa} بخریم؟</h2>
             {needs.length > 0 && <><h3>پیش از خرید</h3>
             <ul className="need">{needs.map((x) => <li key={x}>{x}</li>)}</ul></>}
             {types.map((t) => (
@@ -211,9 +233,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <Reviews productId={p.id} name={p.name} />
 
           <section aria-labelledby="s-faq">
-            <h2 id="s-faq">سؤال‌های خرید {fa}</h2>
+            <h2 id="s-faq">سؤال‌های خرید {titleFa}</h2>
             <div className="qa">{faq.map(([q, a]) => <details key={q}><summary>{q}<Icon id="down" /></summary><p>{a}</p></details>)}</div>
           </section>
+
+          {guides.length > 0 && (
+            <section aria-labelledby="s-guide">
+              <h2 id="s-guide">راهنمای خرید {titleFa}</h2>
+              <ul className="pdp-gd">{guides.map((g) => <li key={g.slug}><Link href={`/blog/${g.slug}`}><span><b>{g.title}</b>{g.excerpt && <small>{g.excerpt}</small>}</span><Icon id="left" /></Link></li>)}</ul>
+            </section>
+          )}
         </div>
       </div>
 
