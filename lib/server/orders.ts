@@ -164,7 +164,7 @@ export async function payOrder(code: string, mobile: string, method: PayMethod =
     await sql`update orders set authority = ${p.authority}, status = 'pending', pay_method = 'crypto' where code = ${code}`;
     return { url: p.url };
   }
-  if (!cardInfo()) return { error: "card_unavailable" };
+  if (!(await cardInfo())) return { error: "card_unavailable" };
   await sql`update orders set authority = ${"C2C-" + code}, status = 'pending', pay_method = 'card' where code = ${code}`;
   return { url: `/orders/${code}/pay` };
 }

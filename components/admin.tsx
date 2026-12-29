@@ -27,6 +27,7 @@ const NAV = [
   ["/admin/users", "کاربران"],
   ["/admin/discounts", "کد تخفیف"],
   ["/admin/referrals", "دعوت دوستان"],
+  ["/admin/card", "کارت بانکی"],
 ] as const;
 
 export function AdminShell({ children }: { children: ReactNode }) {

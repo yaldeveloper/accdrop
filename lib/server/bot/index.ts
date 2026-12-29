@@ -222,7 +222,7 @@ async function summary(k: Kit, c: Chat): Promise<Screen> {
 /** The card to pay to and the exact amount. */
 async function payScreen(k: Kit, code: string, mobile: string): Promise<Screen> {
   const [o] = await loadOrders({ code, mobile });
-  const card = cardInfo();
+  const card = await cardInfo();
   if (!o || !card) return { html: `${k.e("warn")} پرداخت کارت‌به‌کارت الان در دسترس نیست. لطفاً با پشتیبانی تماس بگیرید.`, kb: [[k.b("support", "پشتیبانی", "help")]] };
   const rejected = o.transfer?.rejected;
   return {

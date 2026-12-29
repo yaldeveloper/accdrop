@@ -14,7 +14,7 @@ export const GET = route(async (_req: Request, ctx: Ctx) => withUser(async (u) =
   await expireUnpaid(sql);
   const [o] = await sql`select code, status, total, pay_method, transfer, created_at from orders where code = ${code} and mobile = ${u.mobile}`;
   if (!o) return fail("not_found", 404);
-  const card = cardInfo();
+  const card = await cardInfo();
   if (!card) return fail("card_unavailable", 503);
   return json({ code: o.code, status: o.status, total: Number(o.total), card, transfer: o.transfer ?? null, createdAt: new Date(o.created_at).getTime(), payHours: PAY_HOURS });
 }));
