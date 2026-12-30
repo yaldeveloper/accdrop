@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChatCard } from "@/components/chat-card";
 import { DocPage } from "@/components/doc-page";
 import { Icon } from "@/components/brand";
-import { pageMeta } from "@/lib/site";
+import { SITE, pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({ title: "تماس با ما", description: "پشتیبانی فارسی اک‌دراپ، هر روز ۹ صبح تا ۱۲ شب؛ گفتگوی آنلاین، تیکت و ایمیل.", path: "/contact" });
 
@@ -13,6 +13,7 @@ export default function ContactPage() {
       <section className="doc-cards" aria-label="راه‌های ارتباطی">
         <ChatCard />
         <Link href="/account/tickets/new"><Icon id="receipt" /><b>ثبت تیکت</b><span>برای پیگیری سفارش، پرداخت و گارانتی. پاسخ در حساب کاربری شما نمایش داده می‌شود.</span></Link>
+        <a href={SITE.bot} rel="noopener"><Icon id="bag" /><b>ربات تلگرام اک‌دراپ</b><span>خرید، پرداخت و تحویل سفارش داخل تلگرام: <bdi className="en">@Accdropshop_bot</bdi></span></a>
         <a href="mailto:hello@accdrop.ir"><Icon id="mail" /><b className="en">hello@accdrop.ir</b><span>برای همکاری و امور اداری.</span></a>
       </section>
       <h2>پیگیری سفارش</h2>

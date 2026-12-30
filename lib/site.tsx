@@ -7,6 +7,8 @@ export const SITE = {
   name: "AccDrop",
   faName: "اک‌دراپ",
   email: "hello@accdrop.ir",
+  /** The shop bot (lib/server/bot): browse, order, pay and get the delivery inside Telegram. */
+  bot: "https://t.me/Accdropshop_bot",
   locale: "fa_IR",
   lang: "fa-IR",
   /** Support hours, as on /contact. */
