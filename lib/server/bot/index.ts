@@ -16,6 +16,7 @@ import { money, fa } from "@/lib/format";
 import { SHELVES, SHELF_NOUN, shelfOf, shelves, type Shelf } from "@/lib/shelves";
 import { namesVersion, score, searchProducts } from "@/lib/search";
 import { termOf } from "@/lib/terms";
+import { SITE } from "@/lib/site";
 import { cardPrice, offersOf, onlyOpen, versionOf, versionsOf } from "@/lib/versions";
 import { randomBytes } from "node:crypto";
 import { adminSetPassword } from "../auth";
@@ -325,22 +326,22 @@ async function orderScreen(k: Kit, code: string, mobile: string): Promise<Screen
   if (o.status === "pending" && o.payMethod === "card") kb.push([k.b("card", o.transfer?.rejected ? "ارسال دوباره رسید" : "پرداخت و ارسال رسید", cb("pay", o.code))]);
   const again = o.status !== "pending" && o.status !== "review" && o.lines.length === 1 ? againData(o.lines[0]) : null;
   if (again) kb.push([k.b("cart", "خرید دوباره", again)]);
-  kb.push([page(k, "site", "جزئیات سفارش", `/orders/${o.code}`)]);
+  // Opens the support chat with the order code already typed.
+  kb.push([page(k, "site", "جزئیات سفارش", `/orders/${o.code}`), k.link("support", "پشتیبانی", `${SITE.support}?text=${encodeURIComponent(`سلام، درباره سفارش ${o.code}: `)}`)]);
   kb.push([k.b("back", "سفارش‌های من", "my"), k.b("home", "منوی اصلی", "home")]);
   return { html: orderText(k, o), kb };
 }
 
 function help(k: Kit): Screen {
-  const tg = process.env.NEXT_PUBLIC_TELEGRAM_URL || "";
   return {
     html: [
       `${k.e("support")} <b>پشتیبانی اک‌دراپ</b>`, "",
-      "سؤال قبل از خرید، مشکل در فعال‌سازی یا گارانتی: از صفحه تماس سایت تیکت بزنید یا پیام بدهید.",
+      "سؤال قبل از خرید، مشکل در فعال‌سازی یا گارانتی: در تلگرام به @accdrop_support پیام بدهید (هر روز ۹ صبح تا ۱۲ شب) یا در سایت تیکت بزنید.",
       "شماره سفارش (مثل AD-123456) را هم بنویسید تا سریع‌تر پیگیری شود.",
     ].join("\n"),
     kb: [
-      [k.link("support", "تماس با پشتیبانی", `${site()}/contact`)],
-      ...(tg ? [[k.link("user", "تلگرام پشتیبانی", tg)]] : []),
+      [k.link("support", "پیام به پشتیبانی", SITE.support)],
+      [k.link("site", "راه‌های دیگر تماس", `${site()}/contact`)],
       [k.link("lock", "شرایط گارانتی", `${site()}/guarantee`)],
       [k.b("home", "منوی اصلی", "home")],
     ],
@@ -536,7 +537,7 @@ export async function handleUpdate(u: Update) {
   const c = await loadChat(m.chat.id, from);
   if (c.blocked) {
     if (u.callback_query) await answer(u.callback_query.id);
-    return send(c.id, `${k.e("warn")} این حساب مسدود است. با پشتیبانی تماس بگیرید.`, [[k.link("support", "تماس با پشتیبانی", `${site()}/contact`)]]);
+    return send(c.id, `${k.e("warn")} این حساب مسدود است. با پشتیبانی تماس بگیرید.`, [[k.link("support", "پیام به پشتیبانی", SITE.support)]]);
   }
   if (u.callback_query) return onButton(k, c, u.callback_query.id, u.callback_query.data ?? "", m.message_id);
   return onMessage(k, c, u.message!);
