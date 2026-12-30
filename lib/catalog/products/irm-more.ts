@@ -14,8 +14,8 @@ const opts = (list: Opt[]) => ({
   usdt: Object.fromEntries(list.map(([k, , , , p]) => [k, p])),
   irm: Object.fromEntries(list.map(([k, , id, c]) => [k, irm(id, c)])),
 });
-const API_SOURCE = "سرویس واسطه، غیررسمی";
-const API_NOTE = "کلید رسمی Anthropic یا OpenAI نیست؛ از سرور یک سرویس واسطه کار می‌کند و ممکن است قبل از پایان مدت قطع شود.";
+const API_SOURCE = "کلید API با آدرس اختصاصی";
+const API_NOTE = "کلید رسمی Anthropic یا OpenAI نیست؛ با آدرس (Base URL) اختصاصی خودش کار می‌کند و ممکن است قبل از پایان مدت قطع شود.";
 
 export const IRM_MORE: Product[] = [
   // ----- Gift cards -----
@@ -60,33 +60,33 @@ export const IRM_MORE: Product[] = [
     includes: ["۱۲ ماه Perplexity Pro", "روی حساب خود شما", "ارزان‌تر از ماهانه"] },
 
   // ----- API relay keys (not official keys; said plainly on the page) -----
-  { id: "claude-api", tier: "Bedrock Cloud", name: "Claude API", maker: "سرویس واسطه", category: "ai", monogram: "API", etaMinutes: 30, warranty: "۳۰ روز",
-    source: API_SOURCE, description: "توکن API برای مدل‌های Claude از سرویس واسطه Bedrock Cloud، ۳۰ روزه. " + API_NOTE, use: "برنامه‌نویسی با Claude در Cursor، VS Code و ابزارهای دیگر", axis: "حجم توکن",
+  { id: "claude-api", tier: "توکن ماهانه", name: "Claude API", maker: "API", category: "ai", monogram: "API", etaMinutes: 30, warranty: "۳۰ روز",
+    source: API_SOURCE, description: "توکن API برای مدل‌های Claude، ۳۰ روزه. " + API_NOTE, use: "برنامه‌نویسی با Claude در Cursor، VS Code و ابزارهای دیگر", axis: "حجم توکن",
     ...opts([["2m", "۲ میلیون توکن", 11772, 0.27, 0.5], ["10m", "۱۰ میلیون توکن", 11914, 1.22, 1.7], ["50m", "۵۰ میلیون توکن", 12215, 4.07, 5.7], ["100m", "۱۰۰ میلیون توکن", 12216, 7.6, 10.6]]),
     types: { code: { title: "کد فعال‌سازی API", detail: "کد را در سایت سرویس فعال می‌کنید" } },
     deliver: "کد فعال‌سازی API " + WAIT, howTo: "کد را طبق راهنمای تحویل فعال کنید و آدرس api.bedrock.com.de را به‌عنوان Base URL در ابزار خود بگذارید. این سرویس ربطی به AWS Bedrock آمازون ندارد.",
-    includes: ["سرویس واسطه، غیررسمی", "۳۰ روز اعتبار", "سازگار با Cursor و VS Code"] },
-  { id: "claude-api-teamsoclo", family: "claude-api", tier: "TeamSoclo", name: "Claude API", maker: "سرویس واسطه", category: "ai", monogram: "API", etaMinutes: 30, warranty: "بازگشت پول توکن‌های مصرف‌نشده",
-    source: API_SOURCE, description: "حجم بالای توکن Claude از سرویس واسطه TeamSoclo. " + API_NOTE, use: "کار سنگین برنامه‌نویسی با Claude", axis: "حجم و مدت",
+    includes: ["۳۰ روز اعتبار", "سازگار با Cursor و VS Code"] },
+  { id: "claude-api-teamsoclo", family: "claude-api", tier: "حجم بالا", name: "Claude API", maker: "API", category: "ai", monogram: "API", etaMinutes: 30, warranty: "بازگشت پول توکن‌های مصرف‌نشده",
+    source: API_SOURCE, description: "حجم بالای توکن Claude برای مدت کوتاه. " + API_NOTE, use: "کار سنگین برنامه‌نویسی با Claude", axis: "حجم و مدت",
     ...opts([["100m-3d", "۱۰۰ میلیون توکن، ۳ روز", 8694, 9.6, 13.4], ["200m-7d", "۲۰۰ میلیون توکن، ۷ روز", 8696, 15.47, 21.7], ["200m-30d", "۲۰۰ میلیون توکن، ۳۰ روز", 8697, 13.34, 18.7],
       ["1b-7d", "۱ میلیارد توکن، ۷ روز", 8695, 37.32, 52.2], ["1b-14d", "۱ میلیارد توکن، ۱۴ روز", 9604, 45.32, 63.4], ["1b-30d", "۱ میلیارد توکن، ۳۰ روز", 9605, 53.27, 74.6]]),
     types: { code: { title: "کد فعال‌سازی API", detail: "کد را در سایت سرویس فعال می‌کنید" } },
     deliver: "کد فعال‌سازی API " + WAIT, howTo: "کد را در redeem.teamsoclo.site فعال کنید، کلید را در gpt.teamsoclo.site/check بررسی کنید و gpt.teamsoclo.site را به‌عنوان Base URL بگذارید.",
-    includes: ["سرویس واسطه، غیررسمی", "اگر کلید قطع شود، پول توکن‌های مصرف‌نشده برمی‌گردد"] },
-  { id: "claude-api-gateway", family: "claude-api", tier: "API Gateway", name: "Claude API", maker: "سرویس واسطه", category: "ai", monogram: "API", etaMinutes: 30, warranty: "۳۰ روز",
-    source: API_SOURCE, description: "اعتبار Claude از سرویس واسطه API Gateway، ۳۰ روزه. " + API_NOTE, use: "برنامه‌نویسی با Claude", axis: "اعتبار",
+    includes: ["اگر کلید قطع شود، پول توکن‌های مصرف‌نشده برمی‌گردد"] },
+  { id: "claude-api-gateway", family: "claude-api", tier: "اعتبار دلاری", name: "Claude API", maker: "API", category: "ai", monogram: "API", etaMinutes: 30, warranty: "۳۰ روز",
+    source: API_SOURCE, description: "اعتبار دلاری Claude، ۳۰ روزه. " + API_NOTE, use: "برنامه‌نویسی با Claude", axis: "اعتبار",
     ...opts([["100", "اعتبار ۱۰۰ دلاری سرویس", 8890, 1.69, 2.4], ["500", "اعتبار ۵۰۰ دلاری سرویس", 8891, 6.24, 8.7]]),
     types: { code: { title: "کد فعال‌سازی API", detail: "کد را باید ظرف ۱ ساعت فعال کنید" } },
     deliver: "کد فعال‌سازی API " + WAIT + " کد را ظرف ۱ ساعت بعد از تحویل فعال کنید، وگرنه باطل می‌شود.", howTo: "کد را ظرف ۱ ساعت در fableaiapi.com فعال کنید و Base URL همان سایت را در ابزار خود بگذارید.",
-    includes: ["سرویس واسطه، غیررسمی", "باید ظرف ۱ ساعت فعال شود", "۳۰ روز اعتبار"] },
-  { id: "codex-api", name: "Codex API", maker: "سرویس واسطه", category: "ai", monogram: "API", etaMinutes: 30, warranty: "بازگشت پول توکن‌های مصرف‌نشده",
-    source: API_SOURCE, description: "توکن API برای مدل‌های GPT و Codex از سرویس واسطه TeamSoclo. " + API_NOTE, use: "برنامه‌نویسی با Codex و GPT", axis: "حجم و مدت",
+    includes: ["باید ظرف ۱ ساعت فعال شود", "۳۰ روز اعتبار"] },
+  { id: "codex-api", name: "Codex API", maker: "API", category: "ai", monogram: "API", etaMinutes: 30, warranty: "بازگشت پول توکن‌های مصرف‌نشده",
+    source: API_SOURCE, description: "توکن API برای مدل‌های GPT و Codex. " + API_NOTE, use: "برنامه‌نویسی با Codex و GPT", axis: "حجم و مدت",
     ...opts([["astra-100m-5d", "Astra، ۱۰۰ میلیون توکن، ۵ روز", 8686, 18.66, 26.1], ["500m-3d", "۵۰۰ میلیون توکن، ۳ روز", 8685, 21.34, 29.9], ["500m-30d", "۵۰۰ میلیون توکن، ۱ ماه", 8687, 24.0, 33.6]]),
     types: { code: { title: "کد فعال‌سازی API", detail: "کد را در سایت سرویس فعال می‌کنید" } },
     deliver: "کد فعال‌سازی API " + WAIT, howTo: "کد را در redeem.teamsoclo.site فعال کنید و gpt.teamsoclo.site را به‌عنوان Base URL بگذارید.",
-    includes: ["سرویس واسطه، غیررسمی", "اگر کلید قطع شود، پول توکن‌های مصرف‌نشده برمی‌گردد"] },
-  { id: "cursor-api", name: "Cursor API", maker: "سرویس واسطه", category: "ai", monogram: "CU", etaMinutes: 30, warranty: "۳۰ روز",
-    source: API_SOURCE, description: "کلید ۶۵۰۰ کردیت Cursor Pro برای یک ماه؛ اکانت نیست و از یک سرویس واسطه می‌آید.", use: "کدنویسی با Cursor",
+    includes: ["اگر کلید قطع شود، پول توکن‌های مصرف‌نشده برمی‌گردد"] },
+  { id: "cursor-api", name: "Cursor API", maker: "API", category: "ai", monogram: "CU", etaMinutes: 30, warranty: "۳۰ روز",
+    source: API_SOURCE, description: "کلید ۶۵۰۰ کردیت Cursor Pro برای یک ماه؛ اکانت نیست، کلید کردیت است.", use: "کدنویسی با Cursor",
     ...opts([["1", "۶۵۰۰ کردیت، یک ماه", 3024, 19.15, 26.8]]),
     types: { code: { title: "کلید کردیت", detail: "کلید را طبق راهنمای تحویل در Cursor وارد می‌کنید" } },
     deliver: "کلید کردیت Cursor " + WAIT, howTo: "کلید را طبق راهنمای تحویل در Cursor وارد کنید. خرید اشتباه بازگشت ندارد.",
