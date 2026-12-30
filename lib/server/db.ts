@@ -299,6 +299,15 @@ create table if not exists bot_order_notes (
   sig text not null,
   at timestamptz not null default now()
 );
+-- Options out of stock that a bot chat asked to hear about (lib/server/bot/restock.ts); the row goes once the message is sent.
+create table if not exists bot_restock (
+  chat_id bigint not null references bot_chats(chat_id) on delete cascade,
+  product_id text not null,
+  plan text not null,
+  delivery text not null,
+  created_at timestamptz not null default now(),
+  primary key (chat_id, product_id, plan, delivery)
+);
 `;
 
 /** The SQL client, after making sure the tables exist. */

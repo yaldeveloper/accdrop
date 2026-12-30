@@ -7,6 +7,7 @@ import { runSync, syncEvery } from "@/lib/server/sync";
 import { retryWaitingLines } from "@/lib/server/orders";
 import { purgeEvents } from "@/lib/server/stats";
 import { askForReviews } from "@/lib/server/bot/notify";
+import { notifyRestocks } from "@/lib/server/bot/restock";
 import { dailyPricing } from "@/lib/server/pricing";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,8 @@ export async function GET(req: Request) {
   const visit = new URL(req.url).searchParams.has("visit");
   const summary = await runSync(visit ? "visit" : "cron", visit ? syncEvery() : 2);
   if (summary?.changes.length) revalidatePath("/", "layout");
+  // Customers who asked the bot to tell them when an option is back in stock.
+  const restocked = await notifyRestocks().catch((e) => { console.error("restock", e); return 0; });
   // Paid orders still waiting for a supplier: try again (e.g. after a wallet top-up) and alert about late ones.
   const late = visit ? 0 : await retryWaitingLines().catch((e) => { console.error("retry waiting lines", e); return 0; });
   // Visit statistics older than 90 days are dropped, so the table stays small.
@@ -35,5 +38,5 @@ export async function GET(req: Request) {
   const asked = visit ? 0 : await askForReviews().catch((e) => { console.error("ask for reviews", e); return 0; });
   // Rival prices for smart pricing, once a day, and a Telegram alert when new price suggestions are waiting.
   const pricing = visit ? null : await dailyPricing().catch((e) => { console.error("pricing", e); return null; });
-  return NextResponse.json({ ok: true, ran: !!summary, summary, late, asked, pricing }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ ok: true, ran: !!summary, summary, late, asked, restocked, pricing }, { headers: { "cache-control": "no-store" } });
 }

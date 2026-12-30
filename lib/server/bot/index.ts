@@ -14,9 +14,9 @@ import { DELIVERY, brandOf, etaText, guaranteeOf, isOut, linePrice, listed, opti
 import { STATUS_TITLE, normalizeMobile, normalizeUsername, validMobile, validUsername, type Order } from "@/lib/account";
 import { money, fa } from "@/lib/format";
 import { SHELVES, SHELF_NOUN, shelfOf, shelves, type Shelf } from "@/lib/shelves";
-import { score, searchProducts } from "@/lib/search";
+import { namesVersion, score, searchProducts } from "@/lib/search";
 import { termOf } from "@/lib/terms";
-import { cardPrice, offersOf, onlyOpen, versionOf } from "@/lib/versions";
+import { cardPrice, offersOf, onlyOpen, versionOf, versionsOf } from "@/lib/versions";
 import { randomBytes } from "node:crypto";
 import { adminSetPassword } from "../auth";
 import { loadCatalog } from "../catalog";
@@ -24,7 +24,6 @@ import { cardInfo } from "../card";
 import { siteUrl } from "../crypto";
 import { db } from "../db";
 import { hit } from "../limit";
-import { topProducts } from "../popular";
 import { PAY_HOURS, createOrder, discountRate, forCustomer, loadOrders, payOrder, submitTransfer } from "../orders";
 import { SLOTS, emojiKit, saveEmoji, type Kit, type Slot } from "./emoji";
 import { buildLogos } from "./logos";
@@ -32,6 +31,7 @@ import { ensureMenuButton, webAppOn, webAppUrl } from "./webapp";
 import { isAdmin, onReview } from "./review";
 import { partnerQuote } from "../reseller";
 import { resellerScreen, showsResellerPanel } from "./reseller";
+import { toggleWait, waitsOf } from "./restock";
 import { answer, call, download, edit, esc, send, type Keyboard } from "./telegram";
 
 // ----- Telegram update shapes (only the fields used here) -----
@@ -57,8 +57,6 @@ type Chat = { id: number; mobile: string | null; blocked: boolean; state: State;
 type Screen = { html: string; kb?: Keyboard };
 
 const PAGE = 8;
-/** Products shown on the first screen. */
-const TOP = 6;
 const RECEIPT_MAX = 900_000;
 const site = () => siteUrl();
 /** A page of the store: opened as the Mini App inside Telegram when it can be, else as a link to the site. */
@@ -104,21 +102,18 @@ const unpaid = async (c: Chat) => (c.mobile ? (await loadOrders({ mobile: c.mobi
 async function home(k: Kit, c: Chat): Promise<Screen> {
   const { e, b } = k;
   const name = c.from.first_name ?? "";
-  const [{ ranked, items }, [due], partner] = await Promise.all([topProducts(TOP), unpaid(c), showsResellerPanel(c.mobile)]);
+  const [[due], partner] = await Promise.all([unpaid(c), showsResellerPanel(c.mobile)]);
   return {
     html: [
       `${e("brand")} <b>اک‌دراپ</b>${name ? ` | سلام ${esc(name)}` : ""}`,
       "",
       "اشتراک‌های پرمیوم با پرداخت تومانی، همان قیمت و گارانتی سایت.",
       "",
-      `${e("shop")} نام محصول را بنویسید (مثلاً «جمنای» یا «chatgpt») یا از فهرست انتخاب کنید.`,
-      "",
-      `${e("star")} <b>${ranked ? "پرفروش‌ترین‌ها" : "پیشنهاد اک‌دراپ"}</b>`,
+      `${e("shop")} <b>دسته را انتخاب کنید</b> یا نام محصول را بنویسید (مثلاً «جمنای» یا «chatgpt»).`,
     ].join("\n"),
     kb: [
       ...(due ? [[b("card", `پرداخت سفارش ${due.code}`, cb("pay", due.code))]] : []),
-      ...items.map((p) => row(k, p)),
-      [b("shop", "همه محصولات", "shop")],
+      ...categories(k),
       ...(webAppOn() ? [[k.app("site", "باز کردن فروشگاه", webAppUrl())]] : []),
       [b("box", "سفارش‌های من", "my"), b("support", "پشتیبانی", "help")],
       ...(partner ? [[b("social", "پنل نمایندگی", "rs")]] : []),
@@ -127,11 +122,14 @@ async function home(k: Kit, c: Chat): Promise<Screen> {
   };
 }
 
-function shop(k: Kit): Screen {
-  const rows: Keyboard = [];
+/** The shop's categories, two in a row. */
+function categories(k: Kit): Keyboard {
   const list = shelves();
-  for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2).map((s) => k.b(s.key as Slot, s.title, cb("s", s.key, 0))));
-  rows.push([k.b("home", "منوی اصلی", "home")]);
+  return list.flatMap((_, i) => (i % 2 ? [] : [list.slice(i, i + 2).map((s) => k.b(s.key as Slot, s.title, cb("s", s.key, 0)))]));
+}
+
+function shop(k: Kit): Screen {
+  const rows = [...categories(k), [k.b("home", "منوی اصلی", "home")]];
   return { html: `${k.e("shop")} <b>فروشگاه</b>\n\nدسته را انتخاب کنید:`, kb: rows };
 }
 
@@ -144,17 +142,39 @@ function shelf(k: Kit, key: Shelf, page: number): Screen {
   if (page > 0) nav.push(k.b("prev", "قبلی", cb("s", key, page - 1)));
   if (page < pages - 1) nav.push(k.b("next", "بعدی", cb("s", key, page + 1)));
   if (nav.length) rows.push(nav);
-  rows.push([k.b("back", "دسته‌ها", "shop")]);
+  rows.push([k.b("back", "دسته‌ها", "home")]);
   return { html: `${k.e(key as Slot)} <b>${SHELVES[key]}</b>${pages > 1 ? ` (صفحه ${fa(page + 1)} از ${fa(pages)})` : ""}\n\nمحصول را انتخاب کنید:`, kb: rows };
 }
 
-/** Everything a family sells in one list: version, delivery method and duration, each at its price. One tap picks all three. */
-function choices(k: Kit, p: Product, note = ""): Screen {
-  const vs = variantsOf(p).length ? variantsOf(p) : [p];
+/** A family's types (ChatGPT: Go, Plus, Business). A product sold in one type opens its options right away. */
+async function family(k: Kit, c: Chat, p: Product): Promise<Screen> {
+  const types = versionsOf(p);
+  if (types.length < 2) return choices(k, c, p);
+  const root = variantsOf(p).find((v) => !v.family) ?? p;
+  return {
+    html: `${k.logo(p)} <b>${esc(familyName(root))}</b>\n${esc(root.use || SHELF_NOUN[shelfOf(p)])}\n\nنوع را انتخاب کنید:`,
+    kb: [
+      ...types.map((t) => {
+        const v = t.offers[0].p;
+        return [k.prod(v, `${t.name} · ${t.out ? "ناموجود" : `از ${toman(t.price)}`}`, cb("v", v.id))];
+      }),
+      [k.b("back", "بازگشت", cb("s", shelfOf(p), 0)), k.b("home", "منوی اصلی", "home")],
+    ],
+  };
+}
+
+/** Everything one type (ChatGPT Plus) sells in one list: delivery method and duration, each at its price. One tap picks both.
+ *  An option out of stock is there too: tapping it asks to be told when it is back (restock.ts), tapping again takes that back. */
+async function choices(k: Kit, c: Chat, p: Product, note = "", mark: Slot = "warn"): Promise<Screen> {
+  const all = variantsOf(p);
+  const same = all.filter((v) => versionOf(v) === versionOf(p));
+  const vs = same.length ? same : [p];
+  const typed = versionsOf(p).length > 1;
   const items = vs.flatMap((v) => offersOf(v).flatMap((o) => planKeys(v).flatMap((plan, i) => (v.plans[plan]?.[o.type] === undefined ? [] : [{
     v, o, i, term: optName(v, plan), out: isOut(v, plan, o.type), price: linePrice({ id: v.id, plan, type: o.type }) }]))));
   const versions = vs.length > 1;
-  const root = vs.find((v) => !v.family) ?? p; // the family is named after its main product
+  const root = all.find((v) => !v.family) ?? p; // the family is named after its main product
+  const waits = items.some((x) => x.out) ? await waitsOf(c.id) : new Set<string>();
   // What all rows share is said once above them, so the buttons stay short enough for a phone.
   const oneTerm = items.length > 1 && items.every((x) => x.term === items[0].term) ? items[0].term : "";
   const names = items.map((x) => [
@@ -162,7 +182,9 @@ function choices(k: Kit, p: Product, note = ""): Screen {
   ].filter(Boolean).join(" · ") || x.term);
   const pairs = !versions && items.length > 8;
   const bare = pairs || items.some((x, n) => `${names[n]} · ${toman(x.price)}`.length > 38);
-  const buttons = items.map((x, n) => (x.out ? k.b("cancel", `${names[n]} · ناموجود`, "x")
+  const buttons = items.map((x, n) => (x.out ? waits.has(`${x.v.id}|${planKeys(x.v)[x.i]}|${x.o.type}`)
+    ? k.b("ok", `${names[n]} · خبر می‌دهیم`, cb("w", x.v.id, x.i, x.o.type))
+    : k.b("cancel", `${names[n]} · ${pairs ? "" : "ناموجود · "}خبرم کن`, cb("w", x.v.id, x.i, x.o.type))
     : { ...(versions ? k.prod(x.v, "", "") : k.b(null, "", "")), text: `${names[n]} · ${bare ? money(x.price) : toman(x.price)}`, plain: undefined, callback_data: cb("o", x.v.id, x.i, x.o.type) }));
   const rows: Keyboard = pairs ? buttons.flatMap((_, i) => (i % 2 ? [] : [buttons.slice(i, i + 2)])) : buttons.map((x) => [x]);
   const about = versions
@@ -171,23 +193,23 @@ function choices(k: Kit, p: Product, note = ""): Screen {
       ...offersOf(p).map((o) => `${k.e("box")} ${esc(o.title)}: ${esc(o.detail)}`)];
   return {
     html: [
-      note ? `${k.e("warn")} ${note}\n` : null,
-      `${k.logo(p)} <b>${esc(familyName(root))}</b>`, versions ? "" : esc(p.use || SHELF_NOUN[shelfOf(p)]) + "\n",
+      note ? `${k.e(mark)} ${note}\n` : null,
+      `${k.logo(p)} <b>${esc([familyName(root), typed ? versionOf(p) : ""].filter(Boolean).join(" "))}</b>`, versions ? "" : esc(p.use || SHELF_NOUN[shelfOf(p)]) + "\n",
       ...about, "",
-      [oneTerm && `همه گزینه‌ها ${esc(oneTerm)} هستند.`, bare && "قیمت‌ها به تومان است.", "گزینه را انتخاب کنید:"].filter(Boolean).join(" "),
+      [oneTerm && `همه گزینه‌ها ${esc(oneTerm)} هستند.`, bare && "قیمت‌ها به تومان است.", "گزینه را انتخاب کنید:", items.some((x) => x.out) && "\nگزینه ناموجود را بزنید تا وقتی موجود شد، همین‌جا خبرتان کنیم."].filter(Boolean).join(" "),
     ].filter((x) => x !== null).join("\n"),
-    kb: [...rows, [k.b("back", "بازگشت", cb("s", shelfOf(p), 0)), k.b("home", "منوی اصلی", "home")]],
+    kb: [...rows, [k.b("back", "بازگشت", typed ? cb("f", p.id) : cb("s", shelfOf(p), 0)), k.b("home", "منوی اصلی", "home")]],
   };
 }
 
 /** What a typed product name finds: the product itself when it is clear which one, else a list. Null when nothing matches. */
-function found(k: Kit, query: string): Screen | null {
+async function found(k: Kit, c: Chat, query: string): Promise<Screen | null> {
   const q = query.slice(0, 80);
   if (q.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return null;
   const hits = searchProducts(q).filter((p) => !p.hidden);
   if (!hits.length) return null;
   const named = hits.filter((p) => score(p, q) >= 50);
-  if (named.length === 1) return choices(k, named[0]);
+  if (named.length === 1) return namesVersion(named[0], q) ? choices(k, c, named[0]) : family(k, c, named[0]);
   return {
     html: `${k.e("shop")} نتیجه جست‌وجوی «${esc(q)}»:`,
     kb: [...hits.slice(0, PAGE).map((p) => row(k, p)), [k.b("shop", "همه محصولات", "shop"), k.b("home", "منوی اصلی", "home")]],
@@ -222,7 +244,7 @@ async function summary(k: Kit, c: Chat): Promise<Screen> {
     kb: [
       [k.b("ok", "ثبت سفارش و پرداخت", "buy")],
       [k.b("tag", c.state.discount ? "تغییر کد تخفیف" : "کد تخفیف دارم", "dc")],
-      [k.b("back", "تغییر گزینه", cb("f", p.id)), k.b("home", "منوی اصلی", "home")],
+      [k.b("back", "تغییر گزینه", cb("v", p.id)), k.b("home", "منوی اصلی", "home")],
     ],
   };
 }
@@ -334,7 +356,7 @@ function askInput(k: Kit, sel: Sel, from: TgUser): Screen {
     kb: [...(from.username ? [[k.b("ok", `روی همین آیدی (@${from.username})`, "me")]] : []), [k.b("cancel", "انصراف", "home")]],
   };
   const a = ownAsk(p);
-  return { html: `${head}${k.e("mail")} <b>${esc(a.label)}</b> را بفرستید.\n${esc(a.hint)}`, kb: [[k.b("back", "تغییر گزینه", cb("f", p.id)), k.b("cancel", "انصراف", "home")]] };
+  return { html: `${head}${k.e("mail")} <b>${esc(a.label)}</b> را بفرستید.\n${esc(a.hint)}`, kb: [[k.b("back", "تغییر گزینه", cb("v", p.id)), k.b("cancel", "انصراف", "home")]] };
 }
 
 const contactKeyboard = {
@@ -408,7 +430,7 @@ async function takeReceipt(k: Kit, c: Chat, m: TgMessage) {
   const ref = typed.replace(/\D/g, "").length >= 4 ? typed : "";
   if (!img && !ref) {
     // Still waiting for the receipt, but the customer is looking for another product.
-    const s = found(k, text);
+    const s = await found(k, c, text);
     if (s) return send(c.id, ...asArgs(s));
     return send(c.id, `${k.e("receipt")} عکس رسید یا شماره پیگیری (حداقل ۴ رقم) سفارش ${code} را بفرستید.`, [[k.b("box", "سفارش‌های من", "my"), k.b("home", "منوی اصلی", "home")]]);
   }
@@ -534,7 +556,7 @@ async function onMessage(k: Kit, c: Chat, m: TgMessage) {
     const id = text.split(/\s+/)[1]?.replace(/^p_/, "");
     const p = id ? visible(id) : null;
     await saveState(c, {});
-    return send(c.id, ...asArgs(p ? choices(k, p) : await home(k, c)));
+    return send(c.id, ...asArgs(p ? await family(k, c, p) : await home(k, c)));
   }
   if (text === "/shop") return send(c.id, ...asArgs(shop(k)));
   if (text === "/orders") return c.mobile ? send(c.id, ...asArgs(await myOrders(k, c.mobile))) : askContact(k, c, "my");
@@ -572,7 +594,7 @@ async function onMessage(k: Kit, c: Chat, m: TgMessage) {
     return send(c.id, `${k.e("receipt")} سفارشی در انتظار رسید ندارید.`, [[k.b("box", "سفارش‌های من", "my"), k.b("support", "پشتیبانی", "help")]]);
   }
   if (text) {
-    const s = found(k, text);
+    const s = await found(k, c, text);
     if (s) return send(c.id, ...asArgs(s));
     return send(c.id, `${k.e("shop")} محصولی با این نام پیدا نشد. نام دیگری بنویسید یا از فهرست انتخاب کنید. اگر سؤال دارید، از پشتیبانی بپرسید.`,
       [[k.b("shop", "همه محصولات", "shop"), k.b("support", "پشتیبانی", "help")]]);
@@ -583,10 +605,10 @@ async function onMessage(k: Kit, c: Chat, m: TgMessage) {
 async function onButton(k: Kit, c: Chat, id: string, data: string, msgId: number) {
   const [a, x, y, z] = data.split(":");
   const show = (s: Screen) => edit(c.id, msgId, s.html, s.kb);
-  if (a === "x") return answer(id, "این گزینه الان ناموجود است");
+  if (a === "x") return answer(id, "ناموجود است. محصول را دوباره باز کنید و «خبرم کن» را بزنید."); // on older messages
   await answer(id);
   // Moving on to another screen: what is typed next is a search again, not the answer to the question left behind.
-  if (["shop", "help", "s", "f", "v", "t", "my", "ord"].includes(a) && c.state.step && c.state.step !== "receipt") await saveState(c, { ...c.state, step: undefined, after: undefined });
+  if (["shop", "help", "s", "f", "v", "t", "w", "my", "ord"].includes(a) && c.state.step && c.state.step !== "receipt") await saveState(c, { ...c.state, step: undefined, after: undefined });
   switch (a) {
     case "home": await saveState(c, {}); return show(await home(k, c));
     case "shop": return show(shop(k));
@@ -595,18 +617,26 @@ async function onButton(k: Kit, c: Chat, id: string, data: string, msgId: number
     case "f": case "v": case "t": {
       const p = visible(x);
       if (!p) return show(shop(k));
-      return show(choices(k, p)); // «v» and «t» are on messages sent before the lists were joined
+      return show(await (a === "f" ? family(k, c, p) : choices(k, c, p))); // «t» is on older messages
+    }
+    case "w": {
+      const p = visible(x);
+      const plan = p ? planKeys(p)[Number(y)] : undefined;
+      if (!p || !plan || p.plans[plan]?.[z as DeliveryType] === undefined) return show(shop(k));
+      if (!isOut(p, plan, z)) return show(await choices(k, c, p, "این گزینه موجود شده است و می‌توانید همین حالا بخرید.", "ok"));
+      const on = await toggleWait(c.id, p.id, plan, z);
+      return show(await choices(k, c, p, on ? "ثبت شد. وقتی موجود شد، همین‌جا به شما پیام می‌دهیم." : "دیگر برای این گزینه پیام نمی‌دهیم.", on ? "ok" : "warn"));
     }
     case "o": {
       const p = visible(x);
       const plan = p ? planKeys(p)[Number(y)] : undefined;
       const type = z as DeliveryType;
       if (!p || !plan || !(type in DELIVERY) || !p.plans[plan]?.[type]) return show(shop(k));
-      if (isOut(p, plan, type)) return show(choices(k, p, "این گزینه همین الان ناموجود شد."));
+      if (isOut(p, plan, type)) return show(await choices(k, c, p, "این گزینه همین الان ناموجود شد."));
       // An activation that needs the account's password is ordered on the site: a password shouldn't sit in a chat.
       if (DELIVERY[type].input === "email" && p.ask?.password) return show({
         html: `${k.e("lock")} فعال‌سازی «${esc(p.name)}» به رمز حساب نیاز دارد. برای امنیت شما، رمز را در چت نمی‌گیریم؛ این محصول را از سایت سفارش دهید.`,
-        kb: [[page(k, "site", "خرید در فروشگاه", `/${p.id}`)], [k.b("back", "بازگشت", cb("f", p.id))]],
+        kb: [[page(k, "site", "خرید در فروشگاه", `/${p.id}`)], [k.b("back", "بازگشت", cb("v", p.id))]],
       });
       const sel: Sel = { id: p.id, plan, type };
       if (DELIVERY[type].input) {
