@@ -1,5 +1,7 @@
-import { brandOf, productById } from "@/lib/catalog";
+import { brandOf, familySoldOut, listed, planKeys, productById, type Product } from "@/lib/catalog";
 import "@/lib/catalog/source"; // fills the catalogue on the server
+import { shelfOf } from "@/lib/shelves";
+import { untimed } from "@/lib/terms";
 import { db, dbUrl } from "./db";
 
 /** Fewer paid orders than this say nothing about what is popular. */
@@ -21,4 +23,18 @@ export async function popularIds(): Promise<string[]> {
     g.__acc_pop = { at: Date.now(), ids };
     return ids;
   } catch { return g.__acc_pop?.ids ?? []; }
+}
+
+/** Curated order of the first products until there are enough real sales to rank. */
+const PICKS = ["chatgpt", "gemini", "claude-pro-renew", "canva-pro", "capcut", "spotify", "tgpremium", "perplexity", "linkedin", "microsoft-365", "duolingo", "itunes-us"];
+
+/** The products to show first, in stock only: by real sales when `ranked`, else the shop's own picks. The site's home page and the bot share it. */
+export async function topProducts(n: number): Promise<{ ranked: boolean; items: Product[] }> {
+  const open = listed().filter((p) => !familySoldOut(p) && shelfOf(p) !== "vpn");
+  const byId = (ids: string[]) => ids.map((id) => open.find((p) => brandOf(p) === id)).filter((p): p is Product => !!p);
+  const sold = byId(await popularIds());
+  const ranked = sold.length >= 4;
+  // Imported products still under the supplier's own title are sold on their shelf, not shown off here.
+  const titled = open.filter((p) => !untimed(p, planKeys(p)[0]));
+  return { ranked, items: [...new Set([...(ranked ? sold : byId(PICKS)), ...titled])].slice(0, n) };
 }

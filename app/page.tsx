@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { abs, JsonLd, organizationLd, pageMeta, websiteLd } from "@/lib/site";
 import { contentOf, productHref } from "@/lib/content";
 import Link from "next/link";
-import { brandOf, familySoldOut, listed, planKeys, type Product } from "@/lib/catalog";
+import { familySoldOut, listed, planKeys } from "@/lib/catalog";
 import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
@@ -11,7 +11,7 @@ import { aiJobs } from "@/lib/ai-jobs";
 import { logoOf } from "@/lib/logos";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
-import { popularIds } from "@/lib/server/popular";
+import { topProducts } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
 import { BrandDrop } from "@/components/brand-drop";
 import { AiJobs } from "@/components/ai-jobs";
@@ -35,18 +35,12 @@ export const metadata: Metadata = pageMeta({
   description: "خرید اکانت ChatGPT Plus، Gemini، Claude، اسپاتیفای، CapCut، LinkedIn Premium، تلگرام پرمیوم و گیفت کارت با تومان؛ بدون کارت ارزی، تحویل در صفحه سفارش، گارانتی مشخص و پشتیبانی فارسی.",
 });
 
-/** Curated order of the first products until there are enough real sales to rank. */
-const PICKS = ["chatgpt", "gemini", "claude-pro-renew", "canva-pro", "capcut", "spotify", "tgpremium", "perplexity", "linkedin", "microsoft-365", "duolingo", "itunes-us"];
-
 export default async function Home() {
   await loadCatalog();
   const open = listed().filter((p) => !familySoldOut(p) && shelfOf(p) !== "vpn");
-  const byId = (ids: string[]) => ids.map((id) => open.find((p) => brandOf(p) === id)).filter((p): p is Product => !!p);
-  const sold = byId(await popularIds());
-  const ranked = sold.length >= 4;
   // Imported products still under the supplier's own title are sold on their shelf, not shown off here.
   const titled = open.filter((p) => !untimed(p, planKeys(p)[0]));
-  const top = [...new Set([...(ranked ? sold : byId(PICKS)), ...titled])].slice(0, 8);
+  const { ranked, items: top } = await topProducts(8);
   // Categories with what they start at and the marks of the products in stock.
   const cats = shelves().filter((c) => c.key !== "vpn").map((c) => {
     const items = titled.filter((p) => shelfOf(p) === c.key);
