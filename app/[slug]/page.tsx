@@ -37,14 +37,30 @@ export function generateStaticParams() {
 
 const keywordOf = (p: Product) => contentOf(p).keyword ?? `خرید اکانت ${p.name}`;
 
+/** The options a page is about, with price and stock: the product's own while any is in stock; otherwise those of
+ *  the other versions its price list offers, so a sold-out Gemini Plus page still says Gemini Family is for sale. */
+function pageOffers(p: Product) {
+  const all = versionsOf(p).flatMap((v) => v.offers.flatMap((o) => planKeys(o.p).filter((m) => o.p.plans[m]?.[o.type])
+    .map((m) => ({ p: o.p, m, t: o.type, price: o.p.plans[m]![o.type]!, out: isOut(o.p, m, o.type) }))));
+  const own = all.filter((o) => o.p.id === p.id);
+  return own.some((o) => !o.out) || !all.some((o) => !o.out) ? (own.length ? own : all) : all;
+}
+/** The lowest price in stock on the page, or null when nothing on it can be bought. */
+const fromPrice = (offers: ReturnType<typeof pageOffers>) => {
+  const open = offers.filter((o) => !o.out);
+  return open.length ? Math.min(...open.map((o) => o.price)) : null;
+};
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   await loadCatalog();
   const p = bySlug((await params).slug);
   if (!p) return {};
-  const c = contentOf(p), kw = keywordOf(p), t = deliveryTypes(p)[0];
-  const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`}، ${soldOut(p) ? "مشخصات و گارانتی" : `از ${money(minPrice(p))} تومان`}`;
-  const description = `${kw} با پرداخت تومانی${soldOut(p) ? "" : `، از ${money(minPrice(p))} تومان`}. ${deliveryOf(p, t).title}، تحویل ${whenOf(p, t)}، ${warrantyOf(p).label}.`;
-  const meta = pageMeta({ title, description, path: `/${c.slug}`, image: `/og/${c.slug}.png`, noindex: !buyingOf(p.id) && soldOut(p) }); // nothing to say and nothing to sell
+  const c = contentOf(p), kw = keywordOf(p), offers = pageOffers(p), from = fromPrice(offers);
+  // The option the price is from tells how it is delivered; with nothing in stock, the product's own first way.
+  const lead = offers.find((o) => !o.out && o.price === from) ?? { p, t: deliveryTypes(p)[0] };
+  const title = `${kw.includes(c.faName) ? kw : `${kw} (${c.faName})`}، ${from === null ? "مشخصات و گارانتی" : `از ${money(from)} تومان`}`;
+  const description = `${kw} با پرداخت تومانی${from === null ? "" : `، از ${money(from)} تومان`}. ${deliveryOf(lead.p, lead.t).title}، تحویل ${whenOf(lead.p, lead.t)}، ${warrantyOf(lead.p).label}.`;
+  const meta = pageMeta({ title, description, path: `/${c.slug}`, image: `/og/${c.slug}.png`, noindex: !buyingOf(p.id) && from === null }); // nothing to say and nothing to sell
   return { ...meta, alternates: { ...meta.alternates, canonical: productHref(searchPageOf(p, PRODUCTS)) } };
 }
 
@@ -132,9 +148,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const url = abs(`/${c.slug}`), image = abs(`/og/${c.slug}.png`);
   const options = months.flatMap((m) => types.filter((t) => p.plans[m]?.[t]).map((t) => ({ m, t, price: priceOf({ id: p.id, plan: m, type: t }).price, out: isOut(p, m, t) })));
-  const open = options.filter((o) => !o.out), shown = open.length ? open : options;
+  const open = options.filter((o) => !o.out);
   // The delivery sample shows the option the purchase panel opens on.
   const sample = open.find((o) => o.t === first) ?? open[0] ?? options[0];
+  // Structured offers are what the price list shows: every version of a family, so one version out of stock never marks the page so.
+  const all = pageOffers(p), sold = all.filter((o) => !o.out), shown = sold.length ? sold : all;
   const stock = (out: boolean) => `https://schema.org/${out ? "OutOfStock" : "InStock"}`;
   // Prices are checked against the supplier every day; a month ahead is the longest a listed price is promised.
   const validUntil = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
@@ -156,10 +174,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       } : {}),
       offers: {
         "@type": "AggregateOffer", priceCurrency: "IRR", lowPrice: Math.min(...shown.map((o) => o.price)) * 10, highPrice: Math.max(...shown.map((o) => o.price)) * 10,
-        offerCount: shown.length, availability: stock(!open.length), url, seller: { "@id": ORG_ID },
-        offers: options.map((o) => ({
-          "@type": "Offer", name: `${[p.name, isSub(p) ? termOf(p, o.m) : optionLabel(p, o.m), deliveryOf(p, o.t).title].filter(Boolean).join("، ")}`, priceCurrency: "IRR", price: o.price * 10,
-          priceValidUntil: validUntil, itemCondition: "https://schema.org/NewCondition", availability: stock(o.out), url: `${url}?plan=${o.m}&type=${o.t}`, seller: { "@id": ORG_ID },
+        offerCount: shown.length, availability: stock(!sold.length), url, seller: { "@id": ORG_ID },
+        offers: all.map((o) => ({
+          "@type": "Offer", name: `${[o.p.name, isSub(o.p) ? termOf(o.p, o.m) : optionLabel(o.p, o.m), deliveryOf(o.p, o.t).title].filter(Boolean).join("، ")}`, priceCurrency: "IRR", price: o.price * 10,
+          priceValidUntil: validUntil, itemCondition: "https://schema.org/NewCondition", availability: stock(o.out), url: `${abs(productHref(o.p))}?plan=${o.m}&type=${o.t}`, seller: { "@id": ORG_ID },
           shippingDetails: shipping,
         })),
       },

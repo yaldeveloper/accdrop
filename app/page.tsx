@@ -31,8 +31,8 @@ import { HomeBlog } from "@/components/post-card";
 
 export const revalidate = 60;
 export const metadata: Metadata = pageMeta({
-  title: "اک‌دراپ | خرید اشتراک ChatGPT، Gemini، اسپاتیفای و سرویس‌های جهانی با تومان", absolute: true, path: "/",
-  description: "خرید اکانت ChatGPT Plus، Gemini، Claude، اسپاتیفای، CapCut، LinkedIn Premium، تلگرام پرمیوم و گیفت کارت با تومان؛ بدون کارت ارزی، تحویل در صفحه سفارش، گارانتی مشخص و پشتیبانی فارسی.",
+  title: "خرید اکانت پرمیوم ChatGPT، Gemini و اسپاتیفای با تومان | اک‌دراپ", absolute: true, path: "/",
+  description: "خرید اکانت ChatGPT Plus، Gemini، Claude، اسپاتیفای، تلگرام پرمیوم و گیفت کارت اپل با تومان؛ بدون کارت ارزی، با گارانتی و پشتیبانی فارسی.",
 });
 
 export default async function Home() {
