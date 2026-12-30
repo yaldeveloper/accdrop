@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { PRODUCTS, deliveryOf, optionLabel, sellable, soldOut, type Selection } from "@/lib/catalog";
 import { RESELLER_KINDS, RESELLER_VOLUMES } from "@/lib/account";
-import { optionKey, type ResellerReport } from "@/lib/reseller";
+import { priceList, type ResellerReport } from "@/lib/reseller";
 import { fa, faDate, money } from "@/lib/format";
 import { LoginFlow } from "./login";
 import { useAccount } from "./account";
 import { useStore } from "./store";
 import { OrderRow } from "./orders";
-import { CopyButton, EmptyState } from "./ui";
+import { Icon } from "./brand";
+import { CopyButton, EmptyState, ProductLogo } from "./ui";
 
 /** Application form on /reseller. Signs the visitor in first, then asks four short questions. */
 export function ResellerForm() {
@@ -55,16 +55,6 @@ export function ResellerForm() {
 
 function ResellerChip({ status }: { status: "pending" | "approved" | "rejected" }) {
   return <span className={`bdg ${{ approved: "ok", pending: "info", rejected: "" }[status]}`}>{{ approved: "تأیید شده", pending: "در حال بررسی", rejected: "تأیید نشده" }[status]}</span>;
-}
-
-/** Every option on sale, with the reseller's unit price (or the site price where there is none). */
-function useOptions(prices: Record<string, number> | null) {
-  return useMemo(() => PRODUCTS.filter((p) => !p.hidden && !soldOut(p)).flatMap((p) => Object.entries(p.plans).flatMap(([plan, opts]) =>
-    Object.entries(opts ?? {}).filter(([type, price]) => price && sellable(p, { id: p.id, plan, type } as Selection)).map(([type, price]) => {
-      const sel = { id: p.id, plan, type } as Selection;
-      const yours = prices?.[optionKey(sel)] ?? null;
-      return { p, sel, key: optionKey(sel), label: optionLabel(p, plan), way: deliveryOf(p, sel.type).title, price: price as number, yours };
-    }))), [prices]);
 }
 
 const PERIOD = { month: "این ماه", last: "ماه گذشته", all: "از ابتدا" } as const;
@@ -132,29 +122,45 @@ function Report({ report }: { report: ResellerReport }) {
 function PriceList({ prices }: { prices: Record<string, number> }) {
   const { addLine, notify } = useStore();
   const [q, setQ] = useState("");
-  const [more, setMore] = useState(false);
-  const all = useOptions(prices);
-  const found = all.filter((o) => !q.trim() || `${o.p.name} ${o.label} ${o.way}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const list = more || q.trim() ? found : found.slice(0, 12);
-  const shareText = all.filter((o) => o.yours).map((o) => `${o.p.name} | ${o.label} | ${o.way}: ${money(o.price)} تومان`).join("\n");
+  const [shelf, setShelf] = useState<string>("all");
+  const list = useMemo(() => priceList((k) => prices[k]), [prices]);
+  const term = q.trim().toLowerCase();
+  const shown = list.filter((s) => shelf === "all" || s.key === shelf).map((s) => ({
+    ...s,
+    brands: s.brands.map((b) => ({ ...b, rows: !term || b.name.toLowerCase().includes(term) ? b.rows : b.rows.filter((r) => `${r.p.name} ${r.label} ${r.way}`.toLowerCase().includes(term)) })).filter((b) => b.rows.length),
+  })).filter((s) => s.brands.length);
+  const shareText = list.flatMap((s) => s.brands.flatMap((b) => [`${b.name}`, ...b.rows.map((r) => `  ${r.version ? r.version + " · " : ""}${r.label} · ${r.way}: ${money(r.price)} تومان`), ""])).join("\n").trim();
   return (
     <section className="panel"><div className="rsp-h"><h2>قیمت‌های نمایندگی شما</h2><CopyButton value={shareText} label="کپی لیست قیمت سایت برای کانال" /></div>
-      <p className="muted">قیمت‌ها با نرخ روز به‌روز می‌شوند. «سود شما» با فرض فروش به قیمت سایت است.</p>
-      <input className="inp rsp-q" type="search" placeholder="جست‌وجوی محصول" value={q} onChange={(e) => setQ(e.target.value)} aria-label="جست‌وجوی محصول" />
-      <div className="rsp-tw"><table className="rs-t">
-        <thead><tr><th scope="col">محصول</th><th scope="col">قیمت سایت</th><th scope="col">قیمت شما</th><th scope="col">سود شما</th><th /></tr></thead>
-        <tbody>{list.map((o) => (
-          <tr key={o.key}>
-            <th scope="row"><bdi>{o.p.name}</bdi><br /><small className="muted">{o.label} • {o.way}</small></th>
-            <td className="num" data-l="قیمت سایت">{money(o.price)}</td>
-            <td data-l="قیمت شما" className={`num ${o.yours ? "ok" : ""}`}>{o.yours ? money(o.yours) : <small className="muted">همان قیمت سایت</small>}</td>
-            <td className="num" data-l="سود شما">{o.yours ? money(o.price - o.yours) : "—"}</td>
-            <td><button type="button" className="btn btn-line btn-sm" onClick={() => notify(addLine(o.sel) ? "به سبد اضافه شد" : "این مورد در سبد هست")}>افزودن</button></td>
-          </tr>
-        ))}</tbody></table>
-        {!list.length && <p className="muted">محصولی پیدا نشد.</p>}
-        {list.length < found.length && <button type="button" className="btn btn-line rsp-more" onClick={() => setMore(true)}>نمایش همه {fa(found.length)} گزینه</button>}
+      <p className="muted">روی هر محصول بزنید تا گزینه‌ها و قیمت شما باز شود. قیمت‌ها با نرخ روز به‌روز می‌شوند و «سود شما» با فرض فروش به قیمت سایت است.</p>
+      <div className="rsp-tools">
+        <div className="chips" role="group" aria-label="دسته">
+          {[{ key: "all", title: "همه" }, ...list].map((s) => <button key={s.key} type="button" aria-pressed={shelf === s.key} className={shelf === s.key ? "on" : ""} onClick={() => setShelf(s.key)}>{s.title}</button>)}
+        </div>
+        <input className="inp rsp-q" type="search" placeholder="جست‌وجوی محصول" value={q} onChange={(e) => setQ(e.target.value)} aria-label="جست‌وجوی محصول" />
       </div>
+      {!shown.length && <p className="muted">محصولی پیدا نشد.</p>}
+      {shown.map((s) => (
+        <div key={s.key} className="rsp-shelf">
+          {shelf === "all" && <h3>{s.title}</h3>}
+          {s.brands.map((b) => (
+            <details key={b.id} className="rsp-b" open={!!term}>
+              <summary><ProductLogo id={b.rows[0].p.id} size={40} /><span><b><bdi>{b.name}</bdi></b><small className="muted">{fa(b.rows.length)} گزینه · از {money(Math.min(...b.rows.map((r) => r.yours)))} تومان</small></span><span className="rsp-up ok">سود تا {money(b.maxProfit)}</span><Icon id="down" /></summary>
+              <div className="rsp-tw"><table className="rs-t">
+                <thead><tr><th scope="col">گزینه</th><th scope="col">قیمت سایت</th><th scope="col">قیمت شما</th><th scope="col">سود شما</th><th /></tr></thead>
+                <tbody>{b.rows.map((r) => (
+                  <tr key={r.key}>
+                    <th scope="row">{r.version && <><bdi>{r.version}</bdi> · </>}{r.label}<br /><small className="muted">{r.way}</small></th>
+                    <td className="num" data-l="قیمت سایت">{money(r.price)}</td>
+                    <td className="num ok" data-l="قیمت شما">{money(r.yours)}</td>
+                    <td className="num" data-l="سود شما">{money(r.price - r.yours)}</td>
+                    <td><button type="button" className="btn btn-line btn-sm" onClick={() => notify(addLine(r.sel) ? "به سبد اضافه شد" : "این مورد در سبد هست")}>افزودن</button></td>
+                  </tr>
+                ))}</tbody></table></div>
+            </details>
+          ))}
+        </div>
+      ))}
       <p className="rsp-act"><Link className="btn btn-dark" href="/checkout">تسویه حساب</Link></p>
     </section>
   );
