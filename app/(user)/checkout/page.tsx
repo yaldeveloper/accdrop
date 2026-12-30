@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { STATIC_IP, deliveryOf, extrasLabel, ipPrice, ownAsk, productById, validOwn, type Product, type Selection } from "@/lib/catalog";
-import { RESELLER_RATE, emailTypo, normalizeUsername, validEmail, validUsername } from "@/lib/account";
+import { emailTypo, normalizeUsername, validEmail, validUsername } from "@/lib/account";
 import { itemOf, track } from "@/lib/analytics";
 import { cleanLegal, type LegalInfo, type PayMethod } from "@/lib/billing";
 import { clearDraft, readDraft, saveDraft } from "@/lib/draft";
 import { receiveOf, warrantyOf, whenOf } from "@/lib/facts";
 import { fa, money } from "@/lib/format";
+import { optionKey, partnerLinePrice } from "@/lib/reseller";
 import { termOf } from "@/lib/terms";
 import { Icon } from "@/components/brand";
 import { LoginFlow } from "@/components/login";
@@ -34,7 +35,7 @@ const FAILED: Record<string, string> = {
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, cartReady, removeLine, removeLines, updateLine } = useStore();
-  const { ready, user, placeOrder, pay: payOptions, reseller, credit } = useAccount();
+  const { ready, user, placeOrder, pay: payOptions, partner: partnerInfo, credit } = useAccount();
 
   /** «خرید و ادامه» on a product page sends ?only=<line>: that line is paid alone and the rest of the cart stays. */
   const [only, setOnly] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export default function CheckoutPage() {
   const [legal, setLegal] = useState<LegalInfo>(EMPTY_LEGAL);
   const [badLegal, setBadLegal] = useState<keyof LegalInfo | "">("");
   const [failed, setFailed] = useState("");
-  const [moved, setMoved] = useState<{ prices: number[]; rate: number; was: number; sig: string } | null>(null);
+  const [moved, setMoved] = useState<{ prices: number[]; rate: number; partner: number[] | null; was: number; sig: string } | null>(null);
   const [paying, setPaying] = useState(false);
   const busy = useRef(false);
   const [usdt, setUsdt] = useState(0);
@@ -109,10 +110,14 @@ export default function CheckoutPage() {
   const live = moved?.sig === sig ? moved : null; // the prices the server answered with, for exactly these lines
   const priceAt = (n: number) => live?.prices[n] ?? rows[n].l.price;
   const subtotal = rows.reduce((s, _, n) => s + priceAt(n), 0);
-  // Same rule as the server: an approved reseller's partner price, unless the entered code takes off more.
-  const partner = reseller?.status === "approved" && RESELLER_RATE > (applied?.rate ?? 0);
-  const rate = partner ? RESELLER_RATE : applied?.rate ?? 0;
-  const discount = Math.round((subtotal * rate) / 1000) * 1000;
+  // Same rule as the server: an approved reseller pays the reseller price of each line, unless the entered code takes off more.
+  const units = partnerInfo?.on ? partnerInfo.prices : null;
+  const partnerLines = live ? live.partner : units ? rows.map(({ l }) => partnerLinePrice(l, units[optionKey(l)])) : null;
+  const partnerOff = partnerLines ? subtotal - partnerLines.reduce((s, n) => s + n, 0) : 0;
+  const rate = applied?.rate ?? 0;
+  const codeOff = Math.round((subtotal * rate) / 1000) * 1000;
+  const partner = partnerOff > 0 && partnerOff >= codeOff;
+  const discount = partner ? partnerOff : codeOff;
   const total = subtotal - discount;
 
   const items = () => rows.map(({ l }, n) => itemOf({ ...l, price: priceAt(n) }));
@@ -164,7 +169,7 @@ export default function CheckoutPage() {
     setPaying(false);
     if (r.error === "price_changed" && r.prices) {
       const was = total;
-      setMoved({ prices: r.prices, rate: r.rate ?? 0, was, sig });
+      setMoved({ prices: r.prices, rate: r.rate ?? 0, partner: r.partner ?? null, was, sig });
       if (!r.rate && applied) { setApplied(null); setCodeErr("این کد تخفیف دیگر معتبر نیست."); }
       goTo("co-moved");
       return;
@@ -221,7 +226,7 @@ export default function CheckoutPage() {
           </ul>
           {others > 0 && <p className="note"><Icon id="bag" /><span>{fa(others)} مورد دیگر در سبد خرید شما می‌ماند. <button type="button" className="link" onClick={() => { setOnly(null); history.replaceState(null, "", "/checkout"); }}>پرداخت همه با هم</button></span></p>}
           {applied ? (
-            <p className="co-applied"><Icon id="tag" /><span>کد <bdi className="en">{applied.code}</bdi> اعمال شد{partner ? "، اما قیمت همکاری شما تخفیف بیشتری دارد" : ""}.</span>
+            <p className="co-applied"><Icon id="tag" /><span>کد <bdi className="en">{applied.code}</bdi> اعمال شد{partner ? "، اما قیمت نمایندگی شما ارزان‌تر است" : ""}.</span>
               <button type="button" className="link" onClick={() => { setApplied(null); setCode(""); }}>حذف</button></p>
           ) : (
             <details className="co-code" open={!!codeErr || undefined}>
@@ -236,7 +241,7 @@ export default function CheckoutPage() {
           )}
           <dl className="tot">
             {discount > 0 && <><div><dt>جمع</dt><dd><Price value={subtotal} /></dd></div>
-              <div className="off"><dt>{partner ? `قیمت همکاری (${fa(Math.round(rate * 100))}٪)` : `تخفیف (${fa(Math.round(rate * 100))}٪)`}</dt><dd><Price value={-discount} /></dd></div></>}
+              <div className="off"><dt>{partner ? "قیمت نمایندگی" : `تخفیف (${fa(Math.round(rate * 100))}٪)`}</dt><dd><Price value={-discount} /></dd></div></>}
             {creditUse > 0 && <><div><dt>{discount > 0 ? "پس از تخفیف" : "جمع"}</dt><dd><Price value={total} /></dd></div>
               <div className="off"><dt>اعتبار حساب</dt><dd><Price value={-creditUse} /></dd></div></>}
             <div className="sum"><dt>مبلغ قابل پرداخت</dt><dd><Price value={due} /></dd></div>

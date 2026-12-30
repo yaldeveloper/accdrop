@@ -11,7 +11,7 @@
 // Updates arrive by webhook (app/api/telegram/route.ts). Only private chats are served. The admin alerts and backups go to
 // ALERT_TELEGRAM_CHAT and never pass through here.
 import { DELIVERY, etaText, guaranteeOf, isOut, linePrice, listed, minPrice, optionLabel, ownAsk, planKeys, productById, soldOut, variantsOf, type DeliveryType, type Product } from "@/lib/catalog";
-import { RESELLER_RATE, STATUS_TITLE, normalizeMobile, normalizeUsername, validMobile, validUsername, type Order } from "@/lib/account";
+import { STATUS_TITLE, normalizeMobile, normalizeUsername, validMobile, validUsername, type Order } from "@/lib/account";
 import { money, fa } from "@/lib/format";
 import { SHELVES, SHELF_NOUN, shelfOf, shelves, type Shelf } from "@/lib/shelves";
 import { termOf } from "@/lib/terms";
@@ -23,11 +23,13 @@ import { cardInfo } from "../card";
 import { siteUrl } from "../crypto";
 import { db } from "../db";
 import { hit } from "../limit";
-import { PAY_HOURS, createOrder, discountRate, forCustomer, isPartner, loadOrders, payOrder, submitTransfer } from "../orders";
+import { PAY_HOURS, createOrder, discountRate, forCustomer, loadOrders, payOrder, submitTransfer } from "../orders";
 import { SLOTS, emojiKit, saveEmoji, type Kit, type Slot } from "./emoji";
 import { buildLogos } from "./logos";
 import { ensureMenuButton, webAppOn, webAppUrl } from "./webapp";
 import { isAdmin, onReview } from "./review";
+import { partnerQuote } from "../reseller";
+import { resellerScreen, showsResellerPanel } from "./reseller";
 import { answer, call, download, edit, esc, send, type Keyboard } from "./telegram";
 
 // ----- Telegram update shapes (only the fields used here) -----
@@ -194,9 +196,9 @@ async function summary(k: Kit, c: Chat): Promise<Screen> {
   const s = c.state.sel!;
   const p = productById(s.id);
   const price = linePrice({ id: s.id, plan: s.plan, type: s.type });
-  let rate = c.state.discount ? await discountRate(c.state.discount) : 0;
-  if (c.mobile && RESELLER_RATE > rate && await isPartner(c.mobile)) rate = RESELLER_RATE;
-  const off = Math.round((price * rate) / 1000) * 1000;
+  const rate = c.state.discount ? await discountRate(c.state.discount) : 0;
+  const quote = await partnerQuote(c.mobile, [s]);
+  const off = Math.max(Math.round((price * rate) / 1000) * 1000, quote ? price - quote[0] : 0);
   const offer = offersOf(p).find((o) => o.type === s.type);
   return {
     html: [
@@ -249,6 +251,7 @@ async function myOrders(k: Kit, mobile: string): Promise<Screen> {
     kb: [
       ...list.map((o) => [k.b(null, `${o.code} · ${STATUS_TITLE[o.status]} · ${toman(o.total)}`, cb("ord", o.code))]),
       [k.b("key", "رمز ورود به سایت", "pw")],
+      ...(await showsResellerPanel(mobile) ? [[k.b("social", "پنل نمایندگی", "rs")]] : []),
       [k.b("home", "منوی اصلی", "home")],
     ],
   };
@@ -581,6 +584,7 @@ async function onButton(k: Kit, c: Chat, id: string, data: string, msgId: number
       if (!c.mobile) return askContact(k, c, "buy");
       return placeOrder(k, c);
     }
+    case "rs": return c.mobile ? show(await resellerScreen(k, c.mobile, x, y)) : askContact(k, c, "my");
     case "my": return c.mobile ? show(await myOrders(k, c.mobile)) : askContact(k, c, "my");
     case "pw": return c.mobile ? show({
       html: `${k.e("key")} یک رمز تازه برای ورود به سایت با شماره ${fa(c.mobile)} ساخته می‌شود.\nرمز قبلی از کار می‌افتد و همه دستگاه‌ها از حساب خارج می‌شوند.`,

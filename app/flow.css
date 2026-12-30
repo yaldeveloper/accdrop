@@ -363,3 +363,25 @@ body:has(.gw){background:var(--sunk)}#content:has(.gw){background:var(--sunk)}
 .orv>p{font-size:var(--f-s);line-height:1.9}
 .orv-i{display:grid;gap:12px;padding-block:16px;border-top:var(--rule)}
 .orv-h{display:flex;align-items:center;gap:10px}.orv-h .stars{margin-inline-start:auto}
+/* Reseller panel (account › نمایندگی) */
+.rsp{display:grid;gap:24px;min-width:0}.rsp>*{min-width:0}.rsp h2{margin-bottom:8px}
+.rsp-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}.rsp-h h2{margin:0}
+.rsp-stats{display:grid;gap:12px;margin-block:12px}@media (min-width:768px){.rsp-stats{grid-template-columns:repeat(3,1fr)}}
+.rsp-stats>div{display:grid;gap:2px;padding:14px;background:var(--sunk);font-size:var(--f-s)}.rsp-stats b{font-size:var(--f-h3)}.rsp-stats .ok{color:var(--ok)}
+.rsp-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;block-size:120px;margin-top:12px}
+.rsp-bars>div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;block-size:100%}
+.rsp-bars i{display:block;inline-size:100%;max-inline-size:42px;min-block-size:2px;background:var(--text)}.rsp-bars small{font-size:12px;color:var(--text-2)}
+.rsp-note{font-size:var(--f-xs);margin-top:12px}
+.rsp-q{inline-size:100%;max-inline-size:360px;margin-block:8px 4px}
+.rsp-tw{overflow-x:auto}.rsp-tw .rs-t th small{font-weight:400}
+.rsp-how{display:grid;gap:12px;padding-inline-start:20px;margin-block:8px 16px}.rsp-how li{display:grid;gap:2px}.rsp-how span{color:var(--text-2);font-size:var(--f-s)}
+.rsp-act{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.rsp-more{margin-top:12px}
+@media (max-width:767px){
+  .rsp-tw .rs-t thead{display:none}
+  .rsp-tw .rs-t tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 8px;padding:12px 0;border-top:var(--rule)}
+  .rsp-tw .rs-t th,.rsp-tw .rs-t td{border:0;padding:0}
+  .rsp-tw .rs-t th[scope=row]{grid-column:1/-1}
+  .rsp-tw .rs-t td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--text-2)}
+  .rsp-tw .rs-t td:last-child{grid-column:1/-1}.rsp-tw .rs-t td:last-child .btn{inline-size:100%}
+}

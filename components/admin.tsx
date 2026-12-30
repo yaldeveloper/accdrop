@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { DELIVERY, extrasLabel, optionLabel, productById, deliveryOf, ownAsk } from "@/lib/catalog";
 import { STATUS_TITLE, type Order, type OrderStatus } from "@/lib/account";
 import { fa, faDate, money } from "@/lib/format";
+import { MAX_USD, partnerUnit, type ResellerRule } from "@/lib/reseller";
 import { api, useAccount } from "./account";
 import { BrandLogo, Icon } from "./brand";
 import { StatusChip } from "./orders";
@@ -297,19 +298,31 @@ export function AdminCodes() {
 }
 
 // ----- Resellers -----
-type ResellerRow = { mobile: string; name: string; business: string; kind: string; link: string; volume: string; note: string; status: string; createdAt: number };
+type ResellerRow = { mobile: string; name: string; business: string; kind: string; link: string; volume: string; note: string; status: string; createdAt: number; orders: number; spent: number; saved: number; last: number | null };
+type ResellerCfg = ResellerRule & { on: boolean; at?: string };
+type PreviewRow = { key: string; name: string; label: string; price: number; cost: number | null; guaranteed: boolean };
+type ResellersData = { resellers: ResellerRow[]; config: ResellerCfg; rate: number; preview: PreviewRow[] };
+const enNum = (s: string) => Number(s.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))));
 
 export function AdminResellers() {
   const { notify } = useStore();
-  const { data, reload } = useApi<{ resellers: ResellerRow[] }>("/api/admin/resellers");
+  const { data, reload } = useApi<ResellersData>("/api/admin/resellers");
   const decide = async (mobile: string, status: string) => {
     const r = await api("/api/admin/resellers", { method: "PATCH", body: { mobile, status } });
     if (r.error) notify("ذخیره نشد"); else { notify(status === "approved" ? "تأیید شد" : "رد شد"); reload(); }
   };
   const T: Record<string, string> = { pending: "در حال بررسی", approved: "تأیید شده", rejected: "رد شده" };
+  const approved = data?.resellers.filter((r) => r.status === "approved") ?? [];
   return (
     <>
-      <header className="dash-h"><h1>نماینده‌ها</h1><p className="muted">درخواست‌های نمایندگی را بررسی و تأیید کن.</p></header>
+      <header className="dash-h"><h1>نماینده‌ها</h1><p className="muted">قانون قیمت نمایندگی، درخواست‌ها و خرید هر نماینده.</p></header>
+      {data && <div className="sup-top">
+        <div className="dash-sec sup-stat"><small className="muted">نماینده‌های فعال</small><b className="num">{fa(approved.length)}</b></div>
+        <div className="dash-sec sup-stat"><small className="muted">خرید نماینده‌ها</small><b className="num">{money(approved.reduce((s, r) => s + r.spent, 0))}</b><small className="muted">{fa(approved.reduce((s, r) => s + r.orders, 0))} سفارش پرداخت‌شده</small></div>
+        <div className="dash-sec sup-stat"><small className="muted">سود داده‌شده به نماینده‌ها</small><b className="num">{money(approved.reduce((s, r) => s + r.saved, 0))}</b><small className="muted">فاصله تا قیمت سایت</small></div>
+      </div>}
+      {data && <ResellerRuleForm data={data} onSaved={reload} />}
+      <h2 style={{ margin: "24px 0 12px" }}>درخواست‌ها و نماینده‌ها</h2>
       {!data ? <p className="muted">…</p> : !data.resellers.length ? <p className="muted">درخواستی نیست.</p> : (
         <div className="adm-cards">{data.resellers.map((r) => (
           <div className="dash-sec adm-card" key={r.mobile}>
@@ -318,14 +331,73 @@ export function AdminResellers() {
             <p>{r.kind} • {r.volume}</p>
             {r.link && <p className="en sel">{r.link}</p>}
             {r.note && <p className="muted">{r.note}</p>}
+            {r.status === "approved" && <p>{fa(r.orders)} سفارش • خرید {money(r.spent)} • سود نماینده {money(r.saved)}{r.last ? ` • آخرین خرید ${faDate(r.last, false)}` : ""}</p>}
             <div className="adm-actions">
               {r.status !== "approved" && <button className="btn btn-paper" onClick={() => decide(r.mobile, "approved")}>تأیید</button>}
-              {r.status !== "rejected" && <button className="btn btn-ghost" onClick={() => decide(r.mobile, "rejected")}>رد</button>}
+              {r.status !== "rejected" && <button className="btn btn-ghost" onClick={() => { if (r.status !== "approved" || confirm(`نمایندگی «${r.business}» لغو شود؟ از سفارش بعدی قیمت سایت را می‌پردازد.`)) decide(r.mobile, "rejected"); }}>{r.status === "approved" ? "لغو نمایندگی" : "رد"}</button>}
             </div>
           </div>
         ))}</div>
       )}
     </>
+  );
+}
+
+/** The reseller price rule: our profit per unit in dollars, the cost threshold between the two amounts, and whether it
+ *  applies to real orders, with every option's reseller price under the rule as typed (before saving). */
+function ResellerRuleForm({ data, onSaved }: { data: ResellersData; onSaved: () => void }) {
+  const { notify } = useStore();
+  const c = data.config;
+  const [low, setLow] = useState(String(c.low)), [high, setHigh] = useState(String(c.high)), [threshold, setThreshold] = useState(String(c.threshold));
+  const [on, setOn] = useState(c.on);
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+  const rule: ResellerRule = { low: enNum(low), high: enNum(high), threshold: enNum(threshold) };
+  const bad = !(rule.low > 0 && rule.low <= MAX_USD) || !(rule.high > 0 && rule.high <= MAX_USD) || !(rule.threshold >= 0);
+  const changed = rule.low !== c.low || rule.high !== c.high || rule.threshold !== c.threshold || on !== c.on;
+  const rows = useMemo(() => data.preview.map((r) => {
+    const yours = bad ? null : partnerUnit(r.price, r.cost, rule, data.rate, r.guaranteed);
+    return { ...r, yours, ours: yours !== null && r.cost !== null ? yours - r.cost : null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [data, low, high, threshold, bad]);
+  const list = rows.filter((r) => !q || `${r.name} ${r.label}`.toLowerCase().includes(q.toLowerCase()));
+  const none = rows.filter((r) => r.yours === null).length;
+  const save = async () => {
+    if (bad || busy) return;
+    if (on && !c.on && !confirm("قیمت نمایندگی برای همه نماینده‌های تأییدشده روی سفارش‌های واقعی فعال شود؟")) return;
+    setBusy(true);
+    const r = await api("/api/admin/resellers", { body: { ...rule, on } });
+    setBusy(false);
+    if (r.error) notify("ذخیره نشد: " + r.error); else { notify("قانون قیمت نمایندگی ذخیره شد"); onSaved(); }
+  };
+  return (
+    <section className="dash-sec">
+      <h2>قانون قیمت نمایندگی</h2>
+      <p className="muted">قیمت نماینده = هزینه ما + سود ما. سود ما روی محصول‌های ارزان‌تر از آستانه «سود کم» است و بقیه «سود زیاد». محصولی که گارانتی مدت‌دار دارد (اکانت و اشتراک) همیشه «سود زیاد» دارد، چون یک جایگزینی سود چند فروش را می‌برد. اگر این مبلغ کمتر از یک‌چهارم سود محصول را برای نماینده بگذارد (مثل استارز ۵۰)، سود نصف می‌شود: نصف برای ما و نصف برای نماینده. دلار با نرخ تتر امروز ({money(data.rate)} تومان) حساب می‌شود. نماینده فقط قیمت نهایی خودش را می‌بیند.</p>
+      <form className="adm-form" onSubmit={(e) => { e.preventDefault(); save(); }} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end" }}>
+        <div className="fld"><label htmlFor="rr-l">سود کم (دلار)</label><input id="rr-l" className="ltr" inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} /><small className="muted">≈ {bad ? "—" : money(Math.round(rule.low * data.rate))} تومان</small></div>
+        <div className="fld"><label htmlFor="rr-h">سود زیاد (دلار)</label><input id="rr-h" className="ltr" inputMode="decimal" value={high} onChange={(e) => setHigh(e.target.value)} /><small className="muted">≈ {bad ? "—" : money(Math.round(rule.high * data.rate))} تومان</small></div>
+        <div className="fld"><label htmlFor="rr-t">آستانه هزینه (تومان)</label><input id="rr-t" className="ltr" inputMode="numeric" value={threshold} onChange={(e) => setThreshold(e.target.value)} /><small className="muted">{bad ? "—" : money(rule.threshold)} تومان</small></div>
+        <label className="ap-chk"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> روی سفارش‌های واقعی اعمال شود</label>
+        <button className="btn btn-ink" disabled={bad || busy || !changed}>ذخیره</button>
+      </form>
+      {bad && <p className="bad">هر مقدار دلاری باید بیشتر از صفر و حداکثر {fa(MAX_USD)} باشد.</p>}
+      <p className="muted">{c.on ? "الان فعال است." : "الان خاموش است: نماینده‌ها قیمت سایت را می‌پردازند."}{c.at ? ` آخرین تغییر ${faDate(new Date(c.at).getTime())}.` : ""}{none ? ` ${fa(none)} گزینه قیمت نمایندگی ندارد (هزینه نامعلوم یا سود خیلی کم) و با قیمت سایت فروخته می‌شود.` : ""}</p>
+      <input className="adm-in sup-q" style={{ maxWidth: 260, margin: "8px 0" }} placeholder="جست‌وجو" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="sup-tbl-w"><table className="sup-tbl">
+        <thead><tr><th>گزینه</th><th>هزینه</th><th>قیمت سایت</th><th>قیمت نماینده</th><th>سود ما</th><th>سود نماینده</th></tr></thead>
+        <tbody>{list.map((r) => (
+          <tr key={r.key}>
+            <td><b>{r.name}</b><small className="muted">{r.label}{r.guaranteed ? " • گارانتی مدت‌دار" : ""}</small></td>
+            <td className="num">{r.cost === null ? "—" : money(r.cost)}</td>
+            <td className="num">{money(r.price)}</td>
+            <td className="num">{r.yours === null ? <small className="muted">قیمت سایت</small> : <b>{money(r.yours)}</b>}</td>
+            <td className="num">{r.ours === null ? "—" : money(r.ours)}</td>
+            <td className="num">{r.yours === null ? "—" : money(r.price - r.yours)}</td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </section>
   );
 }
 

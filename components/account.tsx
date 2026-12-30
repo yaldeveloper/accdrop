@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { normalizeMobile, type Order, type ResellerApp, type User } from "@/lib/account";
 import type { DeliveryType } from "@/lib/catalog";
 import type { LegalInfo, PayMethod } from "@/lib/billing";
+import type { PartnerInfo } from "@/lib/reseller";
 
 export type Me = User & { isAdmin: boolean };
 export type PlaceLine = { id: string; plan: string; type: DeliveryType; email?: string; username?: string; seats?: number; ip?: string };
-export type ApiError = { error: string; index?: number; wait?: number; field?: string; prices?: number[]; rate?: number };
+export type ApiError = { error: string; index?: number; wait?: number; field?: string; prices?: number[]; rate?: number; partner?: number[] | null };
 
 type Account = {
   ready: boolean;
@@ -32,6 +33,8 @@ type Account = {
   placeOrder: (lines: PlaceLine[], discountCode: string, method: PayMethod, invoice: LegalInfo | null, expect: number, useCredit?: boolean) => Promise<{ code: string; payUrl: string } | ApiError>;
   refreshOrders: () => Promise<void>;
   reseller: ResellerApp | null;
+  /** For an approved reseller: their prices and purchase report. */
+  partner: PartnerInfo | null;
   applyReseller: (a: Omit<ResellerApp, "mobile" | "createdAt" | "status">) => Promise<boolean>;
 };
 
@@ -72,15 +75,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [reseller, setReseller] = useState<ResellerApp | null>(null);
+  const [partner, setPartner] = useState<PartnerInfo | null>(null);
   const [pay, setPay] = useState({ card: true, crypto: false });
   const [credit, setCredit] = useState(0);
   const [invite, setInvite] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const loadMine = useCallback(async () => {
-    const [o, r] = await Promise.all([api<{ orders: Order[] }>("/api/orders"), api<{ reseller: ResellerApp | null }>("/api/reseller")]);
+    const [o, r] = await Promise.all([api<{ orders: Order[] }>("/api/orders"), api<{ reseller: ResellerApp | null } & Partial<PartnerInfo>>("/api/reseller")]);
     setOrders(o.orders ?? []);
     setReseller(r.reseller ?? null);
+    setPartner(r.reseller?.status === "approved" && r.report ? { on: !!r.on, prices: r.prices ?? null, report: r.report } : null);
   }, []);
 
   const loadMe = useCallback(async () => {
@@ -89,7 +94,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (r.pay) setPay(r.pay);
     setCredit(r.credit ?? 0);
     setInvite(!!r.invite);
-    if (r.user) await loadMine(); else { setOrders([]); setReseller(null); }
+    if (r.user) await loadMine(); else { setOrders([]); setReseller(null); setPartner(null); }
     return r.user ?? null;
   }, [loadMine]);
 
@@ -101,7 +106,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [loadMe]);
 
   const value = useMemo<Account>(() => ({
-    ready, user, orders, now, pay, reseller, credit, invite, reload: loadMe,
+    ready, user, orders, now, pay, reseller, partner, credit, invite, reload: loadMe,
     signIn: async (mobile, password, create) => {
       const r = await api<{ ok: boolean }>(create ? "/api/auth/register" : "/api/auth/login",
         { body: { mobile: normalizeMobile(mobile), password, name: create?.name, ref: create ? invitedBy() ?? undefined : undefined } });
@@ -118,11 +123,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (r.user) setUser(r.user);
       return !!r.user;
     },
-    logout: async () => { await api("/api/auth/logout", { method: "POST", body: {} }); setUser(null); setOrders([]); setReseller(null); },
+    logout: async () => { await api("/api/auth/logout", { method: "POST", body: {} }); setUser(null); setOrders([]); setReseller(null); setPartner(null); },
     placeOrder: async (lines, discount, method, invoice, expect, useCredit) => {
       const r = await api<{ code: string; payUrl: string }>("/api/orders", { body: { lines, discount, method, invoice, expect, useCredit } });
       if (useCredit && r.code) void loadMe();
-      return r.error || !r.code ? { error: r.error ?? "server_error", index: r.index, field: r.field, prices: r.prices, rate: r.rate } : { code: r.code, payUrl: r.payUrl };
+      return r.error || !r.code ? { error: r.error ?? "server_error", index: r.index, field: r.field, prices: r.prices, rate: r.rate, partner: r.partner } : { code: r.code, payUrl: r.payUrl };
     },
     refreshOrders: loadMine,
     applyReseller: async (a) => {
@@ -130,7 +135,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (r.reseller) setReseller(r.reseller);
       return !!r.reseller;
     },
-  }), [ready, user, orders, now, pay, reseller, credit, invite, loadMe, loadMine]);
+  }), [ready, user, orders, now, pay, reseller, partner, credit, invite, loadMe, loadMine]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

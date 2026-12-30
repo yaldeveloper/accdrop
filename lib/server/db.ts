@@ -171,6 +171,7 @@ create table if not exists posts (
 alter table posts add column if not exists keyword text not null default '';
 alter table orders add column if not exists invoice jsonb;
 alter table orders add column if not exists tax_id text not null default '';
+alter table orders add column if not exists partner boolean not null default false;
 create table if not exists legal_profiles (
   mobile text primary key references users(mobile),
   data jsonb not null,

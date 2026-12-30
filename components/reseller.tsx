@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { PRODUCTS, optionLabel, priceOf, soldOut } from "@/lib/catalog";
-import { cheapest } from "@/lib/versions";
-import { RESELLER_KINDS, RESELLER_RATE, RESELLER_VOLUMES } from "@/lib/account";
+import { PRODUCTS, deliveryOf, optionLabel, sellable, soldOut, type Selection } from "@/lib/catalog";
+import { RESELLER_KINDS, RESELLER_VOLUMES } from "@/lib/account";
+import { optionKey, type ResellerReport } from "@/lib/reseller";
 import { fa, faDate, money } from "@/lib/format";
 import { LoginFlow } from "./login";
 import { useAccount } from "./account";
 import { useStore } from "./store";
-import { EmptyState } from "./ui";
+import { OrderRow } from "./orders";
+import { CopyButton, EmptyState } from "./ui";
 
 /** Application form on /reseller. Signs the visitor in first, then asks four short questions. */
 export function ResellerForm() {
@@ -56,30 +57,105 @@ function ResellerChip({ status }: { status: "pending" | "approved" | "rejected" 
   return <span className={`bdg ${{ approved: "ok", pending: "info", rejected: "" }[status]}`}>{{ approved: "تأیید شده", pending: "در حال بررسی", rejected: "تأیید نشده" }[status]}</span>;
 }
 
-/** Account tab: application status, then (once approved) partner prices. */
+/** Every option on sale, with the reseller's unit price (or the site price where there is none). */
+function useOptions(prices: Record<string, number> | null) {
+  return useMemo(() => PRODUCTS.filter((p) => !p.hidden && !soldOut(p)).flatMap((p) => Object.entries(p.plans).flatMap(([plan, opts]) =>
+    Object.entries(opts ?? {}).filter(([type, price]) => price && sellable(p, { id: p.id, plan, type } as Selection)).map(([type, price]) => {
+      const sel = { id: p.id, plan, type } as Selection;
+      const yours = prices?.[optionKey(sel)] ?? null;
+      return { p, sel, key: optionKey(sel), label: optionLabel(p, plan), way: deliveryOf(p, sel.type).title, price: price as number, yours };
+    }))), [prices]);
+}
+
+const PERIOD = { month: "این ماه", last: "ماه گذشته", all: "از ابتدا" } as const;
+const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+const monthName = (k: string) => MONTHS[Number(k.slice(5)) - 1] ?? k;
+
+/** Account tab: application status, then (once approved) the reseller panel: report, prices, ordering and recent orders. */
 export function ResellerPanel() {
-  const { user, reseller } = useAccount();
+  const { user, reseller, partner, orders } = useAccount();
   if (!user) return null;
   if (!reseller) return (
-    <EmptyState icon="users" title="هنوز درخواست نمایندگی نداده‌اید" text="نماینده‌ها سفارش‌ها را با قیمت همکاری ثبت می‌کنند. ثبت درخواست رایگان است."><Link className="btn btn-main" href="/reseller">آشنایی با برنامه نمایندگی</Link></EmptyState>
+    <EmptyState icon="users" title="هنوز درخواست نمایندگی نداده‌اید" text="نماینده‌ها هر محصول را با قیمت نمایندگی می‌خرند و با قیمت خودشان می‌فروشند. ثبت درخواست رایگان است."><Link className="btn btn-main" href="/reseller">آشنایی با برنامه نمایندگی</Link></EmptyState>
   );
-  const pct = fa(Math.round(RESELLER_RATE * 100));
+  const live = reseller.status === "approved" && !!partner?.on && !!partner.prices;
   const text = reseller.status === "rejected" ? "درخواست شما در حال حاضر تأیید نشد. برای توضیح بیشتر یا بررسی دوباره به پشتیبانی پیام دهید."
     : reseller.status === "pending" ? "درخواست‌ها معمولاً ظرف یک روز کاری بررسی می‌شوند و نتیجه در همین صفحه نمایش داده می‌شود."
-      : RESELLER_RATE ? `${pct}٪ زیر قیمت سایت. هنگام ثبت سفارش با همین حساب، تخفیف خودکار اعمال می‌شود.` : "درخواست شما تأیید شده است. پس از اعلام درصد همکاری، تخفیف روی سفارش‌های همین حساب خودکار اعمال می‌شود.";
+      : live ? "قیمت نمایندگی هر محصول در جدول پایین است و هنگام ثبت سفارش با همین حساب، خودکار اعمال می‌شود."
+        : "درخواست شما تأیید شده است. قیمت‌های نمایندگی به‌زودی در همین صفحه فعال می‌شود.";
+  const recent = orders.slice(0, 5);
   return (
-    <>
+    <div className="rsp">
       <section className="panel frm"><span><ResellerChip status={reseller.status} /></span><h2>{reseller.business}</h2><p className="muted">{text}</p>
-        <dl className="od-f"><div><dt>تاریخ درخواست</dt><dd>{faDate(reseller.createdAt, false)}</dd></div><div><dt>محل فروش</dt><dd>{reseller.kind}</dd></div><div><dt>حجم فروش</dt><dd>{reseller.volume}</dd></div>{reseller.link && <div><dt>لینک</dt><dd className="en">{reseller.link}</dd></div>}</dl></section>
-      {reseller.status === "approved" && RESELLER_RATE > 0 && (
-        <section className="panel"><h2>قیمت همکاری</h2>
-          <table className="rs-t"><thead><tr><th scope="col">سرویس</th><th scope="col">قیمت سایت</th><th scope="col">قیمت شما</th></tr></thead>
-            <tbody>{PRODUCTS.filter((p) => !p.hidden && !soldOut(p)).map((p) => {
-              const c = cheapest(p), base = priceOf(c).price, yours = base - Math.round((base * RESELLER_RATE) / 1000) * 1000;
-              return <tr key={p.id}><th scope="row"><bdi>{p.name}</bdi><br /><small className="muted">{optionLabel(p, c.plan)}</small></th><td className="num">{money(base)}</td><td className="num ok">{money(yours)}</td></tr>;
-            })}</tbody></table>
+        {reseller.status !== "approved" && <dl className="od-f"><div><dt>تاریخ درخواست</dt><dd>{faDate(reseller.createdAt, false)}</dd></div><div><dt>محل فروش</dt><dd>{reseller.kind}</dd></div><div><dt>حجم فروش</dt><dd>{reseller.volume}</dd></div>{reseller.link && <div><dt>لینک</dt><dd className="en">{reseller.link}</dd></div>}</dl>}
+      </section>
+      {reseller.status === "approved" && partner && <Report report={partner.report} />}
+      {live && <PriceList prices={partner!.prices!} />}
+      {reseller.status === "approved" && (
+        <section className="panel"><h2>ثبت سفارش برای مشتری</h2>
+          <ol className="rsp-how">
+            <li><b>محصول را به سبد اضافه کنید</b><span>از جدول قیمت‌ها یا صفحه هر محصول. چند محصول برای چند مشتری را می‌توانید یک‌جا ثبت کنید.</span></li>
+            <li><b>اطلاعات مشتری را وارد کنید</b><span>در تسویه حساب، ایمیل یا آیدی تلگرام خود مشتری را بنویسید تا مستقیم روی حساب او فعال شود.</span></li>
+            <li><b>پرداخت با قیمت نمایندگی</b><span>قیمت نمایندگی خودکار کم می‌شود. اطلاعات تحویل و تاریخ پایان گارانتی هر سفارش در «سفارش‌های من» می‌ماند.</span></li>
+          </ol>
+          <p className="rsp-act"><Link className="btn btn-main" href="/services">مشاهده محصولات</Link><Link className="btn btn-line" href="/account/tickets/new?topic=reseller">پیام به پشتیبانی نمایندگی</Link></p>
         </section>
       )}
-    </>
+      {reseller.status === "approved" && (
+        <section className="panel"><div className="rsp-h"><h2>آخرین سفارش‌ها</h2>{orders.length > 5 && <Link className="link" href="/account/orders">همه سفارش‌ها</Link>}</div>
+          {recent.length ? <div className="ords">{recent.map((o) => <OrderRow key={o.code} order={o} />)}</div> : <p className="muted">هنوز سفارشی ثبت نکرده‌اید.</p>}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Report({ report }: { report: ResellerReport }) {
+  const max = Math.max(1, ...report.months.map((m) => m.spent));
+  return (
+    <section className="panel"><h2>گزارش خرید و سود</h2>
+      <div className="rsp-stats">{report.periods.map((x) => (
+        <div key={x.label}><small className="muted">{PERIOD[x.label]}</small><b className="num">{fa(x.orders)} سفارش</b>
+          <span>خرید: <span className="num">{money(x.spent)}</span> تومان</span>
+          <span className="ok">سود شما: <span className="num">{money(x.saved)}</span> تومان</span></div>
+      ))}</div>
+      <div className="rsp-bars" aria-label="خرید شش ماه اخیر">{report.months.map((m) => (
+        <div key={m.month} title={`${monthName(m.month)}: ${fa(m.orders)} سفارش، ${money(m.spent)} تومان`}>
+          <i style={{ blockSize: `${Math.round((m.spent / max) * 100)}%` }} /><small>{monthName(m.month)}</small>
+        </div>
+      ))}</div>
+      <p className="muted rsp-note">سود شما یعنی فاصله قیمت نمایندگی تا قیمت سایت، برای سفارش‌های پرداخت‌شده. اگر گران‌تر از قیمت سایت بفروشید، سود واقعی‌تان بیشتر است.</p>
+    </section>
+  );
+}
+
+function PriceList({ prices }: { prices: Record<string, number> }) {
+  const { addLine, notify } = useStore();
+  const [q, setQ] = useState("");
+  const [more, setMore] = useState(false);
+  const all = useOptions(prices);
+  const found = all.filter((o) => !q.trim() || `${o.p.name} ${o.label} ${o.way}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = more || q.trim() ? found : found.slice(0, 12);
+  const shareText = all.filter((o) => o.yours).map((o) => `${o.p.name} | ${o.label} | ${o.way}: ${money(o.price)} تومان`).join("\n");
+  return (
+    <section className="panel"><div className="rsp-h"><h2>قیمت‌های نمایندگی شما</h2><CopyButton value={shareText} label="کپی لیست قیمت سایت برای کانال" /></div>
+      <p className="muted">قیمت‌ها با نرخ روز به‌روز می‌شوند. «سود شما» با فرض فروش به قیمت سایت است.</p>
+      <input className="inp rsp-q" type="search" placeholder="جست‌وجوی محصول" value={q} onChange={(e) => setQ(e.target.value)} aria-label="جست‌وجوی محصول" />
+      <div className="rsp-tw"><table className="rs-t">
+        <thead><tr><th scope="col">محصول</th><th scope="col">قیمت سایت</th><th scope="col">قیمت شما</th><th scope="col">سود شما</th><th /></tr></thead>
+        <tbody>{list.map((o) => (
+          <tr key={o.key}>
+            <th scope="row"><bdi>{o.p.name}</bdi><br /><small className="muted">{o.label} • {o.way}</small></th>
+            <td className="num" data-l="قیمت سایت">{money(o.price)}</td>
+            <td data-l="قیمت شما" className={`num ${o.yours ? "ok" : ""}`}>{o.yours ? money(o.yours) : <small className="muted">همان قیمت سایت</small>}</td>
+            <td className="num" data-l="سود شما">{o.yours ? money(o.price - o.yours) : "—"}</td>
+            <td><button type="button" className="btn btn-line btn-sm" onClick={() => notify(addLine(o.sel) ? "به سبد اضافه شد" : "این مورد در سبد هست")}>افزودن</button></td>
+          </tr>
+        ))}</tbody></table>
+        {!list.length && <p className="muted">محصولی پیدا نشد.</p>}
+        {list.length < found.length && <button type="button" className="btn btn-line rsp-more" onClick={() => setMore(true)}>نمایش همه {fa(found.length)} گزینه</button>}
+      </div>
+      <p className="rsp-act"><Link className="btn btn-dark" href="/checkout">تسویه حساب</Link></p>
+    </section>
   );
 }
