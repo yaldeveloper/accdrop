@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { DELIVERY, STATIC_IP, maxUnits, linePrice, productById, PRODUCTS, sellable, type DeliveryType, validOwn } from "@/lib/catalog";
 import { loadCatalog } from "./catalog";
-import { RESELLER_RATE, cancelable, normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
+import { cancelable, normalizeUsername, validUsername, type Order, type OrderLine, type OrderStatus } from "@/lib/account";
 import { db } from "./db";
 import { cardInfo } from "./card";
 import { cryptoConfigured, startCrypto } from "./crypto";
@@ -10,6 +10,8 @@ import { supplyLine } from "./supplier";
 import { orderAlert } from "./alerts";
 import { createTicket } from "./tickets";
 import { grantReferrals } from "./referral";
+import { partnerQuote } from "./reseller";
+export { isPartner } from "./reseller";
 
 /** Tells the customer on Telegram, if they use the shop bot (loaded lazily: the bot imports this file). */
 const notify = (code: string) => { void import("./bot/notify").then((m) => m.notifyOrder(code)).catch(() => {}); };
@@ -68,12 +70,6 @@ export async function discountRate(code: string): Promise<number> {
   return d ? Number(d.rate) : 0;
 }
 
-/** True for a reseller the admin approved. */
-export async function isPartner(mobile: string) {
-  const sql = await db();
-  return (await sql`select 1 from resellers where mobile = ${mobile} and status = 'approved'`).length > 0;
-}
-
 /** An unpaid order for exactly these lines that this customer placed in the last two minutes. */
 async function sameRecentOrder(sql: Sql, mobile: string, lines: OrderLine[], total: number) {
   const sig = (id: string, plan: string, type: string, target: string, seats: number, ip: string) => [id, plan, type, target, seats, ip].join("|");
@@ -90,22 +86,26 @@ async function sameRecentOrder(sql: Sql, mobile: string, lines: OrderLine[], tot
 /** `expect` is the total the customer saw before store credit. With `useCredit`, the account's spendable credit pays as much
  *  of the order as it covers; the returned total is what is left to pay (0 when credit covers it all). */
 export async function createOrder(mobile: string, input: LineInput[], discountCode: string, opts: { invoice?: LegalInfo | null; expect?: number; useCredit?: boolean } = {}):
-  Promise<{ code: string; total: number } | { error: string; index?: number } | { error: string; prices: number[]; rate: number }> {
+  Promise<{ code: string; total: number } | { error: string; index?: number } | { error: string; prices: number[]; rate: number; partner: number[] | null }> {
   await loadCatalog(false, { live: true });
   const priced = priceLines(input);
   if ("error" in priced) return priced;
   // Every product stays on sale: a line the supplier can't cover right now is delivered by hand after payment.
   const sql = await db();
   const entered = discountCode.trim().toUpperCase();
-  let rate = await discountRate(entered);
+  const rate = await discountRate(entered);
   let code = rate ? entered : null;
-  // An approved reseller pays the partner price; a discount code is used instead only when it takes off more.
-  if (RESELLER_RATE > rate && await isPartner(mobile)) { rate = RESELLER_RATE; code = null; }
   const subtotal = priced.lines.reduce((s, l) => s + l.price, 0);
-  const discount = Math.round((subtotal * rate) / 1000) * 1000;
+  let discount = Math.round((subtotal * rate) / 1000) * 1000;
+  // An approved reseller pays the reseller price of each line (lib/reseller.ts); a discount code is used instead only when
+  // it takes off more.
+  const quote = await partnerQuote(mobile, priced.lines);
+  const partnerOff = quote ? subtotal - quote.reduce((s, n) => s + n, 0) : 0;
+  const partner = partnerOff > 0 && partnerOff >= discount;
+  if (partner) { discount = partnerOff; code = null; }
   const total = subtotal - discount;
   // The price moved between opening checkout and this request: nothing is ordered until the customer sees the new one.
-  if (opts.expect !== undefined && opts.expect !== total) return { error: "price_changed", prices: priced.lines.map((l) => l.price), rate };
+  if (opts.expect !== undefined && opts.expect !== total) return { error: "price_changed", prices: priced.lines.map((l) => l.price), rate, partner: quote };
   // The same order sent twice (a second tap, or a retry after a lost answer) opens the first one again.
   const again = await sameRecentOrder(sql, mobile, priced.lines, total);
   if (again) return { code: again, total };
@@ -122,8 +122,8 @@ export async function createOrder(mobile: string, input: LineInput[], discountCo
     for (let tries = 0; ; tries++) {
       orderCode = `AD-${randomInt(100000, 1000000)}`;
       const r = await tx`
-        insert into orders (code, mobile, status, subtotal, discount, total, credit, discount_code, invoice)
-        values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total - credit}, ${credit}, ${code},
+        insert into orders (code, mobile, status, subtotal, discount, total, credit, discount_code, partner, invoice)
+        values (${orderCode}, ${mobile}, 'pending', ${subtotal}, ${discount}, ${total - credit}, ${credit}, ${code}, ${partner},
           ${opts.invoice ? sql.json(opts.invoice) : null})
         on conflict do nothing returning code`;
       if (r.length) break;
@@ -350,7 +350,7 @@ export async function loadOrders(where: { mobile?: string; code?: string; status
   return rows.map((o) => ({
     code: o.code, mobile: o.mobile, status: o.status as OrderStatus,
     createdAt: ms(o.created_at)!, paidAt: ms(o.paid_at), activatedAt: ms(o.activated_at),
-    subtotal: Number(o.subtotal), discount: Number(o.discount), total: Number(o.total), credit: Number(o.credit ?? 0),
+    subtotal: Number(o.subtotal), discount: Number(o.discount), partner: !!o.partner, total: Number(o.total), credit: Number(o.credit ?? 0),
     refId: o.ref_id ?? undefined, adminNote: o.admin_note, payMethod: o.pay_method,
     transfer: o.transfer ?? null,
     invoice: o.invoice ?? null, taxId: o.tax_id || undefined, cancelRequestedAt: ms(o.cancel_requested_at),

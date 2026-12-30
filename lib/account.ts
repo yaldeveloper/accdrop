@@ -17,7 +17,7 @@ export type OrderStatus = "pending" | "review" | "paid" | "activating" | "active
 /** What a customer reported about a card-to-card transfer, and the admin's note when it could not be found. */
 export type Transfer = { ref?: string; receipt?: boolean; at: string; rejected?: string; rejectedAt?: string; last4?: string; time?: string };
 export type Order = {
-  code: string; createdAt: number; lines: OrderLine[]; subtotal: number; discount: number; mobile: string;
+  code: string; createdAt: number; lines: OrderLine[]; subtotal: number; discount: number; /** The discount is the reseller price, not a code. */ partner?: boolean; mobile: string;
   /** What is paid in money, after the discount and store credit. */
   total: number;
   /** Store credit paid on the order (Toman); it comes back to the account if the order is canceled or refunded. */
@@ -83,15 +83,7 @@ export type ResellerApp = {
   createdAt: number; status: "pending" | "approved" | "rejected";
 };
 
-/**
- * The partner discount an approved reseller gets on every order, below the site price (0.08 = 8%). Set by the owner in
- * NEXT_PUBLIC_RESELLER_RATE; while it is not set the program promises no percentage anywhere and nothing is taken off.
- * Read at build time in the browser, so a change needs a deploy.
- */
-export const RESELLER_RATE = (() => {
-  const r = Number(process.env.NEXT_PUBLIC_RESELLER_RATE);
-  return r > 0 && r <= 0.3 ? r : 0;
-})();
+// Reseller prices: lib/reseller.ts.
 export const RESELLER_KINDS = ["کانال تلگرام یا پیج اینستاگرام", "فروشگاه اینترنتی", "فروشگاه حضوری یا کافی‌نت", "فریلنسر یا آژانس", "سایر"];
 export const RESELLER_VOLUMES = ["کمتر از ۱۰ سفارش در ماه", "۱۰ تا ۵۰ سفارش در ماه", "بیشتر از ۵۰ سفارش در ماه"];
 

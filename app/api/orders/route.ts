@@ -14,7 +14,7 @@ export const POST = route(async (req: Request) => withUser(async (u) => {
     legal = c.info;
   }
   const r = await createOrder(u.mobile, lines ?? [], String(discount ?? ""), { invoice: legal, expect: typeof expect === "number" ? expect : undefined, useCredit: useCredit === true });
-  if ("error" in r) return "prices" in r ? fail(r.error, 409, { prices: r.prices, rate: r.rate }) : fail(r.error, 400, { index: r.index });
+  if ("error" in r) return "prices" in r ? fail(r.error, 409, { prices: r.prices, rate: r.rate, partner: r.partner }) : fail(r.error, 400, { index: r.index });
   const p = await payOrder(r.code, u.mobile, asMethod(method));
   return "error" in p ? fail(p.error) : json({ code: r.code, payUrl: p.url });
 }));
