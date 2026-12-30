@@ -1,20 +1,21 @@
 // Reseller panel in the shop bot: callback data «rs:…», routed here from onButton in index.ts.
 //   rs           the panel: status and this month's report
-//   rs:p:<page>  the reseller's price list, a page at a time
+//   rs:p         the reseller's price list: categories
+//   rs:p:<shelf> the brands of a category
+//   rs:b:<brand> a brand's options with the reseller's price
 //   rs:r         purchases and profit over the last six months
 // Buying in the bot already uses the reseller price (createOrder in lib/server/orders.ts). Resellers see only their final
 // price, never our cost or profit.
-import { PRODUCTS, deliveryOf, optionLabel, sellable, soldOut, type Selection } from "@/lib/catalog";
+import { productById } from "@/lib/catalog";
 import { fa, money } from "@/lib/format";
-import { optionKey, type ResellerReport } from "@/lib/reseller";
+import { priceList, type ResellerReport } from "@/lib/reseller";
 import { siteUrl } from "../crypto";
 import { db } from "../db";
 import { pricesFor, resellerConfig, resellerReport } from "../reseller";
-import type { Kit } from "./emoji";
+import type { Kit, Slot } from "./emoji";
 import { esc, type Keyboard } from "./telegram";
 
 type Screen = { html: string; kb?: Keyboard };
-const PER_PAGE = 12;
 const toman = (n: number) => `${money(n)} تومان`;
 const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 const monthName = (k: string) => MONTHS[Number(k.slice(5)) - 1] ?? k;
@@ -50,24 +51,29 @@ export async function resellerScreen(k: Kit, mobile: string, view?: string, arg?
     kb: [[k.b("home", "منوی اصلی", "home")]],
   };
 
-  if (view === "p") {
-    const all = PRODUCTS.filter((p) => !p.hidden && !soldOut(p)).flatMap((p) => Object.entries(p.plans).flatMap(([plan, opts]) =>
-      Object.entries(opts ?? {}).flatMap(([type, price]) => {
-        const sel = { id: p.id, plan, type } as Selection;
-        const yours = prices.get(optionKey(sel));
-        return price && yours && sellable(p, sel) ? [{ name: p.name, label: optionLabel(p, plan), way: deliveryOf(p, sel.type).title, price: price as number, yours }] : [];
-      })));
-    const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
-    const n = Math.min(pages - 1, Math.max(0, Number(arg) || 0));
-    const rows = all.slice(n * PER_PAGE, (n + 1) * PER_PAGE).map((o) =>
-      `• <b>${esc(o.name)}</b> · ${esc(o.label)} · ${esc(o.way)}\n   قیمت شما <b>${toman(o.yours)}</b> · سایت ${toman(o.price)} · سود ${toman(o.price - o.yours)}`);
-    const nav = [
-      ...(n > 0 ? [k.b("prev", "قبلی", `rs:p:${n - 1}`)] : []),
-      ...(n < pages - 1 ? [k.b("next", "بعدی", `rs:p:${n + 1}`)] : []),
-    ];
+  if (view === "p" || view === "b") {
+    const list = priceList((key) => prices.get(key));
+    const priceBack = [k.b("back", "دسته‌ها", "rs:p"), k.b("home", "منوی اصلی", "home")];
+    if (view === "b") {
+      const brand = list.flatMap((x) => x.brands).find((x) => x.id === arg);
+      if (!brand) return resellerScreen(k, mobile, "p");
+      const rows = brand.rows.map((r) => `• <b>${esc(r.version ? `${r.version} · ${r.label}` : r.label)}</b>${r.way ? ` · ${esc(r.way)}` : ""}\n   قیمت شما <b>${toman(r.yours)}</b> · سایت ${toman(r.price)} · سود ${toman(r.price - r.yours)}`);
+      return {
+        html: [`${k.logo(brand.rows[0].p, k.e("tag"))} <b>${esc(brand.name)}</b> · قیمت‌های نمایندگی شما`, "", ...rows, "", "سود با فرض فروش به قیمت سایت است."].join("\n"),
+        kb: [[k.b("shop", `خرید ${brand.name}`, `f:${productById(brand.id).hidden ? brand.rows[0].p.id : brand.id}`)], [k.b("back", list.find((x) => x.key === brand.shelf)?.title ?? "بازگشت", `rs:p:${brand.shelf}`)], priceBack],
+      };
+    }
+    const shelf = list.find((x) => x.key === arg);
+    if (shelf) {
+      const kb: Keyboard = [];
+      for (let i = 0; i < shelf.brands.length; i += 2) kb.push(shelf.brands.slice(i, i + 2).map((x) => k.prod(x.rows[0].p, `${x.name} · ${fa(x.rows.length)}`, `rs:b:${x.id}`)));
+      return { html: `${k.e("tag")} <b>${esc(shelf.title)}</b>\n\nمحصول را انتخاب کنید تا گزینه‌ها و قیمت شما را ببینید:`, kb: [...kb, priceBack] };
+    }
+    const kb: Keyboard = [];
+    for (let i = 0; i < list.length; i += 2) kb.push(list.slice(i, i + 2).map((x) => k.b(x.key as Slot, `${x.title} · ${fa(x.brands.length)}`, `rs:p:${x.key}`)));
     return {
-      html: [`${k.e("tag")} <b>قیمت‌های نمایندگی شما</b> (صفحه ${fa(n + 1)} از ${fa(pages)})`, "سود با فرض فروش به قیمت سایت است. قیمت‌ها با نرخ روز به‌روز می‌شوند.", "", ...rows].join("\n"),
-      kb: [...(nav.length ? [nav] : []), [k.b("shop", "خرید با قیمت نمایندگی", "shop")], ...back],
+      html: `${k.e("tag")} <b>قیمت‌های نمایندگی شما</b>\n\nدسته را انتخاب کنید. قیمت‌ها با نرخ روز به‌روز می‌شوند.`,
+      kb: [...kb, ...back],
     };
   }
 
@@ -87,7 +93,7 @@ export async function resellerScreen(k: Kit, mobile: string, view?: string, arg?
       "هر خریدی که با همین حساب در ربات یا سایت ثبت کنید، خودکار با قیمت نمایندگی حساب می‌شود. هنگام سفارش، ایمیل یا آیدی تلگرام خود مشتری را وارد کنید تا مستقیم روی حساب او فعال شود.",
     ].join("\n"),
     kb: [
-      [k.b("tag", "قیمت‌های من", "rs:p:0"), k.b("receipt", "گزارش خرید و سود", "rs:r")],
+      [k.b("tag", "قیمت‌های من", "rs:p"), k.b("receipt", "گزارش خرید و سود", "rs:r")],
       [k.b("shop", "خرید برای مشتری", "shop"), k.b("box", "سفارش‌ها", "my")],
       [k.link("site", "پنل نمایندگی در سایت", `${siteUrl()}/account/reseller`)],
       [k.b("home", "منوی اصلی", "home")],

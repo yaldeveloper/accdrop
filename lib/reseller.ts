@@ -10,7 +10,9 @@
 // The amounts, the threshold and whether it applies are set by the admin in /admin/resellers (lib/server/reseller.ts).
 // An option whose cost we don't know gets no reseller price: it sells at the site price.
 // Resellers only ever see their final price, never our cost or our profit.
-import { ALL_PRODUCTS, ipPrice, linePrice, productById, STATIC_IP, type Selection } from "@/lib/catalog";
+import { ALL_PRODUCTS, PRODUCTS, brandOf, listed, deliveryOf, ipPrice, linePrice, optionLabel, planKeys, productById, sellable, soldOut, variantsOf, STATIC_IP, type Product, type Selection } from "@/lib/catalog";
+import { SHELVES, shelfOf, type Shelf } from "@/lib/shelves";
+import { versionOf } from "@/lib/versions";
 import { warrantyOf } from "@/lib/facts";
 
 export type ResellerRule = {
@@ -72,3 +74,38 @@ export type ResellerReport = {
 /** What an approved reseller's account knows: whether reseller prices apply now, their unit price of each option (option
  *  key → Toman) and their purchase report. */
 export type PartnerInfo = { on: boolean; prices: Record<string, number> | null; report: ResellerReport };
+
+// ----- The reseller's price list, ordered like the shop (lib/shelves.ts): category → brand → version and option -----
+export type PriceRow = { key: string; p: Product; sel: Selection; version: string; label: string; way: string; price: number; yours: number };
+export type PriceBrand = { id: string; name: string; shelf: Shelf; rows: PriceRow[]; maxProfit: number };
+export type PriceShelf = { key: Shelf; title: string; brands: PriceBrand[] };
+
+/** A family's name without its version: «ChatGPT» for ChatGPT Plus, Go and Business. */
+export const familyName = (p: Product) => (variantsOf(p).length > 1 ? p.name.replace(versionOf(p), "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim() || p.name : p.name);
+
+/** Every option on sale that has a reseller price, grouped by category and brand, in shop order (cheapest version first,
+ *  then by option). Options without a reseller price are left out: they sell at the site price. */
+export function priceList(unitOf: (key: string) => number | null | undefined): PriceShelf[] {
+  const brands = new Map<string, PriceBrand>();
+  for (const p of PRODUCTS) {
+    if (p.hidden || soldOut(p)) continue;
+    const fam = brandOf(p);
+    for (const plan of planKeys(p)) for (const [type, price] of Object.entries(p.plans[plan] ?? {})) {
+      const sel = { id: p.id, plan, type } as Selection;
+      const yours = unitOf(optionKey(sel));
+      if (!price || !yours || !sellable(p, sel)) continue;
+      let b = brands.get(fam);
+      if (!b) { const root = productById(fam); b = { id: fam, name: familyName(root.hidden ? p : root), shelf: shelfOf(p), rows: [], maxProfit: 0 }; brands.set(fam, b); }
+      b.rows.push({ key: optionKey(sel), p, sel, version: variantsOf(p).length > 1 && !optionLabel(p, plan).includes(versionOf(p)) ? versionOf(p) : "", label: optionLabel(p, plan), way: deliveryOf(p, sel.type).title === optionLabel(p, plan) ? "" : deliveryOf(p, sel.type).title, price: price as number, yours });
+      b.maxProfit = Math.max(b.maxProfit, (price as number) - yours);
+    }
+  }
+  const shop = listed().map(brandOf);
+  const order = (b: PriceBrand) => { const i = shop.indexOf(b.id); return i < 0 ? 1e6 : i; };
+  for (const b of brands.values()) {
+    const vs = variantsOf(productById(b.id)).map((x) => x.id);
+    b.rows.sort((x, y) => vs.indexOf(x.p.id) - vs.indexOf(y.p.id) || x.price - y.price);
+  }
+  return (Object.keys(SHELVES) as Shelf[]).map((key) => ({ key, title: SHELVES[key], brands: [...brands.values()].filter((b) => b.shelf === key).sort((a, b) => order(a) - order(b)) }))
+    .filter((s) => s.brands.length);
+}
