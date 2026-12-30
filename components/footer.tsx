@@ -8,6 +8,7 @@ import { Icon, Wordmark } from "./brand";
 import { openChat } from "./chat";
 import { PixelDrop, PixelEdge } from "./pixels";
 import { shelfHref } from "@/lib/shelf-pages";
+import { SITE } from "@/lib/site";
 
 const SOCIAL = { telegram: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "", instagram: process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "" };
 
@@ -42,6 +43,8 @@ export function Footer() {
           <span>پرداخت: کارت به کارت{pay.crypto ? "، ارز دیجیتال" : ""}</span>
           <span className="ft-soc">
             <a className="en" href="mailto:hello@accdrop.ir">hello@accdrop.ir</a>
+            <a href={SITE.support} rel="noopener">پشتیبانی تلگرام</a>
+            <a href={SITE.bot} rel="noopener">خرید در تلگرام</a>
             {SOCIAL.telegram && <a href={SOCIAL.telegram} rel="noopener">تلگرام</a>}{SOCIAL.instagram && <a href={SOCIAL.instagram} rel="noopener">اینستاگرام</a>}
           </span>
         </div>
