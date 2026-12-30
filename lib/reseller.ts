@@ -96,7 +96,7 @@ export function priceList(unitOf: (key: string) => number | null | undefined): P
       if (!price || !yours || !sellable(p, sel)) continue;
       let b = brands.get(fam);
       if (!b) { const root = productById(fam); b = { id: fam, name: familyName(root.hidden ? p : root), shelf: shelfOf(p), rows: [], maxProfit: 0 }; brands.set(fam, b); }
-      b.rows.push({ key: optionKey(sel), p, sel, version: variantsOf(p).length > 1 && !optionLabel(p, plan).includes(versionOf(p)) ? versionOf(p) : "", label: optionLabel(p, plan), way: deliveryOf(p, sel.type).title, price: price as number, yours });
+      b.rows.push({ key: optionKey(sel), p, sel, version: variantsOf(p).length > 1 && !optionLabel(p, plan).includes(versionOf(p)) ? versionOf(p) : "", label: optionLabel(p, plan), way: deliveryOf(p, sel.type).title === optionLabel(p, plan) ? "" : deliveryOf(p, sel.type).title, price: price as number, yours });
       b.maxProfit = Math.max(b.maxProfit, (price as number) - yours);
     }
   }

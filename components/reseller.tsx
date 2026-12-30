@@ -129,7 +129,7 @@ function PriceList({ prices }: { prices: Record<string, number> }) {
     ...s,
     brands: s.brands.map((b) => ({ ...b, rows: !term || b.name.toLowerCase().includes(term) ? b.rows : b.rows.filter((r) => `${r.p.name} ${r.label} ${r.way}`.toLowerCase().includes(term)) })).filter((b) => b.rows.length),
   })).filter((s) => s.brands.length);
-  const shareText = list.flatMap((s) => s.brands.flatMap((b) => [`${b.name}`, ...b.rows.map((r) => `  ${r.version ? r.version + " · " : ""}${r.label} · ${r.way}: ${money(r.price)} تومان`), ""])).join("\n").trim();
+  const shareText = list.flatMap((s) => s.brands.flatMap((b) => [`${b.name}`, ...b.rows.map((r) => `  ${r.version ? r.version + " · " : ""}${r.label}${r.way ? " · " + r.way : ""}: ${money(r.price)} تومان`), ""])).join("\n").trim();
   return (
     <section className="panel"><div className="rsp-h"><h2>قیمت‌های نمایندگی شما</h2><CopyButton value={shareText} label="کپی لیست قیمت سایت برای کانال" /></div>
       <p className="muted">روی هر محصول بزنید تا گزینه‌ها و قیمت شما باز شود. قیمت‌ها با نرخ روز به‌روز می‌شوند و «سود شما» با فرض فروش به قیمت سایت است.</p>
@@ -150,7 +150,7 @@ function PriceList({ prices }: { prices: Record<string, number> }) {
                 <thead><tr><th scope="col">گزینه</th><th scope="col">قیمت سایت</th><th scope="col">قیمت شما</th><th scope="col">سود شما</th><th /></tr></thead>
                 <tbody>{b.rows.map((r) => (
                   <tr key={r.key}>
-                    <th scope="row">{r.version && <><bdi>{r.version}</bdi> · </>}{r.label}<br /><small className="muted">{r.way}</small></th>
+                    <th scope="row">{r.version && <><bdi>{r.version}</bdi> · </>}{r.label}{r.way && <><br /><small className="muted">{r.way}</small></>}</th>
                     <td className="num" data-l="قیمت سایت">{money(r.price)}</td>
                     <td className="num ok" data-l="قیمت شما">{money(r.yours)}</td>
                     <td className="num" data-l="سود شما">{money(r.price - r.yours)}</td>

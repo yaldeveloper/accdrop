@@ -6,6 +6,7 @@
 //   rs:r         purchases and profit over the last six months
 // Buying in the bot already uses the reseller price (createOrder in lib/server/orders.ts). Resellers see only their final
 // price, never our cost or profit.
+import { productById } from "@/lib/catalog";
 import { fa, money } from "@/lib/format";
 import { priceList, type ResellerReport } from "@/lib/reseller";
 import { siteUrl } from "../crypto";
@@ -56,10 +57,10 @@ export async function resellerScreen(k: Kit, mobile: string, view?: string, arg?
     if (view === "b") {
       const brand = list.flatMap((x) => x.brands).find((x) => x.id === arg);
       if (!brand) return resellerScreen(k, mobile, "p");
-      const rows = brand.rows.map((r) => `• <b>${esc(r.version ? `${r.version} · ${r.label}` : r.label)}</b> · ${esc(r.way)}\n   قیمت شما <b>${toman(r.yours)}</b> · سایت ${toman(r.price)} · سود ${toman(r.price - r.yours)}`);
+      const rows = brand.rows.map((r) => `• <b>${esc(r.version ? `${r.version} · ${r.label}` : r.label)}</b>${r.way ? ` · ${esc(r.way)}` : ""}\n   قیمت شما <b>${toman(r.yours)}</b> · سایت ${toman(r.price)} · سود ${toman(r.price - r.yours)}`);
       return {
         html: [`${k.logo(brand.rows[0].p, k.e("tag"))} <b>${esc(brand.name)}</b> · قیمت‌های نمایندگی شما`, "", ...rows, "", "سود با فرض فروش به قیمت سایت است."].join("\n"),
-        kb: [[k.b("shop", `خرید ${brand.name}`, `f:${brand.rows[0].p.id}`)], [k.b("back", list.find((x) => x.key === brand.shelf)?.title ?? "بازگشت", `rs:p:${brand.shelf}`)], priceBack],
+        kb: [[k.b("shop", `خرید ${brand.name}`, `f:${productById(brand.id).hidden ? brand.rows[0].p.id : brand.id}`)], [k.b("back", list.find((x) => x.key === brand.shelf)?.title ?? "بازگشت", `rs:p:${brand.shelf}`)], priceBack],
       };
     }
     const shelf = list.find((x) => x.key === arg);
