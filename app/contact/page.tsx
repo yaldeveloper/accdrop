@@ -13,6 +13,7 @@ export default function ContactPage() {
       <section className="doc-cards" aria-label="راه‌های ارتباطی">
         <ChatCard />
         <Link href="/account/tickets/new"><Icon id="receipt" /><b>ثبت تیکت</b><span>برای پیگیری سفارش، پرداخت و گارانتی. پاسخ در حساب کاربری شما نمایش داده می‌شود.</span></Link>
+        <a href={SITE.support} rel="noopener"><Icon id="chat" /><b>پشتیبانی در تلگرام</b><span>هر روز ۹ صبح تا ۱۲ شب: <bdi className="en">@accdrop_support</bdi></span></a>
         <a href={SITE.bot} rel="noopener"><Icon id="bag" /><b>ربات تلگرام اک‌دراپ</b><span>خرید، پرداخت و تحویل سفارش داخل تلگرام: <bdi className="en">@Accdropshop_bot</bdi></span></a>
         <a href="mailto:hello@accdrop.ir"><Icon id="mail" /><b className="en">hello@accdrop.ir</b><span>برای همکاری و امور اداری.</span></a>
       </section>

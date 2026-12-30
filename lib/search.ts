@@ -15,12 +15,12 @@ export function norm(s: string) {
 /** Other names people type. The product name, maker and category are always searched too. */
 const ALIASES: Record<string, string[]> = {
   chatgpt: ["چت جی پی تی", "چت‌جی‌پی‌تی", "جی پی تی", "gpt", "openai", "اپن ای آی", "chat gpt", "پلاس"],
-  gemini: ["جمینای", "جمنای", "جیمنای", "جیمینای", "gemini", "گوگل وان", "google one", "بارد"],
+  gemini: ["جمینای", "جمنای", "جیمنای", "جیمینای", "gemini", "گوگل وان", "google one", "بارد", "gemini advanced", "جمینای ادونس", "nano banana", "نانو بنانا", "veo", "ویو ۳"],
   perplexity: ["پرپلکسیتی", "پرپلکسی"],
-  grok: ["گراک", "گروک", "ایکس", "x ai", "twitter"],
+  grok: ["گراک", "گروک", "ایکس", "x ai", "twitter", "supergrok", "سوپر گراک"],
   cursor: ["کرسر", "کِرسر", "ide"],
   "cursor-api": ["کرسر", "کِرسر", "cursor"],
-  "grok-plus-cursor": ["گراک", "گروک", "کرسر", "کِرسر", "grok", "cursor", "x ai"],
+  "grok-plus-cursor": ["گراک", "گروک", "کرسر", "کِرسر", "grok", "cursor", "x ai", "supergrok", "سوپر گراک"],
   kling: ["کلینگ", "کلینگ ای آی"],
   tgstars: ["استارز", "استار", "ستاره تلگرام"],
   copilot: ["کوپایلوت", "گیت هاب", "github"],
@@ -74,9 +74,16 @@ const SAME: string[][] = [
 ];
 const SYN = new Map<string, string[]>();
 for (const group of SAME) { const g = group.map(norm); for (const w of g) SYN.set(w, g); }
-/** Words that say nothing about which service: «خرید اکانت جمنای» is a search for «جمنای». */
-const NOISE = new Set(["خرید", "buy", "اکانت", "account", "اشتراک", "قیمت"].map(norm));
-const wordsOf = (query: string) => query.split(/[\s‌،,]+/).map(norm).filter((w) => w && !NOISE.has(w));
+/** Words that say nothing about which service: «خرید اکانت جمنای» is a search for «جمنای», and «تلگرام پرمیوم ۳ ماهه» or
+ *  «chatgpt plus 1 month» for the service (the product page then offers every duration). Bare numbers go too. */
+const NOISE = new Set([
+  "خرید", "buy", "اکانت", "account", "اشتراک", "قیمت", "ارزان", "cheap", "اصل", "اورجینال", "original",
+  "ماه", "ماهه", "ماهانه", "month", "months", "monthly", "سال", "ساله", "سالانه", "year", "years", "yearly", "annual",
+  "روز", "روزه", "day", "days", "یک", "دو", "سه", "شش", "دوازده", "یکماهه", "سهماهه", "ششماهه", "یکساله", "دلار", "dollar", "usd",
+].map(norm));
+const wordsOf = (query: string) => query.split(/[\s‌،,]+/).map(norm).filter((w) => w && !NOISE.has(w) && !/^\d+$/.test(w));
+/** Words that only pick a version («پرو», «premium», «family»): naming one of these alone is not naming the service. */
+const GENERIC = new Set(SAME.slice(0, 7).flat().concat(["gift", "گیفت", "هدیه", "card", "کارت", "super", "سوپر", "max", "مکس", "advanced", "team", "تیم", "play", "پلی", "google", "گوگل", "ایکس", "x", "apple", "اپل"]).map(norm));
 
 /** Scores a product for a query: name or alias beats a word in its description. 0 = no match. */
 export function score(p: Product, query: string) {
@@ -92,7 +99,9 @@ export function score(p: Product, query: string) {
   const named = (w: string) => (SYN.get(w) ?? [w]).some((v) => ix.name.includes(v) || ix.alias.some((a) => a.includes(v)));
   const said = (w: string) => named(w) || (SYN.get(w) ?? [w]).some((v) => ix.text.includes(v));
   const missed = words.filter((w) => !said(w)).length;
-  if (missed > (words.length >= 3 ? 1 : 0)) return 0;
+  // One unknown word is forgiven when another word names the service itself: «اسپاتیفای فمیلی», «دولینگو مکس», «سوپر گراک».
+  const brand = words.some((w) => !GENERIC.has(w) && named(w));
+  if (missed > 1 || (missed && !brand)) return 0;
   return words.every(named) ? 50 : missed ? 10 : 15;
 }
 
