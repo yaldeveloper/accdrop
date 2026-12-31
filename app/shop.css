@@ -501,10 +501,9 @@ small.w-period,dd.w-period{color:var(--ok)!important}small.w-none,small.w-short,
 .sp-t img,.sp-t svg{width:62%!important;height:62%!important;object-fit:contain;color:var(--text)}
 @media (hover:hover){.sp:hover{transform:translateY(-6px)}.sp:hover .sp-t{transform:rotate(0) scale(1.06)}.sp:hover .sp-go{background:var(--brand);color:var(--text)}}
 
-/* two rows gliding past */
+/* one row gliding past */
 .spr-r{margin-inline:calc(50% - 50vw);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.spr-t{--g:14px;display:flex;gap:var(--g);padding-inline-end:var(--g);width:max-content;padding-block:8px;animation:spr calc(var(--n)*7s) linear infinite}
-.spr-rev .spr-t{animation-direction:reverse}
+.spr-t{--g:14px;display:flex;gap:var(--g);padding-inline-end:var(--g);width:max-content;padding-block:8px;animation:spr calc(var(--n)*5s) linear infinite}
 .spr-r:hover .spr-t,.spr-r:focus-within .spr-t{animation-play-state:paused}
 @keyframes spr{to{transform:translateX(50%)}}
 @media (prefers-reduced-motion:reduce){.spr-t{animation:none}.spr-r{overflow-x:auto;-webkit-mask:none;mask:none}.spr-t .sp[aria-hidden]{display:none}}

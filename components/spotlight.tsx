@@ -25,24 +25,21 @@ function Poster({ s, list, hidden }: { s: Spot; list: string; hidden?: boolean }
   );
 }
 
-/** The home page's spotlight: two rows of banners gliding past in opposite directions. Stops under the pointer or keyboard focus;
+/** The home page's spotlight: one row of banners gliding past. Stops under the pointer or keyboard focus;
  *  with reduced motion it is a row you scroll by hand. */
 export function SpotRail({ spots }: { spots: Spot[] }) {
-  const half = Math.ceil(spots.length / 2), rows = [spots.slice(0, half), spots.slice(half)].filter((r) => r.length);
   return (
     <section className="sec spr" aria-labelledby="spr-h">
       <div className="spr-h">
         <h2 id="spr-h">اشتراک‌های جهانی،<br /><em>با کارت بانکی خودتان</em></h2>
         <p>بدون کارت ارزی، با قیمت تومانی.</p>
       </div>
-      {rows.map((r, i) => (
-        <div className={`spr-r ${i ? "spr-rev" : ""}`} key={i} style={{ "--n": r.length } as CSSProperties}>
-          <div className="spr-t">
-            {r.map((s) => <Poster key={s.id} s={s} list="home_spotlight" />)}
-            {r.map((s) => <Poster key={`${s.id}-2`} s={s} list="home_spotlight" hidden />)}
-          </div>
+      <div className="spr-r" style={{ "--n": spots.length } as CSSProperties}>
+        <div className="spr-t">
+          {spots.map((s) => <Poster key={s.id} s={s} list="home_spotlight" />)}
+          {spots.map((s) => <Poster key={`${s.id}-2`} s={s} list="home_spotlight" hidden />)}
         </div>
-      ))}
+      </div>
     </section>
   );
 }
