@@ -7,14 +7,14 @@ import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
 import { heroSlides } from "@/lib/hero";
-import { aiJobs } from "@/lib/ai-jobs";
+import { spotlight } from "@/lib/spotlight";
 import { logoOf } from "@/lib/logos";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { topProducts } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
 import { BrandDrop } from "@/components/brand-drop";
-import { AiJobs } from "@/components/ai-jobs";
+import { SpotRail } from "@/components/spotlight";
 import { HeroWall } from "@/components/hero-wall";
 import { ProductGrid } from "@/components/product-card";
 import { ProductLogo } from "@/components/ui";
@@ -47,7 +47,7 @@ export default async function Home() {
     return { ...c, from: items.length ? Math.min(...items.map((p) => cardPrice(p).price)) : null, marks: items.filter((p, i) => logoOf(p) && items.findIndex((x) => logoOf(x) === logoOf(p)) === i).slice(0, 3) };
   });
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
-  const jobs = aiJobs(open);
+  const spots = spotlight(open);
   const reviews = await recentReviews();
   const guides = (await allPosts()).slice(0, 4);
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
@@ -79,7 +79,7 @@ export default async function Home() {
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
         </section>
 
-        {jobs.length > 0 && <AiJobs jobs={jobs} />}
+        {spots.length > 2 && <SpotRail spots={spots} />}
 
       </div>
 
