@@ -19,6 +19,11 @@ export const SHELVES: Record<Shelf, string> = {
 export const SHELF_ICON: Record<Shelf, string> = {
   ai: "spark", design: "pen", music: "music", learn: "book", soft: "monitor", social: "users", vpn: "lock", gift: "gift", other: "grid",
 };
+/** Each category's tile colour on the home page, and the ink that reads on it. */
+export const SHELF_COLOR: Record<Shelf, [bg: string, ink: string]> = {
+  ai: ["#B9F54A", "#0B0C0E"], design: ["#FF5C8A", "#0B0C0E"], music: ["#7B5CFF", "#FFFFFF"], learn: ["#FFD23F", "#0B0C0E"],
+  soft: ["#2F6BFF", "#FFFFFF"], social: ["#22C3EE", "#0B0C0E"], vpn: ["#0B0C0E", "#FFFFFF"], gift: ["#FF7A1A", "#0B0C0E"], other: ["#0B0C0E", "#FFFFFF"],
+};
 /** One or two words for what a product is, used under its name when it has no text of its own. */
 export const SHELF_NOUN: Record<Shelf, string> = {
   ai: "اشتراک هوش مصنوعی", design: "ابزار طراحی و محتوا", music: "اشتراک سرگرمی", learn: "اشتراک آموزشی", soft: "نرم‌افزار",

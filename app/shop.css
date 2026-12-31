@@ -224,17 +224,26 @@ dialog.dlg-menu[open]{transform:none;opacity:1}
 @media (min-width:768px){.sec{margin-top:104px}.sec-first{margin-top:56px}.sec-h{margin-bottom:24px}}
 .sec-h .more{border-bottom:var(--rule);min-height:32px;font-weight:700}.sec-h .more svg.i{display:none}
 @media (hover:hover){.sec-h .more:hover{background:var(--brand)}}
-.cats{display:grid;grid-template-columns:repeat(2,1fr);padding:0 0 2px 2px}.cats li{margin:0 0 -2px -2px}
-.cats a{display:grid;grid-template-rows:1fr auto auto;height:100%;min-height:112px;padding:10px 12px;background:var(--card);border:var(--rule);transition:background-color .15s}
-.cat-m{display:flex;gap:9px;align-items:flex-start;margin-bottom:12px}.cat-m .plogo{transition:transform .25s var(--out)}
-.cats .cat-m svg.i{width:32px;height:32px}
-.cats a>b{font-size:18px;font-weight:900;line-height:1.4}
-.cats small{color:var(--text-2);font-size:var(--f-xs)}.cats small .price b{font-size:15px;color:var(--text)}
-.cats li:first-child a{background:var(--brand)}.cats li:first-child small{color:var(--text)}
-.cats-odd li:first-child{grid-column:span 2}.cats-odd li:first-child a>b{font-size:30px}.cats-odd li:first-child .plogo{--s:46px!important}
-@media (hover:hover){.cats a:hover{background:var(--brand)}.cats li:first-child a:hover{background:var(--dark);color:#fff}.cats li:first-child a:hover :is(small,.price b){color:#fff}.cats a:hover small{color:var(--text)}.cats a:hover .plogo:nth-child(1){transform:translateY(-5px)}.cats a:hover .plogo:nth-child(2){transform:translateY(-5px);transition-delay:40ms}.cats a:hover .plogo:nth-child(3){transform:translateY(-5px);transition-delay:80ms}}
-.cats li:first-child a:hover .plogo img{background:#fff;padding:3px}
-@media (min-width:768px){.cats{grid-template-columns:repeat(4,1fr)}.cats a{min-height:210px;padding:20px}.cat-m{gap:14px}.cat-m .plogo{--s:46px!important}.cats a>b{font-size:23px}.cats small{font-size:var(--f-s)}.cats small .price b{font-size:18px}.cats-odd li:first-child a>b{font-size:44px}.cats-odd li:first-child .plogo{--s:64px!important}}
+/* Home categories: a colour of its own for each, its products' logos fanned on white tiles, the price under the name. */
+.cats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:0 0 4px 4px}
+.cats a{position:relative;display:grid;grid-template-rows:1fr auto auto;height:100%;min-height:158px;padding:14px;background:var(--c,var(--card)) repeating-linear-gradient(-45deg,transparent 0 22px,rgb(255 255 255/.14) 22px 24px);color:var(--k,var(--text));border:var(--rule);box-shadow:4px 4px 0 var(--text);transition:transform .2s var(--out),box-shadow .2s var(--out)}
+.cat-m{display:flex;align-items:flex-start;margin-bottom:16px}
+.cat-m .plogo{--s:42px!important;background:#fff;border:2px solid var(--text);box-shadow:3px 3px 0 var(--text);transition:transform .35s var(--out)}
+.cat-m .plogo+.plogo{margin-inline-start:-3px}
+.cat-m .plogo:nth-child(1){transform:rotate(-7deg)}.cat-m .plogo:nth-child(2){transform:rotate(5deg) translateY(5px)}.cat-m .plogo:nth-child(3){transform:rotate(-3deg) translateY(1px)}
+.cats .cat-m svg.i{width:60%;height:60%;color:var(--text)}
+.cats a>b{font-size:18px;font-weight:900;line-height:1.3;letter-spacing:-.02em;text-wrap:balance}
+.cats small{margin-top:3px;font-size:12.5px;font-weight:700;opacity:.85}.cats small .price b{font-size:16px;font-weight:900;color:inherit}
+.cat-go{position:absolute;top:-2px;left:-2px;width:34px;height:34px;display:grid;place-items:center;background:var(--text);color:var(--brand)}.cat-go svg.i{width:18px;height:18px;transition:transform .2s var(--out)}
+.cats-odd li:first-child{grid-column:span 2}.cats-odd li:first-child a>b{font-size:30px}.cats-odd li:first-child .plogo{--s:54px!important}
+.cats a:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--text)}
+@media (hover:hover){.cats a:hover{transform:translate(-3px,-3px);box-shadow:7px 7px 0 var(--text)}.cats a:hover .cat-go svg.i{transform:translateX(-3px)}
+  .cats a:hover .plogo:nth-child(1){transform:rotate(-12deg) translate(4px,-6px)}.cats a:hover .plogo:nth-child(2){transform:rotate(2deg) translateY(-8px)}.cats a:hover .plogo:nth-child(3){transform:rotate(9deg) translate(-4px,-4px)}}
+@media (min-width:768px){.cats{grid-template-columns:repeat(4,1fr);gap:16px;padding:0 0 6px 6px}.cats a{min-height:228px;padding:22px;box-shadow:6px 6px 0 var(--text)}.cat-m .plogo{--s:60px!important}.cat-m .plogo+.plogo{margin-inline-start:-4px}
+  .cats a>b{font-size:24px}.cats small{font-size:14px}.cats small .price b{font-size:20px}.cat-go{width:46px;height:46px}.cat-go svg.i{width:22px;height:22px}
+  .cats-odd li:first-child a>b{font-size:46px}.cats-odd li:first-child .plogo{--s:76px!important}
+  @media (hover:hover){.cats a:hover{box-shadow:10px 10px 0 var(--text)}}}
+@media (prefers-reduced-motion:reduce){.cats a,.cat-m .plogo{transition:none}}
 .hg{display:grid;gap:24px}
 .hg-h{display:grid;gap:12px}.hg-h p{color:#2C3038;line-height:2;max-width:68ch}.hg-h p+p{margin-top:8px}
 .hg-g{display:grid;grid-template-columns:1fr;padding:0 0 2px 2px}.hg-g>li{margin:0 0 -2px -2px;display:grid;grid-template-rows:auto auto 1fr auto;gap:8px;padding:20px 18px;background:var(--card);border:var(--rule);transition:background-color .15s}
