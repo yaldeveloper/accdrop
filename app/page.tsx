@@ -79,7 +79,7 @@ export default async function Home() {
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
         </section>
 
-        {jobs.length > 0 && <AiJobs jobs={jobs} />}
+        {jobs.length > 0 && <AiJobs jobs={jobs} all={shelfHref("ai")} />}
 
       </div>
 
