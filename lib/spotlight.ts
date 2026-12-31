@@ -12,15 +12,15 @@ const KIND: Partial<Record<Shelf, string>> = { ai: "هوش مصنوعی", design
 
 /** In the order they are shown. `bg` is any CSS background; `ink` the text on it. */
 const SPOTS: { brand: string; line: string; bg: string; ink: string }[] = [
-  { brand: "chatgpt", line: "هر سؤال، هر متن، چند ثانیه", bg: "linear-gradient(135deg,#0FA47F,#0B6E57)", ink: "#fff" },
-  { brand: "spotify", line: "بی‌تبلیغ، آفلاین، هر آهنگی", bg: "#1ED760", ink: "#0B0C0E" },
-  { brand: "gemini", line: "هوش مصنوعی گوگل، داخل جیمیل و داکس", bg: "linear-gradient(120deg,#3B6CF6,#8D5CF6 55%,#E0637A)", ink: "#fff" },
-  { brand: "tgpremium", line: "استیکر ویژه، آپلود ۴ گیگ، بی‌تبلیغ", bg: "linear-gradient(135deg,#2AABEE,#6C5CE7)", ink: "#fff" },
-  { brand: "claude-pro-renew", line: "برای نوشتن و کدنویسی جدی", bg: "#D97757", ink: "#0B0C0E" },
-  { brand: "canva-pro", line: "هزاران قالب، حذف پس‌زمینه با یک کلیک", bg: "linear-gradient(135deg,#00C4CC,#7D2AE8)", ink: "#fff" },
-  { brand: "youtube-premium", line: "بی‌تبلیغ، پخش در پس‌زمینه", bg: "#FF0033", ink: "#fff" },
-  { brand: "capcut", line: "زیرنویس خودکار و افکت‌های پرو", bg: "#F4F4F2", ink: "#0B0C0E" },
-  { brand: "perplexity", line: "جواب با منبع، به‌جای ده‌ها تب", bg: "#1F3A3D", ink: "#E8FBF8" },
+  { brand: "chatgpt", line: "سؤال بپرس، متن بنویس، عکس بساز", bg: "linear-gradient(135deg,#0FA47F,#0B6E57)", ink: "#fff" },
+  { brand: "spotify", line: "بی‌تبلیغ و آفلاین، هر آهنگی", bg: "#1ED760", ink: "#0B0C0E" },
+  { brand: "gemini", line: "هوش مصنوعی گوگل، کنار جیمیل و درایو", bg: "linear-gradient(120deg,#3B6CF6,#8D5CF6 55%,#E0637A)", ink: "#fff" },
+  { brand: "tgpremium", line: "آپلود ۴ گیگ، استیکر و ری‌اکشن ویژه", bg: "linear-gradient(135deg,#2AABEE,#6C5CE7)", ink: "#fff" },
+  { brand: "claude-pro-renew", line: "برای نوشتن و کدنویسی حرفه‌ای", bg: "#D97757", ink: "#0B0C0E" },
+  { brand: "canva-pro", line: "پست و استوری حرفه‌ای در چند دقیقه", bg: "linear-gradient(135deg,#00C4CC,#7D2AE8)", ink: "#fff" },
+  { brand: "youtube-premium", line: "بی‌تبلیغ، با پخش در پس‌زمینه", bg: "#FF0033", ink: "#fff" },
+  { brand: "capcut", line: "ادیت حرفه‌ای ریلز، همین روی گوشی", bg: "#F4F4F2", ink: "#0B0C0E" },
+  { brand: "perplexity", line: "جواب دقیق با منبع، بی‌گشتن", bg: "#1F3A3D", ink: "#E8FBF8" },
   { brand: "netflix", line: "فیلم و سریال، بدون کارت ارزی", bg: "#B20710", ink: "#fff" },
 ];
 

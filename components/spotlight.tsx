@@ -32,8 +32,8 @@ export function SpotRail({ spots }: { spots: Spot[] }) {
   return (
     <section className="sec spr" aria-labelledby="spr-h">
       <div className="spr-h">
-        <h2 id="spr-h">اسم‌های بزرگ،<br /><em>قیمت تومانی</em></h2>
-        <p>اشتراک‌هایی که همه دنبالشان هستند، با قیمت امروز و تحویل در صفحه سفارش.</p>
+        <h2 id="spr-h">اشتراک‌های جهانی،<br /><em>با کارت بانکی خودتان</em></h2>
+        <p>بدون کارت ارزی و دردسر. قیمت‌ها به تومان است و هر روز با نرخ دلار به‌روز می‌شود.</p>
       </div>
       {rows.map((r, i) => (
         <div className={`spr-r ${i ? "spr-rev" : ""}`} key={i} style={{ "--n": r.length } as CSSProperties}>
