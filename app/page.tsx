@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { abs, JsonLd, organizationLd, pageMeta, websiteLd } from "@/lib/site";
 import { contentOf, productHref } from "@/lib/content";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import { fa, money } from "@/lib/format";
 import { heroSlides } from "@/lib/hero";
 import { spotlight } from "@/lib/spotlight";
 import { logoOf } from "@/lib/logos";
-import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
+import { shelfOf, shelves, SHELF_COLOR, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { topProducts } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
@@ -62,10 +63,11 @@ export default async function Home() {
         <section className="sec sec-first" aria-labelledby="cat-h">
           <div className="sec-h"><h2 id="cat-h">دنبال چه سرویسی هستید؟</h2><Link className="more" href="/services">همه سرویس‌ها</Link></div>
           <ul className={`cats ${cats.length % 2 ? "cats-odd" : ""}`}>{cats.map((c) => (
-            <li key={c.key}><Link href={shelfHref(c.key)}>
-              <span className="cat-m" aria-hidden="true">{c.marks.length ? c.marks.map((p) => <ProductLogo key={p.id} id={p.id} size={34} />) : <Icon id={SHELF_ICON[c.key]} />}</span>
+            <li key={c.key}><Link href={shelfHref(c.key)} style={{ "--c": SHELF_COLOR[c.key][0], "--k": SHELF_COLOR[c.key][1] } as CSSProperties}>
+              <span className="cat-m" aria-hidden="true">{c.marks.length ? c.marks.map((p) => <ProductLogo key={p.id} id={p.id} size={34} />) : <span className="plogo"><Icon id={SHELF_ICON[c.key]} /></span>}</span>
               <b>{c.title}</b>
               <small>{c.from !== null ? <>از <span className="price"><b>{money(c.from)}</b></span> تومان</> : `${fa(c.count)} سرویس`}</small>
+              <span className="cat-go" aria-hidden="true"><Icon id="left" /></span>
             </Link></li>
           ))}</ul>
         </section>
