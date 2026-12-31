@@ -7,14 +7,13 @@ import { publicProduct } from "@/lib/catalog/public";
 import { SHOP_FAQ } from "@/lib/faq";
 import { fa, money } from "@/lib/format";
 import { heroSlides } from "@/lib/hero";
-import { aiJobs } from "@/lib/ai-jobs";
 import { logoOf } from "@/lib/logos";
 import { shelfOf, shelves, SHELF_ICON } from "@/lib/shelves";
 import { loadCatalog } from "@/lib/server/catalog";
 import { topProducts } from "@/lib/server/popular";
 import { Icon } from "@/components/brand";
 import { BrandDrop } from "@/components/brand-drop";
-import { AiJobs } from "@/components/ai-jobs";
+import { AfterPay } from "@/components/after-pay";
 import { HeroWall } from "@/components/hero-wall";
 import { ProductGrid } from "@/components/product-card";
 import { ProductLogo } from "@/components/ui";
@@ -47,7 +46,7 @@ export default async function Home() {
     return { ...c, from: items.length ? Math.min(...items.map((p) => cardPrice(p).price)) : null, marks: items.filter((p, i) => logoOf(p) && items.findIndex((x) => logoOf(x) === logoOf(p)) === i).slice(0, 3) };
   });
   const logos = [...new Set(open.map(logoOf).filter((l): l is string => !!l))].slice(0, 24);
-  const jobs = aiJobs(open);
+  const gpt = open.find((p) => p.family === "chatgpt" || p.id.startsWith("chatgpt"));
   const reviews = await recentReviews();
   const guides = (await allPosts()).slice(0, 4);
   const faq = [SHOP_FAQ[0].items[0], SHOP_FAQ[1].items[2], SHOP_FAQ[1].items[1], SHOP_FAQ[2].items[0]];
@@ -79,23 +78,13 @@ export default async function Home() {
           <TrackList name="home_top" ids={top.map((p) => p.id)} />
         </section>
 
-        {jobs.length > 0 && <AiJobs jobs={jobs} all={shelfHref("ai")} />}
+        <AfterPay sample={gpt && { id: gpt.id, name: "ChatGPT Plus" }} />
 
       </div>
 
       <BrandDrop logos={logos} />
 
       <div className="wrap">
-        <section className="sec trust trust-lime" aria-labelledby="t-h">
-          <h2 id="t-h">سه قدم تا اشتراک، بدون کارت ارزی</h2>
-          <ol>
-            <li><b>انتخاب کنید</b><p>قبل از پرداخت دقیقاً می‌بینید چه می‌گیرید: اکانت آماده یا فعال‌سازی روی اکانت خودتان. زمان تحویل و گارانتی هم همان‌جا نوشته شده.</p></li>
-            <li><b>کارت به کارت کنید</b><p>با هر کارت بانکی، مبلغ دقیق را واریز و شماره پیگیری را ثبت کنید. رسیدها هر روز از ۹ صبح تا ۱۲ شب، معمولاً در کمتر از یک ساعت تأیید می‌شوند.</p></li>
-            <li><b>تحویل بگیرید</b><p>کد، لینک یا اطلاعات ورود در صفحه سفارش ظاهر می‌شود. کار نکرد؟ عوضش می‌کنیم یا کل پولتان را برمی‌گردانیم.</p></li>
-          </ol>
-          <p className="trust-l"><Link className="link" href="/guarantee">شرایط گارانتی و بازگشت وجه</Link></p>
-        </section>
-
         {reviews && <RecentReviews data={reviews} />}
 
         <HomeBlog posts={guides} />

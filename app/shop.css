@@ -206,29 +206,6 @@ dialog.dlg-menu[open]{transform:none;opacity:1}
 .rng input::-webkit-slider-thumb{appearance:none;width:26px;height:52px;border:0;border-radius:0;background:var(--thumb,var(--text))}
 .rng input::-moz-range-thumb{width:26px;height:52px;border:0;border-radius:0;background:var(--thumb,var(--text))}
 
-/* What you can make with AI: every job at once, each with the tools in stock for it */
-.aj-g{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,300px);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin-inline:calc(-1*var(--gut));padding-inline:var(--gut);scroll-padding-inline:var(--gut);gap:12px;align-items:start}
-.aj-g::-webkit-scrollbar{display:none}
-.aj-j{scroll-snap-align:start;display:flex;flex-direction:column;gap:4px;padding:16px;border:var(--rule);background:var(--card)}
-.aj-c{font-size:12.5px;font-weight:800;color:var(--text-3);font-variant-numeric:tabular-nums}
-.aj-j h3{font-size:22px;font-weight:900;line-height:1.35;letter-spacing:-.01em}
-.aj-j>p{font-size:var(--f-s);color:var(--text-2);line-height:1.7}
-.aj-t{display:grid;gap:6px;padding-top:12px}
-.aj-t a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"l n a" "l p a";align-items:center;column-gap:10px;min-height:52px;padding:6px 10px 6px 8px;border:2px solid var(--line);transition:border-color .15s,background-color .15s}
-.aj-t .plogo{grid-area:l}.aj-t b{grid-area:n;font-size:14.5px;font-weight:800;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.aj-t .price{grid-area:p;font-size:13px;line-height:1.4;color:var(--text-2)}.aj-t .price b{font-weight:800;color:var(--text)}.aj-t .price small{font-size:11px}
-.aj-t svg.i{grid-area:a;width:18px;height:18px;color:var(--text-3)}
-.aj-t .aj-top{border-color:var(--text);background:var(--brand-soft);min-height:60px}.aj-t .aj-top>b{font-size:16px}.aj-t .aj-top svg.i{color:var(--text)}
-.aj-all{scroll-snap-align:start}
-.aj-all a{height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:18px;background:var(--brand);border:var(--rule)}
-.aj-all b{font-size:24px;font-weight:900;line-height:1.35}
-.aj-all span{display:flex;align-items:center;gap:6px;font-weight:700;border-bottom:var(--rule);align-self:flex-start}
-@media (hover:hover){.aj-t a:hover{border-color:var(--text)}.aj-t .aj-top:hover{background:var(--brand)}.aj-all a:hover{background:var(--brand-press)}}
-@media (min-width:900px){
-  .aj-g{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;margin-inline:0;padding-inline:0;gap:16px;align-items:stretch}
-  .aj-j{padding:20px}.aj-j h3{font-size:25px}
-}
-
 /* The logo's «پ» catching the logos of the services in stock */
 .bd{position:relative;overflow:hidden;height:min(820px,max(600px,90svh));display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding-bottom:52px}
 .bd h2{position:relative;z-index:2;pointer-events:none;width:100%;max-width:calc(var(--page) + 2*var(--gut));padding:44px var(--gut) 0;font-size:40px;line-height:1.3;letter-spacing:-.02em}
@@ -506,3 +483,26 @@ small.w-period,dd.w-period{color:var(--ok)!important}small.w-none,small.w-short,
 .pdp-vs a{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:auto;padding-top:10px;border-top:var(--rule);font-weight:600}
 .pdp-vs a b{font-size:18px;font-weight:900}.pdp-vs a:hover{color:var(--text)}.pdp-vs li:hover{box-shadow:inset 0 -4px 0 var(--brand)}
 .pdp-vs li.off{opacity:.6}
+
+/* After you pay: the steps, hours and guarantee, next to a sample delivery page */
+.ap{background:var(--dark);color:#fff;box-shadow:0 0 0 100vmax var(--dark);clip-path:inset(0 -100vmax);padding-block:40px 44px;display:grid;gap:28px}
+.ap :focus-visible{outline-color:var(--brand)}.ap .link{color:var(--brand)}
+.ap-k{color:var(--brand);font-weight:800;font-size:13.5px}
+.ap-i h2{font-size:clamp(26px,7vw,44px);line-height:1.3;margin-block:4px 22px}
+.ap-s{display:grid;gap:0;counter-reset:s}
+.ap-s li{counter-increment:s;position:relative;padding:0 50px 18px 0}
+.ap-s li::before{content:counter(s,persian);position:absolute;right:0;top:0;width:34px;height:34px;display:grid;place-items:center;background:var(--brand);color:var(--text);font-weight:900}
+.ap-s li:not(:last-child)::after{content:"";position:absolute;right:16px;top:38px;bottom:4px;width:2px;background:#2C313A}
+.ap-s b{font-size:17px;font-weight:900;line-height:34px}.ap-s p{color:var(--on-dark-2);font-size:var(--f-s)}
+.ap-cta{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:8px}
+.ap-d{margin:0;background:#fff;color:var(--text);border:2px solid #fff;padding:16px;display:grid;gap:12px;align-self:center;box-shadow:8px 8px 0 var(--brand)}
+.ap-d figcaption{justify-self:start;background:var(--brand);font-size:12.5px;font-weight:800;padding:2px 8px}
+.ap-ok{display:flex;align-items:center;gap:8px;background:var(--ok-soft);color:var(--ok);font-weight:700;padding:10px 12px;font-size:var(--f-s)}
+.ap-p{display:flex;align-items:center;gap:12px}.ap-p b{display:block;font-size:17px;font-weight:900}.ap-p small{color:var(--text-2);font-size:13px}
+.ap-d dl{display:grid;gap:4px;font-size:var(--f-s)}.ap-d dl div{display:flex;justify-content:space-between}.ap-d dt{color:var(--text-2)}.ap-d dd{margin:0;font-weight:700}
+.ap-c{display:grid;gap:8px;border:var(--rule);padding:12px}.ap-c>span:first-child{display:flex;align-items:center;gap:6px;font-weight:800}
+.ap-c code{border:2px solid var(--line);padding:8px 10px;font-size:14px;text-align:left}
+.ap-b{justify-self:start;display:flex;align-items:center;gap:6px;border:var(--rule);padding:6px 12px;font-weight:700;font-size:var(--f-s)}
+.ap-h2{font-size:13px;color:var(--text-2)}
+@media (min-width:900px){.ap{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:72px;padding-block:80px 84px;align-items:center}.ap-d{padding:22px}}
+
